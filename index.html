@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16121f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Party Queue">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Party Queue</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="peerjs.min.js"></script>
+<style>
+  :root{
+    --bg:#16121f; --panel:#221c30; --panel2:#2c2440; --line:#3a3052;
+    --text:#efe9ff; --muted:#a99cc6; --gold:#e8b84a; --gold2:#ffd77a;
+    --red:#d9534f; --green:#4cc38a; --blue:#5b8def;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{min-height:100vh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  .screen{display:none;max-width:560px;margin:0 auto;padding:16px 16px 120px}
+  .screen.on{display:block}
+  h1{font-size:30px;margin:28px 0 4px;text-align:center}
+  h2{font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0}
+  .sub{color:var(--muted);text-align:center;margin:0 0 28px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
+  .card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+  button{font:inherit;color:inherit;border:0;border-radius:12px;padding:12px 16px;background:var(--panel2);cursor:pointer;min-height:46px}
+  button:active{transform:scale(.98)}
+  button:disabled{opacity:.45}
+  .btn-gold{background:var(--gold);color:#1b1408;font-weight:700}
+  .btn-red{background:var(--red);color:#fff;font-weight:600}
+  .btn-green{background:var(--green);color:#08180f;font-weight:700}
+  .btn-ghost{background:transparent;border:1px solid var(--line)}
+  .btn-small{min-height:36px;padding:6px 10px;font-size:14px;border-radius:10px}
+  .btn-big{width:100%;font-size:18px;padding:16px;margin:8px 0}
+  .row{display:flex;gap:8px;align-items:center}
+  .row > *{flex:1}
+  .grow{flex:1}
+  input,select{font:inherit;color:var(--text);background:#120e1a;border:1px solid var(--line);border-radius:12px;padding:12px;width:100%;min-height:46px}
+  input:focus,select:focus{outline:2px solid var(--gold);border-color:transparent}
+  label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
+  .code-input{font-size:32px;letter-spacing:.3em;text-align:center;font-weight:700}
+  .muted{color:var(--muted)}
+  .center{text-align:center}
+  .status{min-height:22px;color:var(--muted);text-align:center;margin:8px 0}
+  .status.err{color:#ff8a86}
+
+  /* avatars */
+  .av{border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden;line-height:1;background:#5b4b8a;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+  .av img{width:100%;height:100%;object-fit:cover;display:block}
+  .av.enemy{background:#5a1f24}
+  .picker{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+  .picker button{min-height:40px;padding:0;font-size:22px;border-radius:10px}
+  .picker button.sel{outline:2px solid var(--gold)}
+  .swatch{height:32px;border-radius:50%!important}
+  .preview{display:flex;align-items:center;gap:12px;margin-top:12px}
+
+  /* top bar */
+  .topbar{display:flex;align-items:center;gap:10px;margin:4px 0 8px}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--red);flex:none}
+  .dot.on{background:var(--green)}
+  .roomcode{font-size:28px;font-weight:800;letter-spacing:.18em;color:var(--gold2)}
+  .pill{font-size:12px;padding:3px 8px;border-radius:999px;background:var(--panel2);color:var(--muted)}
+
+  /* lists */
+  .list{display:flex;flex-direction:column;gap:6px}
+  .item{display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;background:var(--panel2)}
+  .item .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .item.me{outline:2px solid var(--blue)}
+  .item.top{background:#3b3015;outline:2px solid var(--gold)}
+  .num{width:26px;text-align:center;color:var(--muted);font-weight:700}
+  .roll{min-width:40px;text-align:center;font-weight:800;font-size:18px;background:#120e1a;border-radius:10px;padding:6px}
+  .empty{color:var(--muted);text-align:center;padding:14px}
+  .tag{font-size:11px;padding:2px 6px;border-radius:6px;background:var(--blue);color:#fff;margin-left:6px;vertical-align:middle}
+  .offline{opacity:.5}
+
+  /* initiative */
+  .init-item{transition:all .25s}
+  .init-item.current{background:linear-gradient(90deg,#4a3a12,#2c2440);outline:2px solid var(--gold);padding:12px 8px}
+  .init-item.current .name{font-size:22px;font-weight:800;color:var(--gold2)}
+  .init-item.current.dm-current .name{font-size:18px}
+  #dInit .item{gap:6px}
+  .round{font-weight:800;color:var(--gold2)}
+  .banner{border-radius:16px;padding:16px;text-align:center;font-size:22px;font-weight:800;margin:10px 0;display:none}
+  .banner.on{display:block}
+  .banner.turn{background:var(--gold);color:#1b1408;animation:pulse 1.2s ease-in-out infinite}
+  .banner.ask{background:var(--blue);color:#fff}
+  .banner.warn{background:var(--panel2);color:var(--muted);font-size:16px;font-weight:600}
+  @keyframes pulse{50%{transform:scale(1.03)}}
+
+  /* sticky hand-raise bar */
+  .handbar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%);display:none}
+  .handbar.on{display:block}
+  .handbar .inner{max-width:560px;margin:0 auto}
+  .handbar button{width:100%;font-size:20px;padding:18px;border-radius:16px}
+  .handbar .pos{text-align:center;color:var(--muted);font-size:14px;margin-bottom:6px;min-height:20px}
+
+  .pending{background:#2b2540;border:1px solid var(--blue)}
+  .actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .actions button{flex:1}
+  .iconbtn{min-height:36px;min-width:36px;padding:4px 8px;font-size:15px;border-radius:10px;background:#120e1a}
+  .hide{display:none!important}
+  .linkbox{word-break:break-all;font-size:13px;color:var(--muted);margin-top:6px}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<section id="home" class="screen">
+  <h1>🎲 Party Queue</h1>
+  <p class="sub">Question queue &amp; initiative tracker for your table</p>
+  <button class="btn-gold btn-big" id="btnHost">Host a game (DM)</button>
+  <button class="btn-big" id="btnJoin">Join a game</button>
+  <button class="btn-ghost btn-big hide" id="btnInstall">📲 Install the app</button>
+  <p class="muted center hide" style="font-size:13px;margin-top:20px" id="installTip"></p>
+</section>
+
+<!-- JOIN / PROFILE -->
+<section id="join" class="screen">
+  <div class="topbar"><button class="btn-ghost btn-small" id="joinBack">← Back</button></div>
+  <h1 style="margin-top:8px">Join a game</h1>
+  <label for="joinCode">Room code from your DM</label>
+  <input id="joinCode" class="code-input" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••">
+  <label for="joinName">Your name or character name</label>
+  <input id="joinName" maxlength="16" autocomplete="off" placeholder="e.g. Thorin">
+  <label>Your picture</label>
+  <div class="picker" id="emojiPicker"></div>
+  <div class="picker" id="colorPicker" style="margin-top:8px"></div>
+  <div class="preview">
+    <div id="avatarPreview"></div>
+    <button class="btn-ghost btn-small" id="btnPhoto">📷 Use a photo</button>
+    <button class="btn-ghost btn-small hide" id="btnNoPhoto">Remove photo</button>
+    <input type="file" id="photoInput" accept="image/*" class="hide">
+  </div>
+  <button class="btn-gold btn-big" id="btnDoJoin" style="margin-top:20px">Join</button>
+  <div class="status" id="joinStatus"></div>
+</section>
+
+<!-- PLAYER -->
+<section id="player" class="screen">
+  <div class="topbar">
+    <span class="dot" id="pDot"></span>
+    <div id="pMe" class="row" style="flex:1;gap:8px"></div>
+    <span class="pill" id="pCode"></span>
+    <button class="btn-ghost btn-small" id="pLeave">Leave</button>
+  </div>
+  <div class="banner warn" id="pConn"></div>
+  <div class="banner turn" id="pTurn">⚔️ It's your turn!</div>
+  <div class="banner ask" id="pAsk">🎲 The DM wants your initiative roll</div>
+
+  <div class="card">
+    <div class="card-head"><h2>Initiative</h2><span id="pRound" class="round"></span></div>
+    <div class="list" id="pInit"></div>
+    <div class="row" style="margin-top:12px">
+      <input id="pRollInput" type="number" inputmode="numeric" placeholder="Your roll" min="-10" max="50">
+      <button class="btn-gold" id="pRollBtn" style="flex:0 0 auto">Send roll</button>
+    </div>
+    <div class="muted" id="pRollNote" style="font-size:13px;margin-top:6px"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Question queue</h2><span class="pill" id="pQCount"></span></div>
+    <div class="list" id="pQueue"></div>
+  </div>
+</section>
+<div class="handbar" id="handbar"><div class="inner">
+  <div class="pos" id="handPos"></div>
+  <button class="btn-gold" id="handBtn">✋ I have a question</button>
+</div></div>
+
+<!-- DM -->
+<section id="dm" class="screen">
+  <div class="topbar">
+    <span class="dot" id="dDot"></span>
+    <div class="grow">
+      <div class="muted" style="font-size:12px">ROOM CODE</div>
+      <div class="roomcode" id="dCode">------</div>
+    </div>
+    <button class="btn-small" id="dLock">🔓 Open</button>
+    <button class="btn-ghost btn-small" id="dShare">Share</button>
+  </div>
+  <div class="status" id="dStatus"></div>
+  <div id="dPending"></div>
+
+  <div class="card">
+    <div class="card-head"><h2>Question queue</h2><span class="pill" id="dQCount"></span></div>
+    <div class="list" id="dQueue"></div>
+    <div class="actions">
+      <button class="btn-green" id="dNext">✓ Done, next</button>
+      <button class="btn-red" id="dClear">Clear all</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Initiative</h2><span id="dRound" class="round"></span></div>
+    <div class="list" id="dInit"></div>
+    <div class="actions">
+      <button id="dPrev">◀ Back</button>
+      <button class="btn-gold" id="dTurn">Next turn ▶</button>
+    </div>
+    <div class="actions">
+      <button id="dAsk">📣 Ask for rolls</button>
+      <button class="btn-green" id="dStart">Start combat</button>
+      <button class="btn-red" id="dEnd">End combat</button>
+    </div>
+    <label>Add enemies / NPCs</label>
+    <div class="row">
+      <input id="eName" maxlength="16" placeholder="Name (e.g. Goblin)">
+      <select id="eEmoji" style="flex:0 0 76px"></select>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <input id="eBonus" type="number" inputmode="numeric" placeholder="Bonus">
+      <button id="eRollBtn" style="flex:0 0 auto" title="Roll d20 + bonus">🎲</button>
+      <input id="eRoll" type="number" inputmode="numeric" placeholder="Init">
+      <input id="eCount" type="number" inputmode="numeric" min="1" max="20" value="1" style="flex:0 0 70px" title="How many">
+    </div>
+    <button class="btn-gold btn-big" id="eAdd">Add to initiative</button>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Players</h2><span class="pill" id="dPCount"></span></div>
+    <div class="list" id="dPlayers"></div>
+  </div>
+
+  <button class="btn-ghost btn-big" id="dCloseRoom" style="margin-top:20px">Close room</button>
+</section>
+
+<script>
+'use strict';
+/* =========================================================
+   Party Queue — serverless (peer-to-peer) question queue + initiative
+   The DM's device is the host and holds all state. Players connect
+   to it directly with WebRTC. PeerJS's free public broker is only
+   used to find each other via the room code.
+   ========================================================= */
+
+const PREFIX = 'partyqueue-v1-';
+const EMOJIS = ['🧙','🧝','🧔','👸','🥷','🧛','🧟','🤖','🗡️','🏹','🛡️','🔮','🐉','🦊','🐺','🐻','🦉','🍄','🔥','⚡','🌙','💀','👑','🎲'];
+const COLORS = ['#5b4b8a','#2f6fbe','#2a9d8f','#4c9a2a','#c9a227','#d17a22','#c0392b','#b0357a'];
+const ENEMY_EMOJIS = ['👹','👺','💀','🐺','🕷️','🐉','🧟','🧛','👻','🐍','🦇','🗡️','🧙','🤺','🐗','👁️'];
+
+/* ---------- utils ---------- */
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+function uid() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+}
+const deviceId = store.get('pq.device') || (() => { const id = uid(); store.set('pq.device', id); return id; })();
+
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (v === true) el.setAttribute(k, '');
+    else if (v !== false && v != null) el.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) {
+    if (c == null || c === false) continue;
+    el.append(c instanceof Node ? c : String(c));
+  }
+  return el;
+}
+const safeColor = c => (/^#[0-9a-fA-F]{6}$/.test(c || '') ? c : COLORS[0]);
+function cleanAvatar(a) {
+  if (a && a.type === 'photo' && typeof a.data === 'string' &&
+      a.data.startsWith('data:image/jpeg;base64,') && a.data.length < 60000) {
+    return { type: 'photo', data: a.data };
+  }
+  const emoji = (a && typeof a.emoji === 'string') ? [...a.emoji].slice(0, 4).join('') : '';
+  return { type: 'emoji', emoji: emoji || '🙂', color: safeColor(a && a.color) };
+}
+function cleanName(n) { return String(n || '').replace(/\s+/g, ' ').trim().slice(0, 16); }
+function cleanRoll(r) {
+  const n = Math.round(Number(r));
+  return Number.isFinite(n) && n >= -20 && n <= 99 ? n : null;
+}
+function avatar(av, size, enemy) {
+  const el = h('div', { class: 'av' + (enemy ? ' enemy' : '') });
+  el.style.width = el.style.height = size + 'px';
+  el.style.fontSize = Math.round(size * 0.55) + 'px';
+  if (av && av.type === 'photo' && typeof av.data === 'string' && av.data.startsWith('data:image/jpeg;base64,')) {
+    const img = h('img', { alt: '' }); img.src = av.data; el.append(img);
+  } else {
+    if (!enemy) el.style.background = safeColor(av && av.color);
+    el.textContent = (av && av.emoji) || '🙂';
+  }
+  return el;
+}
+function buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch {} }
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  $('#handbar').classList.toggle('on', id === 'player');
+  window.scrollTo(0, 0);
+}
+/* tap-twice confirm for destructive buttons */
+function confirmTap(btn, label, fn) {
+  if (btn.dataset.armed) { clearTimeout(+btn.dataset.armed); delete btn.dataset.armed; btn.textContent = btn.dataset.orig; fn(); return; }
+  btn.dataset.orig = btn.textContent;
+  btn.textContent = label;
+  btn.dataset.armed = setTimeout(() => { delete btn.dataset.armed; btn.textContent = btn.dataset.orig; }, 2500);
+}
+/* keep the screen awake while the app is open */
+let wakeLock = null;
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch {}
+}
+/* PeerJS options; ?peerhost=host:port lets you point at your own broker (used for testing) */
+function peerOpts() {
+  const p = new URLSearchParams(location.search).get('peerhost');
+  const o = { debug: 0 };
+  if (p) { const [host, port] = p.split(':'); Object.assign(o, { host, port: +port || 9000, path: '/', secure: false }); }
+  return o;
+}
+function joinLink(code) {
+  const u = new URL(location.href);
+  u.hash = '';
+  u.searchParams.set('code', code);
+  return u.toString();
+}
+
+/* =========================================================
+   SHARED RENDERING (initiative + queue lists)
+   ========================================================= */
+function entryView(state, e) {
+  if (e.kind === 'player') {
+    const p = state.players[e.pid];
+    return { name: p ? p.name : 'Player', av: p ? p.avatar : null, enemy: false, online: p ? p.online : false };
+  }
+  return { name: e.name, av: { type: 'emoji', emoji: e.emoji }, enemy: true, online: true };
+}
+function renderInitList(container, state, opts) {
+  container.replaceChildren();
+  const init = state.init;
+  if (!init.entries.length) {
+    container.append(h('div', { class: 'empty' }, opts.dm ? 'No one in initiative yet. Ask for rolls or add enemies below.' : 'No initiative yet.'));
+    return;
+  }
+  init.entries.forEach((e, i) => {
+    const v = entryView(state, e);
+    const current = init.active && init.currentId === e.id;
+    const mine = opts.me && e.kind === 'player' && e.pid === opts.me;
+    const row = h('div', { class: 'item init-item' + (current ? ' current' : '') + (mine ? ' me' : '') + (v.online ? '' : ' offline') });
+    row.append(avatar(v.av, current ? (opts.dm ? 54 : 76) : 42, v.enemy));
+    if (opts.dm && current) row.classList.add('dm-current');
+    const nameEl = h('div', { class: 'name' }, v.name);
+    if (mine) nameEl.append(h('span', { class: 'tag' }, 'you'));
+    row.append(nameEl);
+    if (opts.dm) {
+      const rollBtn = h('button', { class: 'roll', title: 'Edit roll', onclick: () => opts.onEdit(e) }, String(e.roll));
+      row.append(rollBtn,
+        h('button', { class: 'iconbtn', title: 'Move up', onclick: () => opts.onMove(e.id, -1) }, '▲'),
+        h('button', { class: 'iconbtn', title: 'Move down', onclick: () => opts.onMove(e.id, 1) }, '▼'),
+        h('button', { class: 'iconbtn', title: 'Remove', onclick: () => opts.onRemove(e.id) }, '✕'));
+    } else if (mine || !v.enemy) {
+      row.append(h('div', { class: 'roll' }, String(e.roll)));
+    }
+    container.append(row);
+  });
+}
+function renderQueueList(container, state, me) {
+  container.replaceChildren();
+  if (!state.queue.length) { container.append(h('div', { class: 'empty' }, 'Nobody waiting')); return; }
+  state.queue.forEach((pid, i) => {
+    const p = state.players[pid] || { name: '?', avatar: null };
+    const row = h('div', { class: 'item' + (i === 0 ? ' top' : '') + (pid === me ? ' me' : '') + (p.online === false ? ' offline' : '') },
+      h('div', { class: 'num' }, String(i + 1)), avatar(p.avatar, i === 0 ? 52 : 36),
+      h('div', { class: 'name' }, p.name, pid === me ? h('span', { class: 'tag' }, 'you') : null));
+    if (i === 0) row.append(h('div', { class: 'muted', style: 'font-size:13px' }, 'speaking'));
+    container.append(row);
+  });
+}
+
+/* =========================================================
+   HOST (DM)
+   ========================================================= */
+const Host = {
+  peer: null, conns: new Map(), pending: new Map(), room: null, retryTimer: null, beat: null,
+
+  newRoom() {
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    this.room = { code, locked: false, players: {}, queue: [], init: { entries: [], active: false, round: 0, currentId: null, rollcall: false } };
+    this.save();
+    this.start();
+  },
+  resume(saved) {
+    this.room = saved;
+    Object.values(this.room.players).forEach(p => p.online = false);
+    this.start();
+  },
+  save() { store.set('pq.host', this.room); },
+
+  start(attempt = 0) {
+    show('dm');
+    keepAwake();
+    $('#dCode').textContent = this.room.code;
+    this.render();
+    this.setStatus(attempt ? 'Reopening room…' : 'Opening room…');
+    if (this.peer) { try { this.peer.destroy(); } catch {} }
+    const peer = this.peer = new Peer(PREFIX + this.room.code, peerOpts());
+    peer.on('open', () => { this.setStatus(''); this.online(true); });
+    peer.on('connection', conn => this.attach(conn));
+    peer.on('disconnected', () => {
+      this.online(false);
+      // lost the broker; existing player connections usually keep working
+      setTimeout(() => { if (this.peer === peer && peer.disconnected && !peer.destroyed) peer.reconnect(); }, 2000);
+    });
+    peer.on('error', err => {
+      if (err.type === 'unavailable-id') {
+        // the code is still registered (e.g. this page was just reloaded). Wait for it to expire.
+        if (attempt < 12) {
+          this.setStatus('Room code still in use, retrying…');
+          clearTimeout(this.retryTimer);
+          this.retryTimer = setTimeout(() => this.start(attempt + 1), 5000);
+        } else this.setStatus('Could not reopen this room code. Close the room and start a new one.', true);
+      } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) {
+        this.online(false);
+        this.setStatus('Connection problem, retrying…', true);
+        clearTimeout(this.retryTimer);
+        this.retryTimer = setTimeout(() => this.start(attempt + 1), 4000);
+      }
+    });
+    clearInterval(this.beat);
+    this.beat = setInterval(() => this.broadcast(), 4000); // heartbeat so players can spot dropped connections
+  },
+  online(on) { $('#dDot').classList.toggle('on', on); },
+  setStatus(msg, err) { const s = $('#dStatus'); s.textContent = msg; s.classList.toggle('err', !!err); },
+
+  attach(conn) {
+    conn.on('data', msg => { try { this.onMsg(conn, msg); } catch (e) { console.error(e); } });
+    const gone = () => {
+      if (conn._pid && this.conns.get(conn._pid) === conn) {
+        this.conns.delete(conn._pid);
+        const p = this.room.players[conn._pid];
+        if (p) { p.online = false; this.changed(); }
+      }
+      if (conn._pending && this.pending.get(conn._pending)?.conn === conn) { this.pending.delete(conn._pending); this.render(); }
+    };
+    conn.on('close', gone);
+    conn.on('error', gone);
+  },
+  send(conn, msg) { try { if (conn && conn.open) conn.send(msg); } catch {} },
+  snapshot() { const { code, locked, players, queue, init } = this.room; return { code, locked, players, queue, init }; },
+  broadcast() {
+    const msg = { t: 'state', state: this.snapshot() };
+    this.conns.forEach(c => this.send(c, msg));
+    this.pending.forEach(p => this.send(p.conn, { t: 'pending' })); // keeps waiting players connected
+  },
+  changed() { this.save(); this.broadcast(); this.render(); },
+
+  onMsg(conn, msg) {
+    if (!msg || typeof msg !== 'object') return;
+    const R = this.room;
+    if (msg.t === 'hello') {
+      const id = String(msg.deviceId || '').slice(0, 64);
+      if (!id) return;
+      const name = cleanName(msg.name) || 'Player';
+      const av = cleanAvatar(msg.avatar);
+      const existing = R.players[id];
+      if (existing) {
+        this.admit(conn, id, name, av);
+      } else if (R.locked) {
+        const old = this.pending.get(id);
+        if (old && old.conn !== conn) { try { old.conn.close(); } catch {} }
+        this.pending.set(id, { conn, name, avatar: av });
+        conn._pending = id;
+        this.send(conn, { t: 'pending' });
+        buzz(150);
+        this.render();
+      } else {
+        this.admit(conn, id, name, av);
+      }
+      return;
+    }
+    const pid = conn._pid;
+    if (!pid || !R.players[pid] || this.conns.get(pid) !== conn) return;
+    if (msg.t === 'hand') {
+      const inQ = R.queue.includes(pid);
+      if (msg.up && !inQ) R.queue.push(pid);
+      if (!msg.up && inQ) R.queue = R.queue.filter(x => x !== pid);
+      this.changed();
+    } else if (msg.t === 'roll') {
+      const roll = cleanRoll(msg.value);
+      if (roll === null) return;
+      this.setRoll('p:' + pid, { id: 'p:' + pid, kind: 'player', pid, roll });
+      this.changed();
+    }
+  },
+  admit(conn, id, name, av) {
+    const R = this.room;
+    const prev = this.conns.get(id);
+    if (prev && prev !== conn) { try { prev.close(); } catch {} }
+    R.players[id] = Object.assign(R.players[id] || { id, joined: Date.now() }, { name, avatar: av, online: true });
+    conn._pid = id; delete conn._pending;
+    this.pending.delete(id);
+    this.conns.set(id, conn);
+    this.send(conn, { t: 'welcome', you: id });
+    this.changed();
+  },
+  approve(id, replaceId) {
+    const p = this.pending.get(id);
+    if (!p) return;
+    const R = this.room;
+    if (replaceId && R.players[replaceId]) {
+      // the same person on a new phone: move their spot over to the new device
+      const old = R.players[replaceId];
+      delete R.players[replaceId];
+      R.players[id] = Object.assign(old, { id });
+      R.queue = R.queue.map(x => x === replaceId ? id : x);
+      R.init.entries.forEach(e => { if (e.pid === replaceId) { e.pid = id; e.id = 'p:' + id; } });
+      if (R.init.currentId === 'p:' + replaceId) R.init.currentId = 'p:' + id;
+      const oc = this.conns.get(replaceId);
+      if (oc) { try { oc.close(); } catch {} this.conns.delete(replaceId); }
+    }
+    this.admit(p.conn, id, p.name, p.avatar);
+  },
+  deny(id) {
+    const p = this.pending.get(id);
+    if (!p) return;
+    this.send(p.conn, { t: 'denied' });
+    setTimeout(() => { try { p.conn.close(); } catch {} }, 300);
+    this.pending.delete(id);
+    this.render();
+  },
+  kick(id) {
+    const R = this.room;
+    const c = this.conns.get(id);
+    if (c) { this.send(c, { t: 'kicked' }); setTimeout(() => { try { c.close(); } catch {} }, 300); this.conns.delete(id); }
+    this.removeEntry('p:' + id);
+    delete R.players[id];
+    R.queue = R.queue.filter(x => x !== id);
+    this.changed();
+  },
+
+  /* ---- initiative ---- */
+  insertSorted(entry) {
+    const L = this.room.init.entries;
+    let i = L.findIndex(e => e.roll < entry.roll); // ties go after existing equal rolls
+    if (i < 0) i = L.length;
+    L.splice(i, 0, entry);
+    if (this.room.init.active && !this.room.init.currentId) this.room.init.currentId = L[0].id;
+  },
+  setRoll(id, entry) {
+    const I = this.room.init;
+    const L = I.entries;
+    const i = L.findIndex(e => e.id === id);
+    if (i >= 0) L.splice(i, 1);
+    this.insertSorted(entry);
+  },
+  removeEntry(id) {
+    const I = this.room.init, L = I.entries;
+    const i = L.findIndex(e => e.id === id);
+    if (i < 0) return;
+    if (I.active && I.currentId === id) {
+      if (L.length === 1) I.currentId = null;
+      else if (i + 1 < L.length) I.currentId = L[i + 1].id;
+      else { I.currentId = L[0].id; I.round++; }
+    }
+    L.splice(i, 1);
+  },
+  move(id, dir) {
+    const L = this.room.init.entries;
+    const i = L.findIndex(e => e.id === id), j = i + dir;
+    if (i < 0 || j < 0 || j >= L.length) return;
+    [L[i], L[j]] = [L[j], L[i]];
+    this.changed();
+  },
+  nextTurn() {
+    const I = this.room.init, L = I.entries;
+    if (!L.length) return;
+    if (!I.active) { this.startCombat(); return; }
+    let i = L.findIndex(e => e.id === I.currentId) + 1;
+    if (i >= L.length) { i = 0; I.round++; }
+    I.currentId = L[i].id;
+    this.changed();
+  },
+  prevTurn() {
+    const I = this.room.init, L = I.entries;
+    if (!I.active || !L.length) return;
+    let i = L.findIndex(e => e.id === I.currentId) - 1;
+    if (i < 0) { if (I.round > 1) { I.round--; i = L.length - 1; } else i = 0; }
+    I.currentId = L[i].id;
+    this.changed();
+  },
+  startCombat() {
+    const I = this.room.init;
+    if (!I.entries.length) { this.setStatus('Add some rolls first.', true); setTimeout(() => this.setStatus(''), 2000); return; }
+    I.active = true; I.round = 1; I.currentId = I.entries[0].id; I.rollcall = false;
+    this.changed();
+  },
+  endCombat() {
+    this.room.init = { entries: [], active: false, round: 0, currentId: null, rollcall: false };
+    this.changed();
+  },
+
+  /* ---- rendering ---- */
+  render() {
+    const R = this.room;
+    if (!R) return;
+    const lock = $('#dLock');
+    lock.textContent = R.locked ? '🔒 Locked' : '🔓 Open';
+    lock.className = 'btn-small ' + (R.locked ? 'btn-red' : '');
+
+    // pending join requests
+    const pend = $('#dPending');
+    pend.replaceChildren();
+    this.pending.forEach((p, id) => {
+      const offline = Object.values(R.players).filter(x => !x.online);
+      const card = h('div', { class: 'card pending' },
+        h('div', { class: 'row', style: 'gap:10px' }, avatar(p.avatar, 40),
+          h('div', { class: 'grow' }, h('b', {}, p.name), h('div', { class: 'muted', style: 'font-size:13px' }, 'wants to join (room is locked)'))));
+      const acts = h('div', { class: 'actions' },
+        h('button', { class: 'btn-green', onclick: () => this.approve(id) }, 'Let in'),
+        h('button', { class: 'btn-ghost', onclick: () => this.deny(id) }, 'Deny'));
+      card.append(acts);
+      if (offline.length) {
+        card.append(h('div', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, 'New phone? Give them an existing spot:'));
+        const a2 = h('div', { class: 'actions' });
+        offline.forEach(o => a2.append(h('button', { class: 'btn-small', onclick: () => this.approve(id, o.id) }, 'Is ' + o.name)));
+        card.append(a2);
+      }
+      pend.append(card);
+    });
+
+    // queue
+    $('#dQCount').textContent = R.queue.length + ' waiting';
+    renderQueueList($('#dQueue'), R, null);
+
+    // initiative
+    const I = R.init;
+    $('#dRound').textContent = I.active ? 'Round ' + I.round : (I.rollcall ? 'Waiting for rolls…' : '');
+    renderInitList($('#dInit'), R, {
+      dm: true,
+      onEdit: e => {
+        const v = prompt('Initiative for ' + entryView(R, e).name, e.roll);
+        if (v === null) return;
+        const roll = cleanRoll(v);
+        if (roll === null) return;
+        this.setRoll(e.id, Object.assign({}, e, { roll }));
+        this.changed();
+      },
+      onMove: (id, d) => this.move(id, d),
+      onRemove: id => { this.removeEntry(id); this.changed(); },
+    });
+    $('#dStart').classList.toggle('hide', I.active);
+    $('#dEnd').classList.toggle('hide', !I.active && !I.entries.length);
+    $('#dTurn').disabled = !I.entries.length;
+    $('#dPrev').disabled = !I.active;
+
+    // players
+    const ps = Object.values(R.players).sort((a, b) => a.joined - b.joined);
+    $('#dPCount').textContent = ps.filter(p => p.online).length + ' / ' + ps.length + ' online';
+    const pl = $('#dPlayers');
+    pl.replaceChildren();
+    if (!ps.length) pl.append(h('div', { class: 'empty' }, 'Share the room code so players can join.'));
+    ps.forEach(p => {
+      const e = I.entries.find(x => x.pid === p.id);
+      pl.append(h('div', { class: 'item' + (p.online ? '' : ' offline') },
+        h('span', { class: 'dot' + (p.online ? ' on' : '') }), avatar(p.avatar, 36),
+        h('div', { class: 'name' }, p.name),
+        h('div', { class: 'muted', style: 'font-size:13px' }, e ? 'rolled ' + e.roll : (I.rollcall ? 'no roll yet' : '')),
+        h('button', { class: 'iconbtn', title: 'Remove player', onclick: ev => confirmTap(ev.currentTarget, 'Sure?', () => this.kick(p.id)) }, '✕')));
+    });
+  },
+  close() {
+    this.conns.forEach(c => { this.send(c, { t: 'closed' }); });
+    setTimeout(() => { try { this.peer && this.peer.destroy(); } catch {} this.peer = null; }, 300);
+    clearInterval(this.beat); clearTimeout(this.retryTimer);
+    this.conns.clear(); this.pending.clear();
+    store.del('pq.host');
+    this.room = null;
+    show('home');
+  },
+};
+
+/* =========================================================
+   PLAYER
+   ========================================================= */
+const Player = {
+  peer: null, conn: null, session: null, state: null, me: deviceId, joined: false,
+  connected: false, lastMsg: 0, retryTimer: null, watchdog: null, firstAttempt: true,
+  wasMyTurn: false, wasTop: false, wantHand: null,
+
+  start(session, firstTime) {
+    this.session = session;
+    this.firstAttempt = !!firstTime;
+    this.joined = false;
+    if (!firstTime) { show('player'); this.render(); }
+    this.connect();
+    clearInterval(this.watchdog);
+    this.watchdog = setInterval(() => {
+      if (this.connected && Date.now() - this.lastMsg > 12000) { this.drop('Lost connection to the DM, reconnecting…'); }
+    }, 3000);
+  },
+  connect() {
+    clearTimeout(this.retryTimer);
+    const go = () => {
+      if (this.conn) { try { this.conn.close(); } catch {} }
+      const conn = this.conn = this.peer.connect(PREFIX + this.session.code, { reliable: true });
+      conn.on('open', () => {
+        this.connected = true; this.lastMsg = Date.now();
+        conn.send({ t: 'hello', deviceId, name: this.session.name, avatar: this.session.avatar });
+      });
+      conn.on('data', m => { if (this.conn === conn) this.onMsg(m); });
+      conn.on('close', () => { if (this.conn === conn) this.drop('Lost connection to the DM, reconnecting…'); });
+      conn.on('error', () => { if (this.conn === conn) this.drop('Connection error, retrying…'); });
+    };
+    if (this.peer && !this.peer.destroyed && this.peer.open) return go();
+    if (this.peer) { try { this.peer.destroy(); } catch {} }
+    const peer = this.peer = new Peer(undefined, peerOpts());
+    peer.on('open', () => { if (this.peer === peer) go(); });
+    peer.on('disconnected', () => { setTimeout(() => { if (this.peer === peer && peer.disconnected && !peer.destroyed) peer.reconnect(); }, 2000); });
+    peer.on('error', err => {
+      if (this.peer !== peer) return;
+      if (err.type === 'peer-unavailable') {
+        if (this.firstAttempt) { this.fail('No room found with code ' + this.session.code + '. Check the code, and make sure the DM’s app is open.'); return; }
+        this.drop('Waiting for the DM’s app to come back…');
+      } else {
+        this.drop('Connection problem, retrying…');
+      }
+    });
+  },
+  drop(msg) {
+    this.connected = false;
+    this.setConn(msg);
+    clearTimeout(this.retryTimer);
+    if (!this.session) return;
+    this.retryTimer = setTimeout(() => this.connect(), 3000);
+  },
+  fail(msg) {
+    this.stop();
+    const s = $('#joinStatus'); s.textContent = msg; s.classList.add('err');
+    $('#btnDoJoin').disabled = false;
+  },
+  stop() {
+    clearTimeout(this.retryTimer); clearInterval(this.watchdog);
+    try { this.conn && this.conn.close(); } catch {}
+    try { this.peer && this.peer.destroy(); } catch {}
+    this.conn = null; this.peer = null; this.connected = false; this.session = null;
+  },
+  send(m) { try { if (this.conn && this.conn.open) { this.conn.send(m); return true; } } catch {} return false; },
+  setConn(msg) {
+    $('#pDot').classList.toggle('on', this.connected && this.joined);
+    const b = $('#pConn'); b.textContent = msg || ''; b.classList.toggle('on', !!msg);
+  },
+  onMsg(m) {
+    if (!m || typeof m !== 'object') return;
+    this.lastMsg = Date.now();
+    if (m.t === 'welcome') {
+      this.joined = true; this.firstAttempt = false;
+      store.set('pq.player', this.session);
+      show('player'); keepAwake();
+      this.setConn('');
+      if (this.wantHand !== null) { this.send({ t: 'hand', up: this.wantHand }); }
+    } else if (m.t === 'pending') {
+      this.firstAttempt = false;
+      store.set('pq.player', this.session);
+      show('player');
+      this.setConn('🔒 The room is locked. Waiting for the DM to let you in…');
+    } else if (m.t === 'state' && m.state) {
+      if (!this.joined) return;
+      this.state = m.state;
+      this.setConn('');
+      this.render();
+    } else if (m.t === 'denied' || m.t === 'kicked' || m.t === 'closed') {
+      const why = m.t === 'denied' ? 'The DM didn’t let you in.' : m.t === 'kicked' ? 'The DM removed you from the room.' : 'The DM closed the room.';
+      store.del('pq.player');
+      this.stop();
+      show('home');
+      alertBanner(why);
+    }
+  },
+  render() {
+    const s = this.state, me = this.me, sess = this.session;
+    $('#pCode').textContent = sess ? sess.code : '';
+    const meBox = $('#pMe');
+    meBox.replaceChildren(avatar(sess && sess.avatar, 34), h('b', { class: 'name', style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, sess ? sess.name : ''));
+    if (!s) {
+      $('#pInit').replaceChildren(h('div', { class: 'empty' }, 'Connecting…'));
+      $('#pQueue').replaceChildren();
+      $('#handPos').textContent = '';
+      return;
+    }
+    const I = s.init;
+    // initiative
+    $('#pRound').textContent = I.active ? 'Round ' + I.round : '';
+    renderInitList($('#pInit'), s, { me });
+    const myEntry = I.entries.find(e => e.pid === me);
+    $('#pRollNote').textContent = myEntry ? 'Your roll: ' + myEntry.roll + ' (send again to change it)' : '';
+    const myTurn = I.active && I.currentId === 'p:' + me;
+    $('#pTurn').classList.toggle('on', myTurn);
+    if (myTurn && !this.wasMyTurn) buzz([200, 100, 200]);
+    this.wasMyTurn = myTurn;
+    const ask = I.rollcall && !myEntry;
+    if (ask && !$('#pAsk').classList.contains('on')) buzz(150);
+    $('#pAsk').classList.toggle('on', ask);
+    // queue
+    $('#pQCount').textContent = s.queue.length + ' waiting';
+    renderQueueList($('#pQueue'), s, me);
+    const pos = s.queue.indexOf(me);
+    if (this.wantHand !== null && (pos >= 0) === this.wantHand) this.wantHand = null;
+    const inQ = pos >= 0;
+    const btn = $('#handBtn');
+    btn.textContent = inQ ? 'Leave the queue' : '✋ I have a question';
+    btn.className = inQ ? 'btn-ghost' : 'btn-gold';
+    $('#handPos').textContent = pos === 0 ? '🗣️ You’re up, ask away!' : inQ ? 'You’re #' + (pos + 1) + ' in line' : '';
+    if (pos === 0 && !this.wasTop) buzz([120, 80, 120]);
+    this.wasTop = pos === 0;
+  },
+};
+function alertBanner(msg) {
+  const s = $('#home .sub');
+  const orig = 'Question queue & initiative tracker for your table';
+  s.textContent = msg; s.style.color = '#ff8a86';
+  setTimeout(() => { s.textContent = orig; s.style.color = ''; }, 6000);
+}
+
+/* =========================================================
+   JOIN SCREEN (profile picker)
+   ========================================================= */
+let draftAvatar = store.get('pq.avatar') || { type: 'emoji', emoji: EMOJIS[0], color: COLORS[0] };
+let lastEmoji = { emoji: draftAvatar.emoji || EMOJIS[0], color: draftAvatar.color || COLORS[0] };
+function renderPicker() {
+  const ep = $('#emojiPicker'); ep.replaceChildren();
+  EMOJIS.forEach(e => ep.append(h('button', {
+    class: draftAvatar.type === 'emoji' && draftAvatar.emoji === e ? 'sel' : '',
+    onclick: () => { lastEmoji.emoji = e; draftAvatar = { type: 'emoji', ...lastEmoji }; renderPicker(); },
+  }, e)));
+  const cp = $('#colorPicker'); cp.replaceChildren();
+  COLORS.forEach(c => {
+    const b = h('button', {
+      class: 'swatch' + (draftAvatar.type === 'emoji' && draftAvatar.color === c ? ' sel' : ''),
+      onclick: () => { lastEmoji.color = c; draftAvatar = { type: 'emoji', ...lastEmoji }; renderPicker(); },
+    });
+    b.style.background = c;
+    cp.append(b);
+  });
+  $('#avatarPreview').replaceChildren(avatar(draftAvatar, 64));
+  $('#btnNoPhoto').classList.toggle('hide', draftAvatar.type !== 'photo');
+}
+async function fileToAvatar(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    const S = 112, c = document.createElement('canvas');
+    c.width = c.height = S;
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, S, S);
+    return { type: 'photo', data: c.toDataURL('image/jpeg', 0.75) };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* =========================================================
+   WIRING
+   ========================================================= */
+$('#btnHost').onclick = () => Host.newRoom();
+$('#btnJoin').onclick = () => openJoin();
+$('#joinBack').onclick = () => { Player.stop(); show('home'); };
+function openJoin(code) {
+  const last = store.get('pq.lastProfile', {});
+  if (code) $('#joinCode').value = code;
+  if (!$('#joinName').value && last.name) $('#joinName').value = last.name;
+  $('#joinStatus').textContent = ''; $('#joinStatus').classList.remove('err');
+  $('#btnDoJoin').disabled = false;
+  renderPicker();
+  show('join');
+}
+$('#joinCode').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); });
+$('#btnPhoto').onclick = () => $('#photoInput').click();
+$('#btnNoPhoto').onclick = () => { draftAvatar = { type: 'emoji', ...lastEmoji }; renderPicker(); };
+$('#photoInput').onchange = async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try { draftAvatar = await fileToAvatar(f); renderPicker(); }
+  catch { $('#joinStatus').textContent = 'Couldn’t read that picture. Try another one.'; }
+};
+$('#btnDoJoin').onclick = () => {
+  const code = $('#joinCode').value.trim();
+  const name = cleanName($('#joinName').value);
+  const st = $('#joinStatus'); st.classList.remove('err');
+  if (!/^\d{6}$/.test(code)) { st.textContent = 'Enter the 6-digit room code.'; st.classList.add('err'); return; }
+  if (!name) { st.textContent = 'Enter your name.'; st.classList.add('err'); return; }
+  store.set('pq.lastProfile', { name });
+  store.set('pq.avatar', draftAvatar);
+  st.textContent = 'Connecting…';
+  $('#btnDoJoin').disabled = true;
+  Player.start({ code, name, avatar: draftAvatar }, true);
+};
+
+$('#handBtn').onclick = () => {
+  const s = Player.state;
+  const inQ = s && s.queue.includes(Player.me);
+  Player.wantHand = !inQ;
+  if (!Player.send({ t: 'hand', up: !inQ })) $('#handPos').textContent = 'Not connected yet, will send when reconnected';
+  else $('#handPos').textContent = inQ ? 'Leaving…' : 'Joining…';
+};
+$('#pRollBtn').onclick = () => {
+  const v = cleanRoll($('#pRollInput').value);
+  if (v === null) { $('#pRollNote').textContent = 'Enter a number.'; return; }
+  if (Player.send({ t: 'roll', value: v })) { $('#pRollInput').value = ''; $('#pRollNote').textContent = 'Sent ' + v + '…'; }
+  else $('#pRollNote').textContent = 'Not connected. Try again in a moment.';
+};
+$('#pRollInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('#pRollBtn').click(); });
+$('#pLeave').onclick = e => confirmTap(e.currentTarget, 'Tap again to leave', () => {
+  Player.send({ t: 'hand', up: false });
+  setTimeout(() => { Player.stop(); store.del('pq.player'); show('home'); }, 150);
+});
+
+// DM controls
+$('#dLock').onclick = () => { Host.room.locked = !Host.room.locked; Host.changed(); };
+$('#dShare').onclick = async () => {
+  const code = Host.room.code, link = joinLink(code);
+  const text = 'Join my game on Party Queue. Room code: ' + code;
+  try { if (navigator.share) { await navigator.share({ title: 'Party Queue', text, url: link }); return; } } catch { return; }
+  try { await navigator.clipboard.writeText(text + '\n' + link); Host.setStatus('Link copied!'); }
+  catch { Host.setStatus(link); }
+  setTimeout(() => Host.setStatus(''), 4000);
+};
+$('#dNext').onclick = () => { if (Host.room.queue.length) { Host.room.queue.shift(); Host.changed(); } };
+$('#dClear').onclick = e => { if (Host.room.queue.length) confirmTap(e.currentTarget, 'Tap again to clear', () => { Host.room.queue = []; Host.changed(); }); };
+$('#dTurn').onclick = () => Host.nextTurn();
+$('#dPrev').onclick = () => Host.prevTurn();
+$('#dStart').onclick = () => Host.startCombat();
+$('#dEnd').onclick = e => confirmTap(e.currentTarget, 'Tap again to end', () => Host.endCombat());
+$('#dAsk').onclick = () => { Host.room.init.rollcall = true; Host.changed(); };
+$('#dCloseRoom').onclick = e => confirmTap(e.currentTarget, 'Tap again to close the room for everyone', () => Host.close());
+ENEMY_EMOJIS.forEach(e => $('#eEmoji').append(h('option', { value: e }, e)));
+$('#eRollBtn').onclick = () => {
+  const bonus = cleanRoll($('#eBonus').value) || 0;
+  $('#eRoll').value = 1 + Math.floor(Math.random() * 20) + bonus;
+};
+$('#eAdd').onclick = () => {
+  const name = cleanName($('#eName').value) || 'Enemy';
+  let roll = cleanRoll($('#eRoll').value);
+  const bonus = cleanRoll($('#eBonus').value) || 0;
+  if (roll === null) roll = 1 + Math.floor(Math.random() * 20) + bonus; // blank = roll for me
+  const count = Math.max(1, Math.min(20, Math.round(Number($('#eCount').value)) || 1));
+  const emoji = $('#eEmoji').value;
+  for (let i = 1; i <= count; i++) {
+    const n = count > 1 ? (name.slice(0, 13) + ' ' + i) : name;
+    Host.insertSorted({ id: 'e:' + uid(), kind: 'enemy', name: n, emoji, roll });
+  }
+  $('#eName').value = ''; $('#eRoll').value = ''; $('#eCount').value = 1;
+  Host.changed();
+};
+
+// coming back to the app after the phone slept
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  keepAwake();
+  if (Player.session && !Player.connected) Player.connect();
+  if (Host.peer && Host.peer.disconnected && !Host.peer.destroyed) Host.peer.reconnect();
+});
+
+/* ---------- install as an app + offline support ---------- */
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
+(function installHelp() {
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (standalone) return; // already installed
+  const btn = $('#btnInstall'), tip = $('#installTip');
+  let deferred = null;
+  window.addEventListener('beforeinstallprompt', e => {   // Android / Chrome / Edge
+    e.preventDefault(); deferred = e;
+    btn.classList.remove('hide'); tip.classList.add('hide');
+  });
+  btn.onclick = async () => {
+    if (!deferred) return;
+    deferred.prompt();
+    try { await deferred.userChoice; } catch {}
+    deferred = null; btn.classList.add('hide');
+  };
+  window.addEventListener('appinstalled', () => { btn.classList.add('hide'); tip.classList.add('hide'); });
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  tip.textContent = ios
+    ? 'To install: tap the Share button in Safari, then \u201cAdd to Home Screen\u201d.'
+    : 'Tip: use your browser\u2019s menu \u2192 \u201cAdd to Home Screen\u201d to install it like an app.';
+  tip.classList.remove('hide');
+})();
+
+/* ---------- startup: resume whatever this phone was doing ---------- */
+(function boot() {
+  if (typeof Peer === 'undefined') {
+    show('home');
+    $('#home .sub').textContent = 'Couldn’t load the connection library. Check your internet connection and reload.';
+    return;
+  }
+  const savedHost = store.get('pq.host');
+  const savedPlayer = store.get('pq.player');
+  const urlCode = new URLSearchParams(location.search).get('code');
+  if (savedHost && savedHost.code) Host.resume(savedHost);
+  else if (savedPlayer && savedPlayer.code && (!urlCode || urlCode === savedPlayer.code)) Player.start(savedPlayer, false);
+  else if (urlCode && /^\d{6}$/.test(urlCode)) openJoin(urlCode);
+  else show('home');
+})();
+</script>
+</body>
+</html>
