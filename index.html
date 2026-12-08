@@ -285,10 +285,10 @@
     </div>
     <div class="row" style="margin-top:8px">
       <input id="eBonus" type="number" inputmode="numeric" placeholder="Bonus">
-      <button id="eRollBtn" style="flex:0 0 auto" title="Roll d20 + bonus">🎲</button>
-      <input id="eRoll" type="number" inputmode="numeric" placeholder="Init">
+      <input id="eRoll" type="number" inputmode="numeric" placeholder="Init 🎲">
       <input id="eCount" type="number" inputmode="numeric" min="1" max="20" value="1" style="flex:0 0 70px" title="How many">
     </div>
+    <div class="muted" style="font-size:12px;margin-top:6px">Leave <b>Init</b> blank and the app rolls d20 + bonus for each enemy separately. Type a number to give them all that roll.</div>
     <button class="btn-gold btn-big" id="eAdd">Add to initiative</button>
   </div>
 
@@ -1023,15 +1023,21 @@ $('#dStart').onclick = dmStart;
 $('#dEnd').onclick = e => confirmTap(e.currentTarget, 'Tap again to end', dmEnd);
 $('#dAsk').onclick = () => W({ 'init/rollcall': true });
 ENEMY_EMOJIS.forEach(e => $('#eEmoji').append(h('option', { value: e }, e)));
-$('#eRollBtn').onclick = () => { const bonus = cleanRoll($('#eBonus').value) || 0; $('#eRoll').value = 1 + Math.floor(Math.random() * 20) + bonus; };
 $('#eAdd').onclick = () => {
   const name = cleanName($('#eName').value) || 'Enemy';
   const bonus = cleanRoll($('#eBonus').value) || 0;
-  let roll = cleanRoll($('#eRoll').value);
-  if (roll === null) roll = Math.max(-20, Math.min(99, 1 + Math.floor(Math.random() * 20) + bonus));
+  const fixed = cleanRoll($('#eRoll').value);
   const count = Math.max(1, Math.min(20, Math.round(Number($('#eCount').value)) || 1));
-  const emoji = $('#eEmoji').value, upd = {};
-  for (let i = 1; i <= count; i++) upd['init/enemies/' + randKey() + i] = { name: count > 1 ? name.slice(0, 13) + ' ' + i : name, emoji, roll };
+  // blank Init: each enemy rolls its own d20 + bonus, with no two in the group the same
+  const d20s = [...Array(20)].map((_, i) => i + 1);
+  for (let i = d20s.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d20s[i], d20s[j]] = [d20s[j], d20s[i]]; }
+  const emoji = $('#eEmoji').value, upd = {}, rolled = [];
+  for (let i = 1; i <= count; i++) {
+    const roll = fixed !== null ? fixed : Math.max(-20, Math.min(99, d20s[i - 1] + bonus));
+    rolled.push(roll);
+    upd['init/enemies/' + randKey() + i] = { name: count > 1 ? name.slice(0, 13) + ' ' + i : name, emoji, roll };
+  }
+  if (fixed === null) toast('Rolled ' + rolled.join(', '));
   $('#eName').value = ''; $('#eRoll').value = ''; $('#eCount').value = 1;
   W(upd);
 };

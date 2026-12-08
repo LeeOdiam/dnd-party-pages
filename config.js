@@ -5,12 +5,11 @@
    "window.PQ_FIREBASE_CONFIG =" part and the ; at the end.
    ============================================================ */
 window.PQ_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyCRpSLDGYrOd2ankXnwRH-PviQUtCCk6c0",
-  authDomain: "dnd-party-pages.firebaseapp.com",
-  databaseURL: "https://dnd-party-pages-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "dnd-party-pages",
-  storageBucket: "dnd-party-pages.firebasestorage.app",
-  messagingSenderId: "483793508625",
-  appId: "1:483793508625:web:e5feb0cda91250f14914b0",
-  measurementId: "G-SZGL8110CM"
+  apiKey: "PASTE_YOUR_API_KEY",
+  authDomain: "your-project.firebaseapp.com",
+  databaseURL: "https://your-project-default-rtdb.firebaseio.com",
+  projectId: "your-project",
+  storageBucket: "your-project.appspot.com",
+  messagingSenderId: "000000000000",
+  appId: "1:000000000000:web:0000000000000000"
 };
