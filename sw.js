@@ -3,7 +3,7 @@
    - The page itself is fetched fresh when online (so updates arrive straight away),
      with the saved copy used when offline.
    - When you change any file other than index.html, bump VERSION so phones fetch the new copy. */
-const VERSION = 'pq-v1';
+const VERSION = 'pq-v2';
 const FILES = [
   './',
   './index.html',

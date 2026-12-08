@@ -139,6 +139,7 @@
   </div>
   <button class="btn-gold btn-big" id="btnDoJoin" style="margin-top:20px">Join</button>
   <div class="status" id="joinStatus"></div>
+  <p class="muted center" style="font-size:12px" id="jDiag"></p>
 </section>
 
 <!-- PLAYER -->
@@ -228,6 +229,7 @@
   </div>
 
   <button class="btn-ghost btn-big" id="dCloseRoom" style="margin-top:20px">Close room</button>
+  <p class="muted center" style="font-size:12px" id="dDiag"></p>
 </section>
 
 <script>
@@ -239,7 +241,32 @@
    used to find each other via the room code.
    ========================================================= */
 
+/* ============ OPTIONAL: RELAY SERVER ============
+   Some networks (mobile data, guest/mesh Wi-Fi, VPNs, school/work networks)
+   block direct phone-to-phone connections. A relay (TURN server) fixes that.
+   Get a free Open Relay key from metered.ca and paste its credentials URL here, e.g.
+   'https://YOURAPP.metered.live/api/v1/turn/credentials?apiKey=YOUR_KEY'          */
+const TURN_CREDENTIALS_URL = '';
+/* ================================================ */
+
 const PREFIX = 'partyqueue-v1-';
+const BASE_ICE = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+];
+let iceServers = BASE_ICE, relayStatus = TURN_CREDENTIALS_URL ? 'loading' : 'none';
+const iceReady = (async () => {
+  if (!TURN_CREDENTIALS_URL) return;
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch(TURN_CREDENTIALS_URL, { cache: 'no-store', signal: ctl.signal });
+    clearTimeout(t);
+    const j = await r.json();
+    if (Array.isArray(j) && j.length) { iceServers = [...j, ...BASE_ICE]; relayStatus = 'on'; }
+    else relayStatus = 'failed';
+  } catch { relayStatus = 'failed'; }
+})();
 const EMOJIS = ['🧙','🧝','🧔','👸','🥷','🧛','🧟','🤖','🗡️','🏹','🛡️','🔮','🐉','🦊','🐺','🐻','🦉','🍄','🔥','⚡','🌙','💀','👑','🎲'];
 const COLORS = ['#5b4b8a','#2f6fbe','#2a9d8f','#4c9a2a','#c9a227','#d17a22','#c0392b','#b0357a'];
 const ENEMY_EMOJIS = ['👹','👺','💀','🐺','🕷️','🐉','🧟','🧛','👻','🐍','🦇','🗡️','🧙','🤺','🐗','👁️'];
@@ -318,10 +345,17 @@ async function keepAwake() {
 /* PeerJS options; ?peerhost=host:port lets you point at your own broker (used for testing) */
 function peerOpts() {
   const p = new URLSearchParams(location.search).get('peerhost');
-  const o = { debug: 0 };
+  const o = { debug: 0, config: { iceServers } };
   if (p) { const [host, port] = p.split(':'); Object.assign(o, { host, port: +port || 9000, path: '/', secure: false }); }
   return o;
 }
+function iceState(conn) {
+  try { const pc = conn && conn.peerConnection; return pc ? (pc.iceConnectionState || pc.connectionState || '') : ''; } catch { return ''; }
+}
+function relayText() {
+  return { none: 'Relay: not set up', loading: 'Relay: loading…', on: 'Relay: on', failed: 'Relay: key didn\u2019t work' }[relayStatus];
+}
+const HELP_BLOCKED = 'The room was found, but your network blocked the direct connection to the DM. Put every device on the same Wi-Fi (not a guest network), turn off any VPN, or set up the free relay.';
 function joinLink(code) {
   const u = new URL(location.href);
   u.hash = '';
@@ -400,15 +434,21 @@ const Host = {
   },
   save() { store.set('pq.host', this.room); },
 
-  start(attempt = 0) {
+  async start(attempt = 0) {
     show('dm');
+    await iceReady;
+    $('#dDiag').textContent = relayText();
     keepAwake();
     $('#dCode').textContent = this.room.code;
     this.render();
     this.setStatus(attempt ? 'Reopening room…' : 'Opening room…');
     if (this.peer) { try { this.peer.destroy(); } catch {} }
     const peer = this.peer = new Peer(PREFIX + this.room.code, peerOpts());
-    peer.on('open', () => { this.setStatus(''); this.online(true); });
+    clearTimeout(this.slowTimer);
+    this.slowTimer = setTimeout(() => {
+      if (this.peer === peer && !peer.open) this.setStatus('Still trying to reach the matchmaking server (0.peerjs.com)… If this doesn\u2019t clear, that service may be down or blocked on this network.', true);
+    }, 15000);
+    peer.on('open', () => { clearTimeout(this.slowTimer); this.setStatus('Room open \u2713 Players can join now.'); this.online(true); });
     peer.on('connection', conn => this.attach(conn));
     peer.on('disconnected', () => {
       this.online(false);
@@ -437,6 +477,19 @@ const Host = {
   setStatus(msg, err) { const s = $('#dStatus'); s.textContent = msg; s.classList.toggle('err', !!err); },
 
   attach(conn) {
+    // watch the new connection so the DM can see when a player can't get through
+    this.connecting = (this.connecting || 0) + 1;
+    this.setStatus('A player is connecting…');
+    const started = Date.now();
+    const watch = setInterval(() => {
+      if (conn.open) { clearInterval(watch); this.connecting--; if (!this.connecting) this.setStatus(''); return; }
+      const st = iceState(conn);
+      if (st === 'failed' || Date.now() - started > 20000) {
+        clearInterval(watch); this.connecting--;
+        this.setStatus('\u26a0\ufe0f A player found the room but couldn\u2019t connect. Their network or yours is blocking direct connections. Try the same Wi-Fi, no VPN, or set up the relay.', true);
+        try { conn.close(); } catch {}
+      }
+    }, 1000);
     conn.on('data', msg => { try { this.onMsg(conn, msg); } catch (e) { console.error(e); } });
     const gone = () => {
       if (conn._pid && this.conns.get(conn._pid) === conn) {
@@ -702,12 +755,29 @@ const Player = {
       if (this.connected && Date.now() - this.lastMsg > 12000) { this.drop('Lost connection to the DM, reconnecting…'); }
     }, 3000);
   },
-  connect() {
+  async connect() {
     clearTimeout(this.retryTimer);
+    await iceReady;
+    if (!this.session) return;
     const go = () => {
       if (this.conn) { try { this.conn.close(); } catch {} }
+      this.status('Found the matchmaking server. Connecting to room ' + this.session.code + '…');
       const conn = this.conn = this.peer.connect(PREFIX + this.session.code, { reliable: true });
+      const started = Date.now();
+      clearInterval(this.openWatch);
+      this.openWatch = setInterval(() => {
+        if (this.conn !== conn || conn.open) { clearInterval(this.openWatch); return; }
+        const st = iceState(conn);
+        if (st === 'checking') this.status('Room found. Connecting directly to the DM\u2019s device…');
+        if (st === 'failed' || Date.now() - started > 20000) {
+          clearInterval(this.openWatch);
+          if (this.firstAttempt) this.fail(HELP_BLOCKED);
+          else this.drop('Can\u2019t reach the DM\u2019s device, retrying…');
+        }
+      }, 1000);
       conn.on('open', () => {
+        clearInterval(this.openWatch);
+        this.status('Connected. Saying hello…');
         this.connected = true; this.lastMsg = Date.now();
         conn.send({ t: 'hello', deviceId, name: this.session.name, avatar: this.session.avatar });
       });
@@ -717,8 +787,13 @@ const Player = {
     };
     if (this.peer && !this.peer.destroyed && this.peer.open) return go();
     if (this.peer) { try { this.peer.destroy(); } catch {} }
+    this.status('Reaching the matchmaking server…');
     const peer = this.peer = new Peer(undefined, peerOpts());
-    peer.on('open', () => { if (this.peer === peer) go(); });
+    clearTimeout(this.slowTimer);
+    this.slowTimer = setTimeout(() => {
+      if (this.peer === peer && !peer.open) this.status('Still trying to reach the matchmaking server (0.peerjs.com)… It may be slow, down, or blocked on this network.', true);
+    }, 15000);
+    peer.on('open', () => { clearTimeout(this.slowTimer); if (this.peer === peer) go(); });
     peer.on('disconnected', () => { setTimeout(() => { if (this.peer === peer && peer.disconnected && !peer.destroyed) peer.reconnect(); }, 2000); });
     peer.on('error', err => {
       if (this.peer !== peer) return;
@@ -726,13 +801,20 @@ const Player = {
         if (this.firstAttempt) { this.fail('No room found with code ' + this.session.code + '. Check the code, and make sure the DM’s app is open.'); return; }
         this.drop('Waiting for the DM’s app to come back…');
       } else {
-        this.drop('Connection problem, retrying…');
+        const broker = ['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type);
+        this.drop(broker ? 'Can\u2019t reach the matchmaking server (0.peerjs.com), retrying… It may be down or blocked on this network.' : 'Connection problem, retrying…');
       }
     });
   },
+  /* show progress on whichever screen is visible */
+  status(msg, err) {
+    if ($('#join').classList.contains('on')) {
+      const s = $('#joinStatus'); s.textContent = msg; s.classList.toggle('err', !!err);
+    } else if (!this.joined) this.setConn(msg);
+  },
   drop(msg) {
     this.connected = false;
-    this.setConn(msg);
+    if ($('#join').classList.contains('on')) this.status(msg, true); else this.setConn(msg);
     clearTimeout(this.retryTimer);
     if (!this.session) return;
     this.retryTimer = setTimeout(() => this.connect(), 3000);
@@ -743,7 +825,7 @@ const Player = {
     $('#btnDoJoin').disabled = false;
   },
   stop() {
-    clearTimeout(this.retryTimer); clearInterval(this.watchdog);
+    clearTimeout(this.retryTimer); clearInterval(this.watchdog); clearInterval(this.openWatch); clearTimeout(this.slowTimer);
     try { this.conn && this.conn.close(); } catch {}
     try { this.peer && this.peer.destroy(); } catch {}
     this.conn = null; this.peer = null; this.connected = false; this.session = null;
@@ -875,6 +957,7 @@ function openJoin(code) {
   $('#btnDoJoin').disabled = false;
   renderPicker();
   show('join');
+  iceReady.then(() => { $('#jDiag').textContent = relayText(); });
 }
 $('#joinCode').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); });
 $('#btnPhoto').onclick = () => $('#photoInput').click();
