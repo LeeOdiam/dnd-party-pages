@@ -12,7 +12,8 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="peerjs.min.js"></script>
+<script src="config.js"></script>
+<script src="firebase.js"></script>
 <style>
   :root{
     --bg:#16121f; --panel:#221c30; --panel2:#2c2440; --line:#3a3052;
@@ -106,26 +107,61 @@
   .iconbtn{min-height:36px;min-width:36px;padding:4px 8px;font-size:15px;border-radius:10px;background:#120e1a}
   .hide{display:none!important}
   .linkbox{word-break:break-all;font-size:13px;color:var(--muted);margin-top:6px}
+  #toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%) translateY(20px);background:#000c;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:all .25s;max-width:90vw;text-align:center;z-index:10}
+  #toast.on{opacity:1;transform:translateX(-50%)}
+  .item .tag{white-space:nowrap}
 </style>
+
 </head>
 <body>
 
 <!-- HOME -->
 <section id="home" class="screen">
   <h1>🎲 Party Queue</h1>
-  <p class="sub">Question queue &amp; initiative tracker for your table</p>
-  <button class="btn-gold btn-big" id="btnHost">Host a game (DM)</button>
-  <button class="btn-big" id="btnJoin">Join a game</button>
+  <p class="sub" id="homeSub">Question queue &amp; initiative tracker for your table</p>
+  <div class="banner warn" id="homeMsg"></div>
+  <button class="btn-gold btn-big" id="btnJoin">Join a game</button>
+  <button class="btn-big" id="btnHost">Create a room (owner)</button>
+  <p class="muted center hide" style="font-size:13px" id="ownerLine"></p>
   <button class="btn-ghost btn-big hide" id="btnInstall">📲 Install the app</button>
   <p class="muted center hide" style="font-size:13px;margin-top:20px" id="installTip"></p>
 </section>
 
-<!-- JOIN / PROFILE -->
+<!-- SETUP NEEDED -->
+<section id="setup" class="screen">
+  <h1>🎲 Party Queue</h1>
+  <div class="card">
+    <h2 style="margin-bottom:8px">Almost there</h2>
+    <p>This copy of the app isn't connected to a Firebase project yet. Open <b>config.js</b>, paste in your Firebase settings, and upload it again. The setup guide walks through it.</p>
+  </div>
+</section>
+
+<!-- OWNER SIGN-IN -->
+<section id="login" class="screen">
+  <div class="topbar"><button class="btn-ghost btn-small" data-home>← Back</button></div>
+  <h1 style="margin-top:8px">Owner sign-in</h1>
+  <p class="sub">Only room owners can create rooms.</p>
+  <label for="loginEmail">Email</label>
+  <input id="loginEmail" type="email" autocomplete="username">
+  <label for="loginPw">Password</label>
+  <input id="loginPw" type="password" autocomplete="current-password">
+  <button class="btn-gold btn-big" id="btnLogin" style="margin-top:16px">Sign in</button>
+  <div class="status" id="loginStatus"></div>
+  <div class="card hide" id="notAdmin">
+    <p style="margin-top:0">You're signed in, but this account isn't a room owner yet. In the Firebase console, add this ID under <b>admins</b>:</p>
+    <div class="row"><input id="myUid" readonly><button class="btn-small" id="copyUid" style="flex:0 0 auto">Copy</button></div>
+    <p class="muted" style="font-size:13px">Then tap Sign in again. (Setup guide, step 6.)</p>
+  </div>
+</section>
+
+<!-- PROFILE (join or host) -->
 <section id="join" class="screen">
-  <div class="topbar"><button class="btn-ghost btn-small" id="joinBack">← Back</button></div>
-  <h1 style="margin-top:8px">Join a game</h1>
-  <label for="joinCode">Room code from your DM</label>
-  <input id="joinCode" class="code-input" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••">
+  <div class="topbar"><button class="btn-ghost btn-small" data-home>← Back</button></div>
+  <h1 style="margin-top:8px" id="joinTitle">Join a game</h1>
+  <div id="codeWrap">
+    <label for="joinCode">Room code</label>
+    <input id="joinCode" class="code-input" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••">
+  </div>
   <label for="joinName">Your name or character name</label>
   <input id="joinName" maxlength="16" autocomplete="off" placeholder="e.g. Thorin">
   <label>Your picture</label>
@@ -139,18 +175,50 @@
   </div>
   <button class="btn-gold btn-big" id="btnDoJoin" style="margin-top:20px">Join</button>
   <div class="status" id="joinStatus"></div>
-  <p class="muted center" style="font-size:12px" id="jDiag"></p>
+</section>
+
+<!-- CONNECTING -->
+<section id="wait" class="screen">
+  <h1>🎲</h1>
+  <p class="sub" id="waitMsg">Connecting…</p>
+  <button class="btn-ghost btn-big" id="waitCancel">Cancel</button>
+</section>
+
+<!-- LOBBY / WAITING ROOM -->
+<section id="lobby" class="screen">
+  <div class="topbar">
+    <span class="dot" data-conn></span>
+    <div class="grow">
+      <div class="muted" style="font-size:12px">ROOM CODE</div>
+      <div class="roomcode" id="lCode"></div>
+    </div>
+    <button class="btn-ghost btn-small" data-share>Share</button>
+  </div>
+  <div class="banner warn on" id="lMsg"></div>
+  <div id="lPending"></div>
+  <div class="card">
+    <div class="card-head"><h2>In the room</h2><span class="pill" id="lCount"></span></div>
+    <div class="list" id="lMembers"></div>
+  </div>
+  <div id="lOwner" class="hide">
+    <div class="actions">
+      <button data-lock>🔓 Open</button>
+      <button class="btn-gold" id="lStart">Start game ▶</button>
+    </div>
+    <button class="btn-ghost btn-big" data-close style="margin-top:20px">Close room</button>
+  </div>
+  <button class="btn-ghost btn-big" data-leave style="margin-top:20px">Leave room</button>
 </section>
 
 <!-- PLAYER -->
 <section id="player" class="screen">
   <div class="topbar">
-    <span class="dot" id="pDot"></span>
+    <span class="dot" data-conn></span>
     <div id="pMe" class="row" style="flex:1;gap:8px"></div>
     <span class="pill" id="pCode"></span>
-    <button class="btn-ghost btn-small" id="pLeave">Leave</button>
+    <button class="btn-ghost btn-small" data-leave>Leave</button>
   </div>
-  <div class="banner warn" id="pConn"></div>
+  <div class="banner warn" data-offline></div>
   <div class="banner turn" id="pTurn">⚔️ It's your turn!</div>
   <div class="banner ask" id="pAsk">🎲 The DM wants your initiative roll</div>
 
@@ -158,7 +226,7 @@
     <div class="card-head"><h2>Initiative</h2><span id="pRound" class="round"></span></div>
     <div class="list" id="pInit"></div>
     <div class="row" style="margin-top:12px">
-      <input id="pRollInput" type="number" inputmode="numeric" placeholder="Your roll" min="-10" max="50">
+      <input id="pRollInput" type="number" inputmode="numeric" placeholder="Your roll" min="-20" max="99">
       <button class="btn-gold" id="pRollBtn" style="flex:0 0 auto">Send roll</button>
     </div>
     <div class="muted" id="pRollNote" style="font-size:13px;margin-top:6px"></div>
@@ -168,6 +236,7 @@
     <div class="card-head"><h2>Question queue</h2><span class="pill" id="pQCount"></span></div>
     <div class="list" id="pQueue"></div>
   </div>
+  <div data-ownercard></div>
 </section>
 <div class="handbar" id="handbar"><div class="inner">
   <div class="pos" id="handPos"></div>
@@ -177,15 +246,15 @@
 <!-- DM -->
 <section id="dm" class="screen">
   <div class="topbar">
-    <span class="dot" id="dDot"></span>
+    <span class="dot" data-conn></span>
     <div class="grow">
-      <div class="muted" style="font-size:12px">ROOM CODE</div>
-      <div class="roomcode" id="dCode">------</div>
+      <div class="muted" style="font-size:12px">ROOM CODE · YOU'RE THE DM</div>
+      <div class="roomcode" id="dCode"></div>
     </div>
-    <button class="btn-small" id="dLock">🔓 Open</button>
-    <button class="btn-ghost btn-small" id="dShare">Share</button>
+    <button class="btn-small" data-lock>🔓 Open</button>
+    <button class="btn-ghost btn-small" data-share>Share</button>
   </div>
-  <div class="status" id="dStatus"></div>
+  <div class="banner warn" data-offline></div>
   <div id="dPending"></div>
 
   <div class="card">
@@ -227,63 +296,34 @@
     <div class="card-head"><h2>Players</h2><span class="pill" id="dPCount"></span></div>
     <div class="list" id="dPlayers"></div>
   </div>
-
-  <button class="btn-ghost btn-big" id="dCloseRoom" style="margin-top:20px">Close room</button>
-  <p class="muted center" style="font-size:12px" id="dDiag"></p>
+  <div data-ownercard></div>
 </section>
+
+<div id="toast"></div>
 
 <script>
 'use strict';
 /* =========================================================
-   Party Queue — serverless (peer-to-peer) question queue + initiative
-   The DM's device is the host and holds all state. Players connect
-   to it directly with WebRTC. PeerJS's free public broker is only
-   used to find each other via the room code.
+   Party Queue (Firebase edition)
+   Every device talks to your own free Firebase Realtime Database.
+   Security rules (database.rules.json) decide who may do what:
+   - only owners listed under /admins can create rooms
+   - the owner picks the DM; only the DM runs the game
+   - players can only change their own hand, roll and profile
    ========================================================= */
 
-/* ============ OPTIONAL: RELAY SERVER ============
-   Some networks (mobile data, guest/mesh Wi-Fi, VPNs, school/work networks)
-   block direct phone-to-phone connections. A relay (TURN server) fixes that.
-   Get a free Open Relay key from metered.ca and paste its credentials URL here, e.g.
-   'https://YOURAPP.metered.live/api/v1/turn/credentials?apiKey=YOUR_KEY'          */
-const TURN_CREDENTIALS_URL = '';
-/* ================================================ */
-
-const PREFIX = 'partyqueue-v1-';
-const BASE_ICE = [
-  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
-  { urls: 'stun:stun.cloudflare.com:3478' },
-  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
-];
-let iceServers = BASE_ICE, relayStatus = TURN_CREDENTIALS_URL ? 'loading' : 'none';
-const iceReady = (async () => {
-  if (!TURN_CREDENTIALS_URL) return;
-  try {
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 6000);
-    const r = await fetch(TURN_CREDENTIALS_URL, { cache: 'no-store', signal: ctl.signal });
-    clearTimeout(t);
-    const j = await r.json();
-    if (Array.isArray(j) && j.length) { iceServers = [...j, ...BASE_ICE]; relayStatus = 'on'; }
-    else relayStatus = 'failed';
-  } catch { relayStatus = 'failed'; }
-})();
 const EMOJIS = ['🧙','🧝','🧔','👸','🥷','🧛','🧟','🤖','🗡️','🏹','🛡️','🔮','🐉','🦊','🐺','🐻','🦉','🍄','🔥','⚡','🌙','💀','👑','🎲'];
 const COLORS = ['#5b4b8a','#2f6fbe','#2a9d8f','#4c9a2a','#c9a227','#d17a22','#c0392b','#b0357a'];
 const ENEMY_EMOJIS = ['👹','👺','💀','🐺','🕷️','🐉','🧟','🧛','👻','🐍','🦇','🗡️','🧙','🤺','🐗','👁️'];
 
 /* ---------- utils ---------- */
 const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem(k); } catch {} },
 };
-function uid() {
-  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
-  return Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
-}
-const deviceId = store.get('pq.device') || (() => { const id = uid(); store.set('pq.device', id); return id; })();
-
 function h(tag, props, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
@@ -292,26 +332,13 @@ function h(tag, props, ...kids) {
     else if (v === true) el.setAttribute(k, '');
     else if (v !== false && v != null) el.setAttribute(k, v);
   }
-  for (const c of kids.flat()) {
-    if (c == null || c === false) continue;
-    el.append(c instanceof Node ? c : String(c));
-  }
+  for (const c of kids.flat()) { if (c == null || c === false) continue; el.append(c instanceof Node ? c : String(c)); }
   return el;
 }
 const safeColor = c => (/^#[0-9a-fA-F]{6}$/.test(c || '') ? c : COLORS[0]);
-function cleanAvatar(a) {
-  if (a && a.type === 'photo' && typeof a.data === 'string' &&
-      a.data.startsWith('data:image/jpeg;base64,') && a.data.length < 60000) {
-    return { type: 'photo', data: a.data };
-  }
-  const emoji = (a && typeof a.emoji === 'string') ? [...a.emoji].slice(0, 4).join('') : '';
-  return { type: 'emoji', emoji: emoji || '🙂', color: safeColor(a && a.color) };
-}
-function cleanName(n) { return String(n || '').replace(/\s+/g, ' ').trim().slice(0, 16); }
-function cleanRoll(r) {
-  const n = Math.round(Number(r));
-  return Number.isFinite(n) && n >= -20 && n <= 99 ? n : null;
-}
+const cleanName = n => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 16);
+function cleanRoll(r) { if (r === '' || r == null) return null; const n = Math.round(Number(r)); return Number.isFinite(n) && n >= -20 && n <= 99 ? n : null; }
+function randKey() { return 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function avatar(av, size, enemy) {
   const el = h('div', { class: 'av' + (enemy ? ' enemy' : '') });
   el.style.width = el.style.height = size + 'px';
@@ -325,593 +352,498 @@ function avatar(av, size, enemy) {
   return el;
 }
 function buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch {} }
+let currentScreen = null;
 function show(id) {
-  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  if (currentScreen !== id) window.scrollTo(0, 0);
+  currentScreen = id;
+  $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
   $('#handbar').classList.toggle('on', id === 'player');
-  window.scrollTo(0, 0);
 }
-/* tap-twice confirm for destructive buttons */
 function confirmTap(btn, label, fn) {
   if (btn.dataset.armed) { clearTimeout(+btn.dataset.armed); delete btn.dataset.armed; btn.textContent = btn.dataset.orig; fn(); return; }
   btn.dataset.orig = btn.textContent;
   btn.textContent = label;
   btn.dataset.armed = setTimeout(() => { delete btn.dataset.armed; btn.textContent = btn.dataset.orig; }, 2500);
 }
-/* keep the screen awake while the app is open */
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 4000);
+}
+function errText(e) {
+  const s = String((e && (e.code || e.message)) || e || '');
+  if (/permission/i.test(s)) return 'Not allowed (permission denied).';
+  if (/network|offline|unavailable/i.test(s)) return 'No connection. Check your internet.';
+  if (/invalid-credential|wrong-password|user-not-found|invalid-email/i.test(s)) return 'Wrong email or password.';
+  if (/too-many-requests/i.test(s)) return 'Too many tries. Wait a minute and try again.';
+  if (/admin-restricted|operation-not-allowed/i.test(s)) return 'This sign-in method isn’t turned on in Firebase (setup guide, step 3).';
+  return 'Something went wrong. ' + s;
+}
 let wakeLock = null;
-async function keepAwake() {
-  try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch {}
+async function keepAwake() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch {} }
+function joinLink(code) { const u = new URL(location.href); u.hash = ''; u.search = ''; u.searchParams.set('code', code); return u.toString(); }
+
+/* =========================================================
+   BACKEND (Firebase adapter)
+   ========================================================= */
+function firebaseBackend(cfg) {
+  const F = window.FB;
+  const app = F.initializeApp(cfg);
+  const auth = F.getAuth(app);
+  const db = F.getDatabase(app);
+  const map = u => u ? { uid: u.uid, email: u.email || null, anon: u.isAnonymous } : null;
+  const r = p => p ? F.ref(db, p) : F.ref(db);
+  return {
+    TS: F.serverTimestamp(),
+    onAuth: cb => F.onAuthStateChanged(auth, u => cb(map(u))),
+    current: () => map(auth.currentUser),
+    signInAnon: () => F.signInAnonymously(auth),
+    signInEmail: (e, p) => F.signInWithEmailAndPassword(auth, e, p),
+    signOut: () => F.signOut(auth),
+    watch: (p, cb, err) => F.onValue(r(p), s => cb(s.val()), e => err && err(e)),
+    get: p => F.get(r(p)).then(s => s.val()),
+    set: (p, v) => F.set(r(p), v),
+    update: (p, o) => F.update(r(p), o),
+    remove: p => F.remove(r(p)),
+    onDisconnectRemove: p => F.onDisconnect(r(p)).remove(),
+    onConnected: cb => F.onValue(r('.info/connected'), s => cb(!!s.val())),
+  };
 }
-/* PeerJS options; ?peerhost=host:port lets you point at your own broker (used for testing) */
-function peerOpts() {
-  const p = new URLSearchParams(location.search).get('peerhost');
-  const o = { debug: 0, config: { iceServers } };
-  if (p) { const [host, port] = p.split(':'); Object.assign(o, { host, port: +port || 9000, path: '/', secure: false }); }
-  return o;
-}
-function iceState(conn) {
-  try { const pc = conn && conn.peerConnection; return pc ? (pc.iceConnectionState || pc.connectionState || '') : ''; } catch { return ''; }
-}
-function relayText() {
-  return { none: 'Relay: not set up', loading: 'Relay: loading…', on: 'Relay: on', failed: 'Relay: key didn\u2019t work' }[relayStatus];
-}
-const HELP_BLOCKED = 'The room was found, but your network blocked the direct connection to the DM. Put every device on the same Wi-Fi (not a guest network), turn off any VPN, or set up the free relay.';
-function joinLink(code) {
-  const u = new URL(location.href);
-  u.hash = '';
-  u.searchParams.set('code', code);
-  return u.toString();
+const CFG = window.PQ_FIREBASE_CONFIG;
+const configured = !!(CFG && CFG.apiKey && !/PASTE/i.test(CFG.apiKey) && CFG.databaseURL);
+let B = null;
+try { B = window.PQ_BACKEND_FACTORY ? window.PQ_BACKEND_FACTORY() : (configured && window.FB ? firebaseBackend(CFG) : null); }
+catch (e) { console.error(e); B = null; }
+if (B && !B.current) B.current = () => user;
+
+let user = null, authResolve;
+const authReady = new Promise(r => (authResolve = r));
+if (B) B.onAuth(u => { user = u; authResolve(); renderOwnerLine(); });
+async function ensureAuth() {
+  await authReady;
+  if (!user) { await B.signInAnon(); user = B.current() || user; }
+  for (let i = 0; i < 50 && !user; i++) { await new Promise(r => setTimeout(r, 100)); user = B.current() || user; }
+  if (!user) throw new Error('Could not sign in');
+  return user;
 }
 
 /* =========================================================
-   SHARED RENDERING (initiative + queue lists)
+   ROOM STATE
    ========================================================= */
-function entryView(state, e) {
-  if (e.kind === 'player') {
-    const p = state.players[e.pid];
-    return { name: p ? p.name : 'Player', av: p ? p.avatar : null, enemy: false, online: p ? p.online : false };
-  }
-  return { name: e.name, av: { type: 'emoji', emoji: e.emoji }, enemy: true, online: true };
+const S = {
+  code: null, profile: null, meta: undefined, member: undefined, room: null,
+  seenMeta: false, seenMember: false, lastStatus: null, unsubs: [], roomUnsub: null,
+  connected: false, orderWriting: false, wasMyTurn: false, wasTop: false, askShown: false,
+};
+const base = () => 'rooms/' + S.code;
+const R = () => S.room || {};
+const members = () => R().members || {};
+const meUid = () => user && user.uid;
+const isOwner = () => !!(S.meta && user && S.meta.owner === user.uid);
+const isDM = () => !!(S.meta && user && S.meta.dm === user.uid);
+function prof(uid) {
+  const m = members()[uid];
+  const ph = (R().photos || {})[uid];
+  return {
+    name: m ? m.name : 'Player',
+    av: ph ? { type: 'photo', data: ph } : { type: 'emoji', emoji: m && m.emoji, color: m && m.color },
+    online: !!(R().presence || {})[uid], m,
+  };
 }
-function renderInitList(container, state, opts) {
-  container.replaceChildren();
-  const init = state.init;
-  if (!init.entries.length) {
-    container.append(h('div', { class: 'empty' }, opts.dm ? 'No one in initiative yet. Ask for rolls or add enemies below.' : 'No initiative yet.'));
+const inUids = () => Object.entries(members()).filter(([, m]) => m.status === 'in').sort((a, b) => (a[1].joined || 0) - (b[1].joined || 0)).map(([u]) => u);
+const pendingUids = () => Object.entries(members()).filter(([, m]) => m.status === 'pending').map(([u]) => u);
+function queue() {
+  const ms = members();
+  return Object.entries(R().hands || {}).filter(([u]) => ms[u] && ms[u].status === 'in').sort((a, b) => a[1] - b[1]).map(([u]) => u);
+}
+function normOrder(o) { if (!o) return []; return (Array.isArray(o) ? o : Object.keys(o).sort((a, b) => a - b).map(k => o[k])).filter(x => x && x.id); }
+function initList() {
+  const I = R().init || {}, ms = members(), rolls = R().rolls || {};
+  const entries = {};
+  for (const [uid, roll] of Object.entries(rolls)) if (ms[uid] && ms[uid].status === 'in' && typeof roll === 'number') entries['p_' + uid] = { id: 'p_' + uid, kind: 'player', uid, roll };
+  for (const [k, e] of Object.entries(I.enemies || {})) entries['e_' + k] = { id: 'e_' + k, kind: 'enemy', key: k, name: e.name, emoji: e.emoji, roll: e.roll };
+  const list = [], placed = new Set();
+  for (const o of normOrder(I.order)) { const e = entries[o.id]; if (e && e.roll === o.r && !placed.has(o.id)) { list.push(e); placed.add(o.id); } }
+  const missing = Object.values(entries).filter(e => !placed.has(e.id)).sort((a, b) => b.roll - a.roll);
+  for (const e of missing) { let i = list.findIndex(x => x.roll < e.roll); if (i < 0) i = list.length; list.splice(i, 0, e); }
+  return list;
+}
+const W = upd => B.update(base(), upd).catch(e => { toast(errText(e)); throw e; });
+
+/* ---------- entering / leaving a room ---------- */
+async function enterRoom(code, profile, { fromJoinScreen } = {}) {
+  stopWatching();
+  Object.assign(S, { code, profile, meta: undefined, member: undefined, room: null, seenMeta: false, seenMember: false, lastStatus: null });
+  store.set('pq2.session', { code, profile });
+  await ensureAuth();
+  const uid = meUid(), b = base();
+  const meta = await B.get(b + '/meta');
+  if (!meta) { store.del('pq2.session'); throw new Error('noroom'); }
+  let existing = null;
+  try { existing = await B.get(b + '/members/' + uid); } catch {}
+  const owner = meta.owner === uid;
+  const status = existing ? existing.status : (owner || !meta.locked ? 'in' : 'pending');
+  const m = { name: profile.name, emoji: profile.emoji || '🙂', color: safeColor(profile.color), photo: !!profile.photo, status, joined: existing && typeof existing.joined === 'number' ? existing.joined : B.TS };
+  const upd = { ['members/' + uid]: m, ['photos/' + uid]: profile.photo || null };
+  try { await B.update(b, upd); }
+  catch (e) {
+    if (!existing && status === 'in') { m.status = 'pending'; await B.update(b, upd); } // room got locked meanwhile
+    else throw e;
+  }
+  startWatching();
+}
+function startWatching() {
+  const b = base(), uid = meUid();
+  S.unsubs.push(B.watch(b + '/meta', v => {
+    S.meta = v; if (v) S.seenMeta = true;
+    maybeWatchRoom(); route();
+  }, e => console.warn('meta', e)));
+  S.unsubs.push(B.watch(b + '/members/' + uid, v => {
+    if (v) { S.seenMember = true; S.lastStatus = v.status; }
+    S.member = v; maybeWatchRoom(); route();
+  }, e => console.warn('member', e)));
+  S.unsubs.push(B.onConnected(on => {
+    S.connected = on;
+    if (on && S.code) {
+      const p = base() + '/presence/' + uid;
+      B.onDisconnectRemove(p).then(() => B.set(p, true)).catch(() => {});
+    }
+    renderConn();
+  }));
+}
+function maybeWatchRoom() {
+  const can = (S.member && S.member.status === 'in') || isOwner();
+  if (can && !S.roomUnsub) {
+    S.roomUnsub = B.watch(base(), v => { S.room = v; afterRoomChange(); }, () => { S.roomUnsub = null; S.room = null; route(); });
+  } else if (!can && S.roomUnsub) { S.roomUnsub(); S.roomUnsub = null; S.room = null; }
+}
+function stopWatching() {
+  S.unsubs.forEach(u => { try { u(); } catch {} });
+  S.unsubs = [];
+  if (S.roomUnsub) { try { S.roomUnsub(); } catch {} S.roomUnsub = null; }
+}
+function leaveRoom(msg) {
+  stopWatching();
+  store.del('pq2.session');
+  Object.assign(S, { code: null, meta: undefined, member: undefined, room: null });
+  showHome(msg);
+}
+async function leaveVoluntarily() {
+  const uid = meUid(), b = base(), status = S.member && S.member.status;
+  stopWatching();
+  const upd = { ['members/' + uid]: null, ['photos/' + uid]: null, ['presence/' + uid]: null };
+  if (status === 'in') { upd['hands/' + uid] = null; upd['rolls/' + uid] = null; }
+  try { await B.update(b, upd); } catch {}
+  leaveRoom();
+}
+
+/* ---------- routing ---------- */
+function route() {
+  if (!S.code) return;
+  if (S.meta === null) { leaveRoom(S.seenMeta ? 'The room was closed.' : 'That room no longer exists.'); return; }
+  if (S.member === null && S.seenMember) {
+    leaveRoom(S.lastStatus === 'pending' ? 'The DM didn’t let you in.' : 'You were removed from the room.');
     return;
   }
-  init.entries.forEach((e, i) => {
-    const v = entryView(state, e);
-    const current = init.active && init.currentId === e.id;
-    const mine = opts.me && e.kind === 'player' && e.pid === opts.me;
-    const row = h('div', { class: 'item init-item' + (current ? ' current' : '') + (mine ? ' me' : '') + (v.online ? '' : ' offline') });
-    row.append(avatar(v.av, current ? (opts.dm ? 54 : 76) : 42, v.enemy));
+  if (S.meta === undefined || !S.member) { showWait('Joining room ' + S.code + '…'); return; }
+  if (S.member.status === 'pending') { renderLobby(); show('lobby'); return; }
+  if (!S.room) { showWait('Loading the room…'); return; }
+  if (S.meta.phase !== 'game') { renderLobby(); show('lobby'); return; }
+  if (isDM()) { renderDM(); show('dm'); } else { renderPlayer(); show('player'); }
+  keepAwake();
+}
+function afterRoomChange() {
+  if (isDM() && S.meta.phase === 'game') syncOrder();
+  route();
+}
+function showWait(msg) { $('#waitMsg').textContent = msg; show('wait'); }
+function showHome(msg) {
+  const b = $('#homeMsg'); b.textContent = msg || ''; b.classList.toggle('on', !!msg);
+  renderOwnerLine();
+  show(B ? 'home' : 'setup');
+}
+function renderConn() {
+  $$('[data-conn]').forEach(d => d.classList.toggle('on', S.connected));
+  $$('[data-offline]').forEach(b => { b.textContent = S.connected ? '' : 'Offline. Reconnecting… (changes will sync when you’re back)'; b.classList.toggle('on', !S.connected); });
+}
+
+/* =========================================================
+   RENDERING
+   ========================================================= */
+function renderInitList(container, opts) {
+  container.replaceChildren();
+  const I = R().init || {};
+  const list = initList();
+  if (!list.length) { container.append(h('div', { class: 'empty' }, opts.dm ? 'No one in initiative yet. Ask for rolls or add enemies below.' : 'No initiative yet.')); return; }
+  list.forEach(e => {
+    const current = I.active && I.currentId === e.id;
+    const enemy = e.kind === 'enemy';
+    const p = enemy ? { name: e.name, av: { type: 'emoji', emoji: e.emoji }, online: true } : prof(e.uid);
+    const mine = !enemy && e.uid === meUid();
+    const row = h('div', { class: 'item init-item' + (current ? ' current' : '') + (mine ? ' me' : '') + (p.online ? '' : ' offline') });
+    row.append(avatar(p.av, current ? (opts.dm ? 54 : 76) : 42, enemy));
     if (opts.dm && current) row.classList.add('dm-current');
-    const nameEl = h('div', { class: 'name' }, v.name);
-    if (mine) nameEl.append(h('span', { class: 'tag' }, 'you'));
-    row.append(nameEl);
+    row.append(h('div', { class: 'name' }, p.name, mine ? h('span', { class: 'tag' }, 'you') : null));
     if (opts.dm) {
-      const rollBtn = h('button', { class: 'roll', title: 'Edit roll', onclick: () => opts.onEdit(e) }, String(e.roll));
-      row.append(rollBtn,
-        h('button', { class: 'iconbtn', title: 'Move up', onclick: () => opts.onMove(e.id, -1) }, '▲'),
-        h('button', { class: 'iconbtn', title: 'Move down', onclick: () => opts.onMove(e.id, 1) }, '▼'),
-        h('button', { class: 'iconbtn', title: 'Remove', onclick: () => opts.onRemove(e.id) }, '✕'));
-    } else if (mine || !v.enemy) {
-      row.append(h('div', { class: 'roll' }, String(e.roll)));
-    }
+      row.append(
+        h('button', { class: 'roll', title: 'Edit roll', onclick: () => dmEditRoll(e) }, String(e.roll)),
+        h('button', { class: 'iconbtn', title: 'Move up', onclick: () => dmMove(e.id, -1) }, '▲'),
+        h('button', { class: 'iconbtn', title: 'Move down', onclick: () => dmMove(e.id, 1) }, '▼'),
+        h('button', { class: 'iconbtn', title: 'Remove', onclick: () => dmRemoveEntry(e) }, '✕'));
+    } else if (!enemy) row.append(h('div', { class: 'roll' }, String(e.roll)));
     container.append(row);
   });
 }
-function renderQueueList(container, state, me) {
+function renderQueueList(container) {
   container.replaceChildren();
-  if (!state.queue.length) { container.append(h('div', { class: 'empty' }, 'Nobody waiting')); return; }
-  state.queue.forEach((pid, i) => {
-    const p = state.players[pid] || { name: '?', avatar: null };
-    const row = h('div', { class: 'item' + (i === 0 ? ' top' : '') + (pid === me ? ' me' : '') + (p.online === false ? ' offline' : '') },
-      h('div', { class: 'num' }, String(i + 1)), avatar(p.avatar, i === 0 ? 52 : 36),
-      h('div', { class: 'name' }, p.name, pid === me ? h('span', { class: 'tag' }, 'you') : null));
+  const q = queue();
+  if (!q.length) { container.append(h('div', { class: 'empty' }, 'Nobody waiting')); return; }
+  q.forEach((uid, i) => {
+    const p = prof(uid), me = uid === meUid();
+    const row = h('div', { class: 'item' + (i === 0 ? ' top' : '') + (me ? ' me' : '') + (p.online ? '' : ' offline') },
+      h('div', { class: 'num' }, String(i + 1)), avatar(p.av, i === 0 ? 52 : 36),
+      h('div', { class: 'name' }, p.name, me ? h('span', { class: 'tag' }, 'you') : null));
     if (i === 0) row.append(h('div', { class: 'muted', style: 'font-size:13px' }, 'speaking'));
     container.append(row);
   });
 }
-
-/* =========================================================
-   HOST (DM)
-   ========================================================= */
-const Host = {
-  peer: null, conns: new Map(), pending: new Map(), room: null, retryTimer: null, beat: null,
-
-  newRoom() {
-    const code = String(Math.floor(100000 + Math.random() * 900000));
-    this.room = { code, locked: false, players: {}, queue: [], init: { entries: [], active: false, round: 0, currentId: null, rollcall: false } };
-    this.save();
-    this.start();
-  },
-  resume(saved) {
-    this.room = saved;
-    Object.values(this.room.players).forEach(p => p.online = false);
-    this.start();
-  },
-  save() { store.set('pq.host', this.room); },
-
-  async start(attempt = 0) {
-    show('dm');
-    await iceReady;
-    $('#dDiag').textContent = relayText();
-    keepAwake();
-    $('#dCode').textContent = this.room.code;
-    this.render();
-    this.setStatus(attempt ? 'Reopening room…' : 'Opening room…');
-    if (this.peer) { try { this.peer.destroy(); } catch {} }
-    const peer = this.peer = new Peer(PREFIX + this.room.code, peerOpts());
-    clearTimeout(this.slowTimer);
-    this.slowTimer = setTimeout(() => {
-      if (this.peer === peer && !peer.open) this.setStatus('Still trying to reach the matchmaking server (0.peerjs.com)… If this doesn\u2019t clear, that service may be down or blocked on this network.', true);
-    }, 15000);
-    peer.on('open', () => { clearTimeout(this.slowTimer); this.setStatus('Room open \u2713 Players can join now.'); this.online(true); });
-    peer.on('connection', conn => this.attach(conn));
-    peer.on('disconnected', () => {
-      this.online(false);
-      // lost the broker; existing player connections usually keep working
-      setTimeout(() => { if (this.peer === peer && peer.disconnected && !peer.destroyed) peer.reconnect(); }, 2000);
-    });
-    peer.on('error', err => {
-      if (err.type === 'unavailable-id') {
-        // the code is still registered (e.g. this page was just reloaded). Wait for it to expire.
-        if (attempt < 12) {
-          this.setStatus('Room code still in use, retrying…');
-          clearTimeout(this.retryTimer);
-          this.retryTimer = setTimeout(() => this.start(attempt + 1), 5000);
-        } else this.setStatus('Could not reopen this room code. Close the room and start a new one.', true);
-      } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) {
-        this.online(false);
-        this.setStatus('Connection problem, retrying…', true);
-        clearTimeout(this.retryTimer);
-        this.retryTimer = setTimeout(() => this.start(attempt + 1), 4000);
-      }
-    });
-    clearInterval(this.beat);
-    this.beat = setInterval(() => this.broadcast(), 4000); // heartbeat so players can spot dropped connections
-  },
-  online(on) { $('#dDot').classList.toggle('on', on); },
-  setStatus(msg, err) { const s = $('#dStatus'); s.textContent = msg; s.classList.toggle('err', !!err); },
-
-  attach(conn) {
-    // watch the new connection so the DM can see when a player can't get through
-    this.connecting = (this.connecting || 0) + 1;
-    this.setStatus('A player is connecting…');
-    const started = Date.now();
-    const watch = setInterval(() => {
-      if (conn.open) { clearInterval(watch); this.connecting--; if (!this.connecting) this.setStatus(''); return; }
-      const st = iceState(conn);
-      if (st === 'failed' || Date.now() - started > 20000) {
-        clearInterval(watch); this.connecting--;
-        this.setStatus('\u26a0\ufe0f A player found the room but couldn\u2019t connect. Their network or yours is blocking direct connections. Try the same Wi-Fi, no VPN, or set up the relay.', true);
-        try { conn.close(); } catch {}
-      }
-    }, 1000);
-    conn.on('data', msg => { try { this.onMsg(conn, msg); } catch (e) { console.error(e); } });
-    const gone = () => {
-      if (conn._pid && this.conns.get(conn._pid) === conn) {
-        this.conns.delete(conn._pid);
-        const p = this.room.players[conn._pid];
-        if (p) { p.online = false; this.changed(); }
-      }
-      if (conn._pending && this.pending.get(conn._pending)?.conn === conn) { this.pending.delete(conn._pending); this.render(); }
-    };
-    conn.on('close', gone);
-    conn.on('error', gone);
-  },
-  send(conn, msg) { try { if (conn && conn.open) conn.send(msg); } catch {} },
-  snapshot() { const { code, locked, players, queue, init } = this.room; return { code, locked, players, queue, init }; },
-  broadcast() {
-    const msg = { t: 'state', state: this.snapshot() };
-    this.conns.forEach(c => this.send(c, msg));
-    this.pending.forEach(p => this.send(p.conn, { t: 'pending' })); // keeps waiting players connected
-  },
-  changed() { this.save(); this.broadcast(); this.render(); },
-
-  onMsg(conn, msg) {
-    if (!msg || typeof msg !== 'object') return;
-    const R = this.room;
-    if (msg.t === 'hello') {
-      const id = String(msg.deviceId || '').slice(0, 64);
-      if (!id) return;
-      const name = cleanName(msg.name) || 'Player';
-      const av = cleanAvatar(msg.avatar);
-      const existing = R.players[id];
-      if (existing) {
-        this.admit(conn, id, name, av);
-      } else if (R.locked) {
-        const old = this.pending.get(id);
-        if (old && old.conn !== conn) { try { old.conn.close(); } catch {} }
-        this.pending.set(id, { conn, name, avatar: av });
-        conn._pending = id;
-        this.send(conn, { t: 'pending' });
-        buzz(150);
-        this.render();
-      } else {
-        this.admit(conn, id, name, av);
-      }
-      return;
+function renderPendingCards(container) {
+  container.replaceChildren();
+  if (!(isOwner() || isDM())) return;
+  const offline = inUids().filter(u => !prof(u).online && u !== meUid());
+  pendingUids().forEach(uid => {
+    const p = prof(uid);
+    const card = h('div', { class: 'card pending' },
+      h('div', { class: 'row', style: 'gap:10px' }, avatar(p.av, 40),
+        h('div', { class: 'grow' }, h('b', {}, p.name), h('div', { class: 'muted', style: 'font-size:13px' }, 'wants to join (room is locked)'))),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn-green', onclick: () => approve(uid) }, 'Let in'),
+        h('button', { class: 'btn-ghost', onclick: () => deny(uid) }, 'Deny')));
+    if (offline.length) {
+      card.append(h('div', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, 'New phone? Give them an existing spot:'));
+      card.append(h('div', { class: 'actions' }, offline.map(o => h('button', { class: 'btn-small', onclick: () => approve(uid, o) }, 'Is ' + prof(o).name))));
     }
-    const pid = conn._pid;
-    if (!pid || !R.players[pid] || this.conns.get(pid) !== conn) return;
-    if (msg.t === 'hand') {
-      const inQ = R.queue.includes(pid);
-      if (msg.up && !inQ) R.queue.push(pid);
-      if (!msg.up && inQ) R.queue = R.queue.filter(x => x !== pid);
-      this.changed();
-    } else if (msg.t === 'roll') {
-      const roll = cleanRoll(msg.value);
-      if (roll === null) return;
-      this.setRoll('p:' + pid, { id: 'p:' + pid, kind: 'player', pid, roll });
-      this.changed();
+    container.append(card);
+  });
+}
+function renderLock() {
+  const locked = !!(S.meta && S.meta.locked);
+  $$('[data-lock]').forEach(b => { b.textContent = locked ? '🔒 Locked' : '🔓 Open'; b.classList.toggle('btn-red', locked); });
+}
+function renderOwnerCard() {
+  $$('[data-ownercard]').forEach(box => {
+    box.replaceChildren();
+    if (!isOwner()) return;
+    const sel = h('select', { onchange: e => setDM(e.target.value) });
+    inUids().forEach(u => { const o = h('option', { value: u }, prof(u).name + (u === meUid() ? ' (you)' : '')); if (S.meta.dm === u) o.selected = true; sel.append(o); });
+    const card = h('div', { class: 'card' },
+      h('div', { class: 'card-head' }, h('h2', {}, 'Room owner')),
+      h('label', {}, 'Who is the DM?'), sel);
+    if (!isDM()) card.append(h('div', { class: 'actions' }, h('button', { 'data-lock': true, onclick: toggleLock })));
+    card.append(h('div', { class: 'actions' },
+      h('button', { onclick: () => W({ 'meta/phase': 'lobby' }) }, '↩ Back to waiting room'),
+      h('button', { class: 'btn-red', onclick: ev => confirmTap(ev.currentTarget, 'Tap again to close', closeRoom) }, 'Close room')));
+    if (!isDM()) { const pend = h('div'); renderPendingCards(pend); card.prepend(pend); }
+    box.append(card);
+  });
+  renderLock();
+}
+
+function renderLobby() {
+  $('#lCode').textContent = S.code;
+  const pending = S.member && S.member.status === 'pending';
+  const owner = isOwner();
+  const msg = $('#lMsg');
+  if (pending) msg.textContent = '🔒 The room is locked. Waiting for the DM or owner to let you in…';
+  else if (owner) msg.textContent = S.meta.dm ? 'Ready when you are. Press Start to begin.' : 'Choose who will be the DM, then press Start.';
+  else msg.textContent = 'Waiting for the room owner to choose a DM and start…';
+  renderPendingCards($('#lPending'));
+  const list = $('#lMembers'); list.replaceChildren();
+  const uids = S.room ? inUids() : [];
+  $('#lCount').textContent = S.room ? uids.length + ' here' : '';
+  if (!S.room) list.append(h('div', { class: 'empty' }, 'You’ll see everyone once you’re let in.'));
+  uids.forEach(u => {
+    const p = prof(u), dm = S.meta.dm === u, own = S.meta.owner === u;
+    const row = h('div', { class: 'item' + (p.online ? '' : ' offline') + (u === meUid() ? ' me' : '') },
+      h('span', { class: 'dot' + (p.online ? ' on' : '') }), avatar(p.av, 40),
+      h('div', { class: 'name' }, p.name, own ? h('span', { class: 'tag' }, 'owner') : null, dm ? h('span', { class: 'tag', style: 'background:var(--gold);color:#1b1408' }, '👑 DM') : null));
+    if (owner) {
+      row.append(dm ? h('button', { class: 'btn-small btn-ghost', onclick: () => setDM(null) }, 'Unset') : h('button', { class: 'btn-small btn-gold', onclick: () => setDM(u) }, 'Make DM'));
+      if (u !== meUid()) row.append(h('button', { class: 'iconbtn', title: 'Remove', onclick: ev => confirmTap(ev.currentTarget, 'Sure?', () => kick(u)) }, '✕'));
     }
-  },
-  admit(conn, id, name, av) {
-    const R = this.room;
-    const prev = this.conns.get(id);
-    if (prev && prev !== conn) { try { prev.close(); } catch {} }
-    R.players[id] = Object.assign(R.players[id] || { id, joined: Date.now() }, { name, avatar: av, online: true });
-    conn._pid = id; delete conn._pending;
-    this.pending.delete(id);
-    this.conns.set(id, conn);
-    this.send(conn, { t: 'welcome', you: id });
-    this.changed();
-  },
-  approve(id, replaceId) {
-    const p = this.pending.get(id);
-    if (!p) return;
-    const R = this.room;
-    if (replaceId && R.players[replaceId]) {
-      // the same person on a new phone: move their spot over to the new device
-      const old = R.players[replaceId];
-      delete R.players[replaceId];
-      R.players[id] = Object.assign(old, { id });
-      R.queue = R.queue.map(x => x === replaceId ? id : x);
-      R.init.entries.forEach(e => { if (e.pid === replaceId) { e.pid = id; e.id = 'p:' + id; } });
-      if (R.init.currentId === 'p:' + replaceId) R.init.currentId = 'p:' + id;
-      const oc = this.conns.get(replaceId);
-      if (oc) { try { oc.close(); } catch {} this.conns.delete(replaceId); }
-    }
-    this.admit(p.conn, id, p.name, p.avatar);
-  },
-  deny(id) {
-    const p = this.pending.get(id);
-    if (!p) return;
-    this.send(p.conn, { t: 'denied' });
-    setTimeout(() => { try { p.conn.close(); } catch {} }, 300);
-    this.pending.delete(id);
-    this.render();
-  },
-  kick(id) {
-    const R = this.room;
-    const c = this.conns.get(id);
-    if (c) { this.send(c, { t: 'kicked' }); setTimeout(() => { try { c.close(); } catch {} }, 300); this.conns.delete(id); }
-    this.removeEntry('p:' + id);
-    delete R.players[id];
-    R.queue = R.queue.filter(x => x !== id);
-    this.changed();
-  },
+    list.append(row);
+  });
+  $('#lOwner').classList.toggle('hide', !owner);
+  $('#lStart').disabled = !(S.meta.dm && members()[S.meta.dm]);
+  $$('#lobby [data-leave]').forEach(b => b.classList.toggle('hide', owner));
+  renderLock(); renderConn();
+}
 
-  /* ---- initiative ---- */
-  insertSorted(entry) {
-    const L = this.room.init.entries;
-    let i = L.findIndex(e => e.roll < entry.roll); // ties go after existing equal rolls
-    if (i < 0) i = L.length;
-    L.splice(i, 0, entry);
-    if (this.room.init.active && !this.room.init.currentId) this.room.init.currentId = L[0].id;
-  },
-  setRoll(id, entry) {
-    const I = this.room.init;
-    const L = I.entries;
-    const i = L.findIndex(e => e.id === id);
-    if (i >= 0) L.splice(i, 1);
-    this.insertSorted(entry);
-  },
-  removeEntry(id) {
-    const I = this.room.init, L = I.entries;
-    const i = L.findIndex(e => e.id === id);
-    if (i < 0) return;
-    if (I.active && I.currentId === id) {
-      if (L.length === 1) I.currentId = null;
-      else if (i + 1 < L.length) I.currentId = L[i + 1].id;
-      else { I.currentId = L[0].id; I.round++; }
-    }
-    L.splice(i, 1);
-  },
-  move(id, dir) {
-    const L = this.room.init.entries;
-    const i = L.findIndex(e => e.id === id), j = i + dir;
-    if (i < 0 || j < 0 || j >= L.length) return;
-    [L[i], L[j]] = [L[j], L[i]];
-    this.changed();
-  },
-  nextTurn() {
-    const I = this.room.init, L = I.entries;
-    if (!L.length) return;
-    if (!I.active) { this.startCombat(); return; }
-    let i = L.findIndex(e => e.id === I.currentId) + 1;
-    if (i >= L.length) { i = 0; I.round++; }
-    I.currentId = L[i].id;
-    this.changed();
-  },
-  prevTurn() {
-    const I = this.room.init, L = I.entries;
-    if (!I.active || !L.length) return;
-    let i = L.findIndex(e => e.id === I.currentId) - 1;
-    if (i < 0) { if (I.round > 1) { I.round--; i = L.length - 1; } else i = 0; }
-    I.currentId = L[i].id;
-    this.changed();
-  },
-  startCombat() {
-    const I = this.room.init;
-    if (!I.entries.length) { this.setStatus('Add some rolls first.', true); setTimeout(() => this.setStatus(''), 2000); return; }
-    I.active = true; I.round = 1; I.currentId = I.entries[0].id; I.rollcall = false;
-    this.changed();
-  },
-  endCombat() {
-    this.room.init = { entries: [], active: false, round: 0, currentId: null, rollcall: false };
-    this.changed();
-  },
+function renderPlayer() {
+  const uid = meUid(), p = prof(uid), I = R().init || {};
+  $('#pCode').textContent = S.code;
+  $('#pMe').replaceChildren(avatar(p.av, 34), h('b', { class: 'name', style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, p.name));
+  $('#pRound').textContent = I.active ? 'Round ' + (I.round || 1) : '';
+  renderInitList($('#pInit'), {});
+  const myRoll = (R().rolls || {})[uid];
+  $('#pRollNote').textContent = typeof myRoll === 'number' ? 'Your roll: ' + myRoll + ' (send again to change it)' : '';
+  const myTurn = !!(I.active && I.currentId === 'p_' + uid);
+  $('#pTurn').classList.toggle('on', myTurn);
+  if (myTurn && !S.wasMyTurn) buzz([200, 100, 200]);
+  S.wasMyTurn = myTurn;
+  const ask = !!I.rollcall && typeof myRoll !== 'number';
+  if (ask && !S.askShown) buzz(150);
+  S.askShown = ask;
+  $('#pAsk').classList.toggle('on', ask);
+  const q = queue();
+  $('#pQCount').textContent = q.length + ' waiting';
+  renderQueueList($('#pQueue'));
+  const pos = q.indexOf(uid), inQ = pos >= 0;
+  const btn = $('#handBtn');
+  btn.textContent = inQ ? 'Leave the queue' : '✋ I have a question';
+  btn.className = inQ ? 'btn-ghost' : 'btn-gold';
+  $('#handPos').textContent = pos === 0 ? '🗣️ You’re up, ask away!' : inQ ? 'You’re #' + (pos + 1) + ' in line' : '';
+  if (pos === 0 && !S.wasTop) buzz([120, 80, 120]);
+  S.wasTop = pos === 0;
+  $$('#player [data-leave]').forEach(b => b.classList.toggle('hide', isOwner()));
+  renderOwnerCard(); renderConn();
+}
 
-  /* ---- rendering ---- */
-  render() {
-    const R = this.room;
-    if (!R) return;
-    const lock = $('#dLock');
-    lock.textContent = R.locked ? '🔒 Locked' : '🔓 Open';
-    lock.className = 'btn-small ' + (R.locked ? 'btn-red' : '');
-
-    // pending join requests
-    const pend = $('#dPending');
-    pend.replaceChildren();
-    this.pending.forEach((p, id) => {
-      const offline = Object.values(R.players).filter(x => !x.online);
-      const card = h('div', { class: 'card pending' },
-        h('div', { class: 'row', style: 'gap:10px' }, avatar(p.avatar, 40),
-          h('div', { class: 'grow' }, h('b', {}, p.name), h('div', { class: 'muted', style: 'font-size:13px' }, 'wants to join (room is locked)'))));
-      const acts = h('div', { class: 'actions' },
-        h('button', { class: 'btn-green', onclick: () => this.approve(id) }, 'Let in'),
-        h('button', { class: 'btn-ghost', onclick: () => this.deny(id) }, 'Deny'));
-      card.append(acts);
-      if (offline.length) {
-        card.append(h('div', { class: 'muted', style: 'font-size:13px;margin-top:8px' }, 'New phone? Give them an existing spot:'));
-        const a2 = h('div', { class: 'actions' });
-        offline.forEach(o => a2.append(h('button', { class: 'btn-small', onclick: () => this.approve(id, o.id) }, 'Is ' + o.name)));
-        card.append(a2);
-      }
-      pend.append(card);
-    });
-
-    // queue
-    $('#dQCount').textContent = R.queue.length + ' waiting';
-    renderQueueList($('#dQueue'), R, null);
-
-    // initiative
-    const I = R.init;
-    $('#dRound').textContent = I.active ? 'Round ' + I.round : (I.rollcall ? 'Waiting for rolls…' : '');
-    renderInitList($('#dInit'), R, {
-      dm: true,
-      onEdit: e => {
-        const v = prompt('Initiative for ' + entryView(R, e).name, e.roll);
-        if (v === null) return;
-        const roll = cleanRoll(v);
-        if (roll === null) return;
-        this.setRoll(e.id, Object.assign({}, e, { roll }));
-        this.changed();
-      },
-      onMove: (id, d) => this.move(id, d),
-      onRemove: id => { this.removeEntry(id); this.changed(); },
-    });
-    $('#dStart').classList.toggle('hide', I.active);
-    $('#dEnd').classList.toggle('hide', !I.active && !I.entries.length);
-    $('#dTurn').disabled = !I.entries.length;
-    $('#dPrev').disabled = !I.active;
-
-    // players
-    const ps = Object.values(R.players).sort((a, b) => a.joined - b.joined);
-    $('#dPCount').textContent = ps.filter(p => p.online).length + ' / ' + ps.length + ' online';
-    const pl = $('#dPlayers');
-    pl.replaceChildren();
-    if (!ps.length) pl.append(h('div', { class: 'empty' }, 'Share the room code so players can join.'));
-    ps.forEach(p => {
-      const e = I.entries.find(x => x.pid === p.id);
-      pl.append(h('div', { class: 'item' + (p.online ? '' : ' offline') },
-        h('span', { class: 'dot' + (p.online ? ' on' : '') }), avatar(p.avatar, 36),
-        h('div', { class: 'name' }, p.name),
-        h('div', { class: 'muted', style: 'font-size:13px' }, e ? 'rolled ' + e.roll : (I.rollcall ? 'no roll yet' : '')),
-        h('button', { class: 'iconbtn', title: 'Remove player', onclick: ev => confirmTap(ev.currentTarget, 'Sure?', () => this.kick(p.id)) }, '✕')));
-    });
-  },
-  close() {
-    this.conns.forEach(c => { this.send(c, { t: 'closed' }); });
-    setTimeout(() => { try { this.peer && this.peer.destroy(); } catch {} this.peer = null; }, 300);
-    clearInterval(this.beat); clearTimeout(this.retryTimer);
-    this.conns.clear(); this.pending.clear();
-    store.del('pq.host');
-    this.room = null;
-    show('home');
-  },
-};
-
-/* =========================================================
-   PLAYER
-   ========================================================= */
-const Player = {
-  peer: null, conn: null, session: null, state: null, me: deviceId, joined: false,
-  connected: false, lastMsg: 0, retryTimer: null, watchdog: null, firstAttempt: true,
-  wasMyTurn: false, wasTop: false, wantHand: null,
-
-  start(session, firstTime) {
-    this.session = session;
-    this.firstAttempt = !!firstTime;
-    this.joined = false;
-    if (!firstTime) { show('player'); this.render(); }
-    this.connect();
-    clearInterval(this.watchdog);
-    this.watchdog = setInterval(() => {
-      if (this.connected && Date.now() - this.lastMsg > 12000) { this.drop('Lost connection to the DM, reconnecting…'); }
-    }, 3000);
-  },
-  async connect() {
-    clearTimeout(this.retryTimer);
-    await iceReady;
-    if (!this.session) return;
-    const go = () => {
-      if (this.conn) { try { this.conn.close(); } catch {} }
-      this.status('Found the matchmaking server. Connecting to room ' + this.session.code + '…');
-      const conn = this.conn = this.peer.connect(PREFIX + this.session.code, { reliable: true });
-      const started = Date.now();
-      clearInterval(this.openWatch);
-      this.openWatch = setInterval(() => {
-        if (this.conn !== conn || conn.open) { clearInterval(this.openWatch); return; }
-        const st = iceState(conn);
-        if (st === 'checking') this.status('Room found. Connecting directly to the DM\u2019s device…');
-        if (st === 'failed' || Date.now() - started > 20000) {
-          clearInterval(this.openWatch);
-          if (this.firstAttempt) this.fail(HELP_BLOCKED);
-          else this.drop('Can\u2019t reach the DM\u2019s device, retrying…');
-        }
-      }, 1000);
-      conn.on('open', () => {
-        clearInterval(this.openWatch);
-        this.status('Connected. Saying hello…');
-        this.connected = true; this.lastMsg = Date.now();
-        conn.send({ t: 'hello', deviceId, name: this.session.name, avatar: this.session.avatar });
-      });
-      conn.on('data', m => { if (this.conn === conn) this.onMsg(m); });
-      conn.on('close', () => { if (this.conn === conn) this.drop('Lost connection to the DM, reconnecting…'); });
-      conn.on('error', () => { if (this.conn === conn) this.drop('Connection error, retrying…'); });
-    };
-    if (this.peer && !this.peer.destroyed && this.peer.open) return go();
-    if (this.peer) { try { this.peer.destroy(); } catch {} }
-    this.status('Reaching the matchmaking server…');
-    const peer = this.peer = new Peer(undefined, peerOpts());
-    clearTimeout(this.slowTimer);
-    this.slowTimer = setTimeout(() => {
-      if (this.peer === peer && !peer.open) this.status('Still trying to reach the matchmaking server (0.peerjs.com)… It may be slow, down, or blocked on this network.', true);
-    }, 15000);
-    peer.on('open', () => { clearTimeout(this.slowTimer); if (this.peer === peer) go(); });
-    peer.on('disconnected', () => { setTimeout(() => { if (this.peer === peer && peer.disconnected && !peer.destroyed) peer.reconnect(); }, 2000); });
-    peer.on('error', err => {
-      if (this.peer !== peer) return;
-      if (err.type === 'peer-unavailable') {
-        if (this.firstAttempt) { this.fail('No room found with code ' + this.session.code + '. Check the code, and make sure the DM’s app is open.'); return; }
-        this.drop('Waiting for the DM’s app to come back…');
-      } else {
-        const broker = ['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type);
-        this.drop(broker ? 'Can\u2019t reach the matchmaking server (0.peerjs.com), retrying… It may be down or blocked on this network.' : 'Connection problem, retrying…');
-      }
-    });
-  },
-  /* show progress on whichever screen is visible */
-  status(msg, err) {
-    if ($('#join').classList.contains('on')) {
-      const s = $('#joinStatus'); s.textContent = msg; s.classList.toggle('err', !!err);
-    } else if (!this.joined) this.setConn(msg);
-  },
-  drop(msg) {
-    this.connected = false;
-    if ($('#join').classList.contains('on')) this.status(msg, true); else this.setConn(msg);
-    clearTimeout(this.retryTimer);
-    if (!this.session) return;
-    this.retryTimer = setTimeout(() => this.connect(), 3000);
-  },
-  fail(msg) {
-    this.stop();
-    const s = $('#joinStatus'); s.textContent = msg; s.classList.add('err');
-    $('#btnDoJoin').disabled = false;
-  },
-  stop() {
-    clearTimeout(this.retryTimer); clearInterval(this.watchdog); clearInterval(this.openWatch); clearTimeout(this.slowTimer);
-    try { this.conn && this.conn.close(); } catch {}
-    try { this.peer && this.peer.destroy(); } catch {}
-    this.conn = null; this.peer = null; this.connected = false; this.session = null;
-  },
-  send(m) { try { if (this.conn && this.conn.open) { this.conn.send(m); return true; } } catch {} return false; },
-  setConn(msg) {
-    $('#pDot').classList.toggle('on', this.connected && this.joined);
-    const b = $('#pConn'); b.textContent = msg || ''; b.classList.toggle('on', !!msg);
-  },
-  onMsg(m) {
-    if (!m || typeof m !== 'object') return;
-    this.lastMsg = Date.now();
-    if (m.t === 'welcome') {
-      this.joined = true; this.firstAttempt = false;
-      store.set('pq.player', this.session);
-      show('player'); keepAwake();
-      this.setConn('');
-      if (this.wantHand !== null) { this.send({ t: 'hand', up: this.wantHand }); }
-    } else if (m.t === 'pending') {
-      this.firstAttempt = false;
-      store.set('pq.player', this.session);
-      show('player');
-      this.setConn('🔒 The room is locked. Waiting for the DM to let you in…');
-    } else if (m.t === 'state' && m.state) {
-      if (!this.joined) return;
-      this.state = m.state;
-      this.setConn('');
-      this.render();
-    } else if (m.t === 'denied' || m.t === 'kicked' || m.t === 'closed') {
-      const why = m.t === 'denied' ? 'The DM didn’t let you in.' : m.t === 'kicked' ? 'The DM removed you from the room.' : 'The DM closed the room.';
-      store.del('pq.player');
-      this.stop();
-      show('home');
-      alertBanner(why);
-    }
-  },
-  render() {
-    const s = this.state, me = this.me, sess = this.session;
-    $('#pCode').textContent = sess ? sess.code : '';
-    const meBox = $('#pMe');
-    meBox.replaceChildren(avatar(sess && sess.avatar, 34), h('b', { class: 'name', style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, sess ? sess.name : ''));
-    if (!s) {
-      $('#pInit').replaceChildren(h('div', { class: 'empty' }, 'Connecting…'));
-      $('#pQueue').replaceChildren();
-      $('#handPos').textContent = '';
-      return;
-    }
-    const I = s.init;
-    // initiative
-    $('#pRound').textContent = I.active ? 'Round ' + I.round : '';
-    renderInitList($('#pInit'), s, { me });
-    const myEntry = I.entries.find(e => e.pid === me);
-    $('#pRollNote').textContent = myEntry ? 'Your roll: ' + myEntry.roll + ' (send again to change it)' : '';
-    const myTurn = I.active && I.currentId === 'p:' + me;
-    $('#pTurn').classList.toggle('on', myTurn);
-    if (myTurn && !this.wasMyTurn) buzz([200, 100, 200]);
-    this.wasMyTurn = myTurn;
-    const ask = I.rollcall && !myEntry;
-    if (ask && !$('#pAsk').classList.contains('on')) buzz(150);
-    $('#pAsk').classList.toggle('on', ask);
-    // queue
-    $('#pQCount').textContent = s.queue.length + ' waiting';
-    renderQueueList($('#pQueue'), s, me);
-    const pos = s.queue.indexOf(me);
-    if (this.wantHand !== null && (pos >= 0) === this.wantHand) this.wantHand = null;
-    const inQ = pos >= 0;
-    const btn = $('#handBtn');
-    btn.textContent = inQ ? 'Leave the queue' : '✋ I have a question';
-    btn.className = inQ ? 'btn-ghost' : 'btn-gold';
-    $('#handPos').textContent = pos === 0 ? '🗣️ You’re up, ask away!' : inQ ? 'You’re #' + (pos + 1) + ' in line' : '';
-    if (pos === 0 && !this.wasTop) buzz([120, 80, 120]);
-    this.wasTop = pos === 0;
-  },
-};
-function alertBanner(msg) {
-  const s = $('#home .sub');
-  const orig = 'Question queue & initiative tracker for your table';
-  s.textContent = msg; s.style.color = '#ff8a86';
-  setTimeout(() => { s.textContent = orig; s.style.color = ''; }, 6000);
+function renderDM() {
+  const I = R().init || {};
+  $('#dCode').textContent = S.code;
+  renderPendingCards($('#dPending'));
+  const q = queue();
+  $('#dQCount').textContent = q.length + ' waiting';
+  renderQueueList($('#dQueue'));
+  $('#dRound').textContent = I.active ? 'Round ' + (I.round || 1) : (I.rollcall ? 'Waiting for rolls…' : '');
+  renderInitList($('#dInit'), { dm: true });
+  const list = initList();
+  $('#dStart').classList.toggle('hide', !!I.active);
+  $('#dEnd').classList.toggle('hide', !I.active && !list.length);
+  $('#dTurn').disabled = !list.length;
+  $('#dPrev').disabled = !I.active;
+  const uids = inUids().filter(u => u !== meUid());
+  $('#dPCount').textContent = uids.filter(u => prof(u).online).length + ' / ' + uids.length + ' online';
+  const pl = $('#dPlayers'); pl.replaceChildren();
+  if (!uids.length) pl.append(h('div', { class: 'empty' }, 'No players yet. Share the room code.'));
+  const rolls = R().rolls || {};
+  uids.forEach(u => {
+    const p = prof(u);
+    pl.append(h('div', { class: 'item' + (p.online ? '' : ' offline') },
+      h('span', { class: 'dot' + (p.online ? ' on' : '') }), avatar(p.av, 36),
+      h('div', { class: 'name' }, p.name, S.meta.owner === u ? h('span', { class: 'tag' }, 'owner') : null),
+      h('div', { class: 'muted', style: 'font-size:13px' }, typeof rolls[u] === 'number' ? 'rolled ' + rolls[u] : (I.rollcall ? 'no roll yet' : '')),
+      S.meta.owner === u ? null : h('button', { class: 'iconbtn', title: 'Remove player', onclick: ev => confirmTap(ev.currentTarget, 'Sure?', () => kick(u)) }, '✕')));
+  });
+  renderOwnerCard(); renderLock(); renderConn();
 }
 
 /* =========================================================
-   JOIN SCREEN (profile picker)
+   ACTIONS
+   ========================================================= */
+// owner
+function setDM(uid) { W({ 'meta/dm': uid || null }); }
+async function closeRoom() {
+  const code = S.code, uid = meUid();
+  stopWatching();
+  try { await B.update('', { ['rooms/' + code]: null, ['ownerRooms/' + uid + '/' + code]: null }); } catch (e) { toast(errText(e)); }
+  leaveRoom('Room closed.');
+}
+// owner or DM
+function toggleLock() { W({ 'meta/locked': !(S.meta && S.meta.locked) }); }
+function kick(uid) {
+  const upd = { ['members/' + uid]: null, ['hands/' + uid]: null, ['rolls/' + uid]: null, ['photos/' + uid]: null };
+  W(upd);
+}
+function approve(uid, replaceUid) {
+  const upd = { ['members/' + uid + '/status']: 'in' };
+  if (replaceUid) {
+    const old = members()[replaceUid], I = R().init || {};
+    if (old) {
+      upd['members/' + replaceUid] = null;
+      upd['photos/' + replaceUid] = null;
+      if (typeof old.joined === 'number') upd['members/' + uid + '/joined'] = old.joined;
+      const hd = (R().hands || {})[replaceUid]; if (hd != null) { upd['hands/' + uid] = hd; upd['hands/' + replaceUid] = null; }
+      const rl = (R().rolls || {})[replaceUid]; if (rl != null) { upd['rolls/' + uid] = rl; upd['rolls/' + replaceUid] = null; }
+      if (isDM()) {
+        if (I.currentId === 'p_' + replaceUid) upd['init/currentId'] = 'p_' + uid;
+        const ord = normOrder(I.order);
+        if (ord.some(o => o.id === 'p_' + replaceUid)) upd['init/order'] = ord.map(o => o.id === 'p_' + replaceUid ? { id: 'p_' + uid, r: o.r } : o);
+      }
+      if (isOwner() && S.meta.dm === replaceUid) upd['meta/dm'] = uid;
+    }
+  }
+  W(upd);
+}
+function deny(uid) { W({ ['members/' + uid]: null, ['photos/' + uid]: null }); }
+
+// DM
+function syncOrder() {
+  const want = initList().map(e => ({ id: e.id, r: e.roll }));
+  const have = normOrder((R().init || {}).order).map(o => ({ id: o.id, r: o.r }));
+  if (JSON.stringify(want) === JSON.stringify(have) || S.orderWriting) return;
+  S.orderWriting = true;
+  W({ 'init/order': want.length ? want : null }).catch(() => {}).finally(() => { S.orderWriting = false; });
+}
+function dmNext() {
+  const I = R().init || {}, L = initList();
+  if (!L.length) return;
+  if (!I.active) return dmStart();
+  let i = L.findIndex(e => e.id === I.currentId) + 1, round = I.round || 1;
+  if (i >= L.length) { i = 0; round++; }
+  W({ 'init/currentId': L[i].id, 'init/round': round });
+}
+function dmPrev() {
+  const I = R().init || {}, L = initList();
+  if (!I.active || !L.length) return;
+  let i = L.findIndex(e => e.id === I.currentId) - 1, round = I.round || 1;
+  if (i < 0) { if (round > 1) { round--; i = L.length - 1; } else i = 0; }
+  W({ 'init/currentId': L[i].id, 'init/round': round });
+}
+function dmStart() {
+  const L = initList();
+  if (!L.length) { toast('Add some rolls first.'); return; }
+  W({ 'init/active': true, 'init/round': 1, 'init/currentId': L[0].id, 'init/rollcall': false });
+}
+function dmEnd() {
+  const upd = { init: { active: false, round: 0, rollcall: false } };
+  Object.keys(R().rolls || {}).forEach(u => { upd['rolls/' + u] = null; });
+  W(upd);
+}
+function dmRemoveEntry(e) {
+  const I = R().init || {}, L = initList(), upd = {};
+  if (I.active && I.currentId === e.id) {
+    const i = L.findIndex(x => x.id === e.id);
+    if (L.length === 1) upd['init/currentId'] = null;
+    else if (i + 1 < L.length) upd['init/currentId'] = L[i + 1].id;
+    else { upd['init/currentId'] = L[0].id; upd['init/round'] = (I.round || 1) + 1; }
+  }
+  if (e.kind === 'enemy') upd['init/enemies/' + e.key] = null; else upd['rolls/' + e.uid] = null;
+  W(upd);
+}
+function dmMove(id, dir) {
+  const L = initList().map(e => ({ id: e.id, r: e.roll }));
+  const i = L.findIndex(x => x.id === id), j = i + dir;
+  if (i < 0 || j < 0 || j >= L.length) return;
+  [L[i], L[j]] = [L[j], L[i]];
+  W({ 'init/order': L });
+}
+function dmEditRoll(e) {
+  const name = e.kind === 'enemy' ? e.name : prof(e.uid).name;
+  const v = prompt('Initiative for ' + name, e.roll);
+  if (v === null) return;
+  const roll = cleanRoll(v);
+  if (roll === null) return;
+  W(e.kind === 'enemy' ? { ['init/enemies/' + e.key + '/roll']: roll } : { ['rolls/' + e.uid]: roll });
+}
+
+/* =========================================================
+   PROFILE SCREEN
    ========================================================= */
 let draftAvatar = store.get('pq.avatar') || { type: 'emoji', emoji: EMOJIS[0], color: COLORS[0] };
 let lastEmoji = { emoji: draftAvatar.emoji || EMOJIS[0], color: draftAvatar.color || COLORS[0] };
+let profileMode = 'join';
 function renderPicker() {
   const ep = $('#emojiPicker'); ep.replaceChildren();
   EMOJIS.forEach(e => ep.append(h('button', {
@@ -920,12 +852,8 @@ function renderPicker() {
   }, e)));
   const cp = $('#colorPicker'); cp.replaceChildren();
   COLORS.forEach(c => {
-    const b = h('button', {
-      class: 'swatch' + (draftAvatar.type === 'emoji' && draftAvatar.color === c ? ' sel' : ''),
-      onclick: () => { lastEmoji.color = c; draftAvatar = { type: 'emoji', ...lastEmoji }; renderPicker(); },
-    });
-    b.style.background = c;
-    cp.append(b);
+    const b = h('button', { class: 'swatch' + (draftAvatar.type === 'emoji' && draftAvatar.color === c ? ' sel' : ''), onclick: () => { lastEmoji.color = c; draftAvatar = { type: 'emoji', ...lastEmoji }; renderPicker(); } });
+    b.style.background = c; cp.append(b);
   });
   $('#avatarPreview').replaceChildren(avatar(draftAvatar, 64));
   $('#btnNoPhoto').classList.toggle('hide', draftAvatar.type !== 'photo');
@@ -935,159 +863,209 @@ async function fileToAvatar(file) {
   try {
     const img = new Image();
     await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
-    const S = 112, c = document.createElement('canvas');
-    c.width = c.height = S;
+    const S2 = 112, c = document.createElement('canvas'); c.width = c.height = S2;
     const side = Math.min(img.naturalWidth, img.naturalHeight);
-    c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, S, S);
+    c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, S2, S2);
     return { type: 'photo', data: c.toDataURL('image/jpeg', 0.75) };
   } finally { URL.revokeObjectURL(url); }
+}
+function openProfile(mode, code) {
+  profileMode = mode;
+  $('#joinTitle').textContent = mode === 'host' ? 'Create a room' : 'Join a game';
+  $('#btnDoJoin').textContent = mode === 'host' ? 'Create room' : 'Join';
+  $('#codeWrap').classList.toggle('hide', mode === 'host');
+  if (code) $('#joinCode').value = code;
+  const last = store.get('pq.lastProfile', {});
+  if (!$('#joinName').value && last.name) $('#joinName').value = last.name;
+  setJoinStatus('');
+  $('#btnDoJoin').disabled = false;
+  renderPicker();
+  show('join');
+}
+function setJoinStatus(msg, err) { const s = $('#joinStatus'); s.textContent = msg; s.classList.toggle('err', !!err); }
+function currentProfile() {
+  const name = cleanName($('#joinName').value);
+  const p = { name };
+  if (draftAvatar.type === 'photo') { p.photo = draftAvatar.data; p.emoji = lastEmoji.emoji; p.color = lastEmoji.color; }
+  else { p.emoji = draftAvatar.emoji; p.color = draftAvatar.color; }
+  return p;
+}
+async function createRoom(profile) {
+  await ensureAuth();
+  const uid = meUid();
+  const admin = await B.get('admins/' + uid).catch(() => null);
+  if (!admin) { const e = new Error('notadmin'); e.notAdmin = true; throw e; }
+  // tidy up this owner's rooms older than 2 days
+  try {
+    const mine = (await B.get('ownerRooms/' + uid)) || {};
+    for (const [c, t] of Object.entries(mine)) {
+      if (typeof t === 'number' && Date.now() - t < 2 * 86400000) continue;
+      const m = await B.get('rooms/' + c + '/meta').catch(() => null);
+      const upd = { ['ownerRooms/' + uid + '/' + c]: null };
+      if (m && m.owner === uid) upd['rooms/' + c] = null;
+      await B.update('', upd).catch(() => {});
+    }
+  } catch {}
+  let code = null;
+  for (let i = 0; i < 10; i++) {
+    const c = String(Math.floor(100000 + Math.random() * 900000));
+    if (!(await B.get('rooms/' + c + '/meta'))) { code = c; break; }
+  }
+  if (!code) throw new Error('Could not find a free room code, try again.');
+  await B.set('rooms/' + code + '/meta', { owner: uid, phase: 'lobby', locked: false, created: B.TS });
+  await B.set('ownerRooms/' + uid + '/' + code, B.TS).catch(() => {});
+  await enterRoom(code, profile);
+}
+
+/* =========================================================
+   OWNER SIGN-IN
+   ========================================================= */
+function renderOwnerLine() {
+  const line = $('#ownerLine');
+  if (!line) return;
+  line.replaceChildren();
+  const signedIn = user && !user.anon && user.email;
+  line.classList.toggle('hide', !signedIn);
+  if (signedIn) line.append('Signed in as owner: ' + user.email + ' · ', h('a', { href: '#', style: 'color:var(--gold2)', onclick: e => { e.preventDefault(); B.signOut(); } }, 'Sign out'));
+}
+async function checkAdminAndContinue() {
+  const st = $('#loginStatus');
+  const uid = meUid();
+  const admin = await B.get('admins/' + uid).catch(() => null);
+  if (admin) { st.textContent = ''; openProfile('host'); return; }
+  $('#myUid').value = uid;
+  $('#notAdmin').classList.remove('hide');
+  st.textContent = '';
 }
 
 /* =========================================================
    WIRING
    ========================================================= */
-$('#btnHost').onclick = () => Host.newRoom();
-$('#btnJoin').onclick = () => openJoin();
-$('#joinBack').onclick = () => { Player.stop(); show('home'); };
-function openJoin(code) {
-  const last = store.get('pq.lastProfile', {});
-  if (code) $('#joinCode').value = code;
-  if (!$('#joinName').value && last.name) $('#joinName').value = last.name;
-  $('#joinStatus').textContent = ''; $('#joinStatus').classList.remove('err');
-  $('#btnDoJoin').disabled = false;
-  renderPicker();
-  show('join');
-  iceReady.then(() => { $('#jDiag').textContent = relayText(); });
-}
+$$('[data-home]').forEach(b => b.onclick = () => showHome());
+$('#btnJoin').onclick = () => openProfile('join');
+$('#btnHost').onclick = async () => {
+  await authReady;
+  if (user && !user.anon) { checkAdminAndContinue(); show('login'); return; }
+  $('#notAdmin').classList.add('hide'); $('#loginStatus').textContent = '';
+  show('login');
+};
+$('#btnLogin').onclick = async () => {
+  const st = $('#loginStatus'); st.classList.remove('err');
+  const email = $('#loginEmail').value.trim(), pw = $('#loginPw').value;
+  if (user && !user.anon) { st.textContent = 'Checking…'; return checkAdminAndContinue(); }
+  if (!email || !pw) { st.textContent = 'Enter your email and password.'; st.classList.add('err'); return; }
+  st.textContent = 'Signing in…';
+  try { await B.signInEmail(email, pw); user = B.current() || user; $('#loginPw').value = ''; await checkAdminAndContinue(); }
+  catch (e) { st.textContent = errText(e); st.classList.add('err'); }
+};
+$('#copyUid').onclick = async () => { try { await navigator.clipboard.writeText($('#myUid').value); toast('Copied'); } catch { $('#myUid').select(); } };
+
 $('#joinCode').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); });
 $('#btnPhoto').onclick = () => $('#photoInput').click();
 $('#btnNoPhoto').onclick = () => { draftAvatar = { type: 'emoji', ...lastEmoji }; renderPicker(); };
 $('#photoInput').onchange = async e => {
-  const f = e.target.files && e.target.files[0];
-  e.target.value = '';
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
   if (!f) return;
-  try { draftAvatar = await fileToAvatar(f); renderPicker(); }
-  catch { $('#joinStatus').textContent = 'Couldn’t read that picture. Try another one.'; }
+  try { draftAvatar = await fileToAvatar(f); renderPicker(); } catch { setJoinStatus('Couldn’t read that picture. Try another one.', true); }
 };
-$('#btnDoJoin').onclick = () => {
+$('#btnDoJoin').onclick = async () => {
+  const profile = currentProfile();
   const code = $('#joinCode').value.trim();
-  const name = cleanName($('#joinName').value);
-  const st = $('#joinStatus'); st.classList.remove('err');
-  if (!/^\d{6}$/.test(code)) { st.textContent = 'Enter the 6-digit room code.'; st.classList.add('err'); return; }
-  if (!name) { st.textContent = 'Enter your name.'; st.classList.add('err'); return; }
-  store.set('pq.lastProfile', { name });
+  if (profileMode === 'join' && !/^\d{6}$/.test(code)) return setJoinStatus('Enter the 6-digit room code.', true);
+  if (!profile.name) return setJoinStatus('Enter your name.', true);
+  store.set('pq.lastProfile', { name: profile.name });
   store.set('pq.avatar', draftAvatar);
-  st.textContent = 'Connecting…';
   $('#btnDoJoin').disabled = true;
-  Player.start({ code, name, avatar: draftAvatar }, true);
+  setJoinStatus(profileMode === 'host' ? 'Creating room…' : 'Joining…');
+  try {
+    if (profileMode === 'host') await createRoom(profile); else await enterRoom(code, profile);
+  } catch (e) {
+    stopWatching(); S.code = null;
+    $('#btnDoJoin').disabled = false;
+    if (e && e.message === 'noroom') setJoinStatus('No room found with code ' + code + '. Check the code with your host.', true);
+    else if (e && e.notAdmin) setJoinStatus('This account isn’t a room owner.', true);
+    else setJoinStatus(errText(e), true);
+  }
 };
+$('#waitCancel').onclick = () => leaveVoluntarily();
+
+$$('[data-leave]').forEach(b => b.onclick = e => confirmTap(e.currentTarget, 'Tap again to leave', leaveVoluntarily));
+$$('[data-share]').forEach(b => b.onclick = async () => {
+  const code = S.code, link = joinLink(code), text = 'Join my game on Party Queue. Room code: ' + code;
+  try { if (navigator.share) { await navigator.share({ title: 'Party Queue', text, url: link }); return; } } catch { return; }
+  try { await navigator.clipboard.writeText(text + '\n' + link); toast('Link copied'); } catch { toast(link); }
+});
+document.addEventListener('click', e => { if (e.target.closest('[data-lock]') && !e.target.closest('[data-ownercard]')) toggleLock(); });
+$$('[data-close]').forEach(b => b.onclick = e => confirmTap(e.currentTarget, 'Tap again to close the room', closeRoom));
+$('#lStart').onclick = () => { if (S.meta.dm) W({ 'meta/phase': 'game' }); };
 
 $('#handBtn').onclick = () => {
-  const s = Player.state;
-  const inQ = s && s.queue.includes(Player.me);
-  Player.wantHand = !inQ;
-  if (!Player.send({ t: 'hand', up: !inQ })) $('#handPos').textContent = 'Not connected yet, will send when reconnected';
-  else $('#handPos').textContent = inQ ? 'Leaving…' : 'Joining…';
+  const uid = meUid(), inQ = queue().includes(uid);
+  $('#handPos').textContent = inQ ? 'Leaving…' : 'Joining…';
+  W({ ['hands/' + uid]: inQ ? null : B.TS }).catch(() => {});
 };
 $('#pRollBtn').onclick = () => {
   const v = cleanRoll($('#pRollInput').value);
-  if (v === null) { $('#pRollNote').textContent = 'Enter a number.'; return; }
-  if (Player.send({ t: 'roll', value: v })) { $('#pRollInput').value = ''; $('#pRollNote').textContent = 'Sent ' + v + '…'; }
-  else $('#pRollNote').textContent = 'Not connected. Try again in a moment.';
+  if (v === null) { $('#pRollNote').textContent = 'Enter a number from -20 to 99.'; return; }
+  $('#pRollInput').value = '';
+  W({ ['rolls/' + meUid()]: v }).catch(() => {});
 };
 $('#pRollInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('#pRollBtn').click(); });
-$('#pLeave').onclick = e => confirmTap(e.currentTarget, 'Tap again to leave', () => {
-  Player.send({ t: 'hand', up: false });
-  setTimeout(() => { Player.stop(); store.del('pq.player'); show('home'); }, 150);
-});
 
-// DM controls
-$('#dLock').onclick = () => { Host.room.locked = !Host.room.locked; Host.changed(); };
-$('#dShare').onclick = async () => {
-  const code = Host.room.code, link = joinLink(code);
-  const text = 'Join my game on Party Queue. Room code: ' + code;
-  try { if (navigator.share) { await navigator.share({ title: 'Party Queue', text, url: link }); return; } } catch { return; }
-  try { await navigator.clipboard.writeText(text + '\n' + link); Host.setStatus('Link copied!'); }
-  catch { Host.setStatus(link); }
-  setTimeout(() => Host.setStatus(''), 4000);
+$('#dNext').onclick = () => { const q = queue(); if (q.length) W({ ['hands/' + q[0]]: null }); };
+$('#dClear').onclick = e => {
+  const q = queue(); if (!q.length) return;
+  confirmTap(e.currentTarget, 'Tap again to clear', () => { const upd = {}; Object.keys(R().hands || {}).forEach(u => { upd['hands/' + u] = null; }); W(upd); });
 };
-$('#dNext').onclick = () => { if (Host.room.queue.length) { Host.room.queue.shift(); Host.changed(); } };
-$('#dClear').onclick = e => { if (Host.room.queue.length) confirmTap(e.currentTarget, 'Tap again to clear', () => { Host.room.queue = []; Host.changed(); }); };
-$('#dTurn').onclick = () => Host.nextTurn();
-$('#dPrev').onclick = () => Host.prevTurn();
-$('#dStart').onclick = () => Host.startCombat();
-$('#dEnd').onclick = e => confirmTap(e.currentTarget, 'Tap again to end', () => Host.endCombat());
-$('#dAsk').onclick = () => { Host.room.init.rollcall = true; Host.changed(); };
-$('#dCloseRoom').onclick = e => confirmTap(e.currentTarget, 'Tap again to close the room for everyone', () => Host.close());
+$('#dTurn').onclick = dmNext;
+$('#dPrev').onclick = dmPrev;
+$('#dStart').onclick = dmStart;
+$('#dEnd').onclick = e => confirmTap(e.currentTarget, 'Tap again to end', dmEnd);
+$('#dAsk').onclick = () => W({ 'init/rollcall': true });
 ENEMY_EMOJIS.forEach(e => $('#eEmoji').append(h('option', { value: e }, e)));
-$('#eRollBtn').onclick = () => {
-  const bonus = cleanRoll($('#eBonus').value) || 0;
-  $('#eRoll').value = 1 + Math.floor(Math.random() * 20) + bonus;
-};
+$('#eRollBtn').onclick = () => { const bonus = cleanRoll($('#eBonus').value) || 0; $('#eRoll').value = 1 + Math.floor(Math.random() * 20) + bonus; };
 $('#eAdd').onclick = () => {
   const name = cleanName($('#eName').value) || 'Enemy';
-  let roll = cleanRoll($('#eRoll').value);
   const bonus = cleanRoll($('#eBonus').value) || 0;
-  if (roll === null) roll = 1 + Math.floor(Math.random() * 20) + bonus; // blank = roll for me
+  let roll = cleanRoll($('#eRoll').value);
+  if (roll === null) roll = Math.max(-20, Math.min(99, 1 + Math.floor(Math.random() * 20) + bonus));
   const count = Math.max(1, Math.min(20, Math.round(Number($('#eCount').value)) || 1));
-  const emoji = $('#eEmoji').value;
-  for (let i = 1; i <= count; i++) {
-    const n = count > 1 ? (name.slice(0, 13) + ' ' + i) : name;
-    Host.insertSorted({ id: 'e:' + uid(), kind: 'enemy', name: n, emoji, roll });
-  }
+  const emoji = $('#eEmoji').value, upd = {};
+  for (let i = 1; i <= count; i++) upd['init/enemies/' + randKey() + i] = { name: count > 1 ? name.slice(0, 13) + ' ' + i : name, emoji, roll };
   $('#eName').value = ''; $('#eRoll').value = ''; $('#eCount').value = 1;
-  Host.changed();
+  W(upd);
 };
 
-// coming back to the app after the phone slept
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible') return;
-  keepAwake();
-  if (Player.session && !Player.connected) Player.connect();
-  if (Host.peer && Host.peer.disconnected && !Host.peer.destroyed) Host.peer.reconnect();
-});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
 
 /* ---------- install as an app + offline support ---------- */
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+if ('serviceWorker' in navigator && location.protocol !== 'file:' && !window.PQ_BACKEND_FACTORY) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
 }
 (function installHelp() {
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  if (standalone) return; // already installed
+  if (standalone) return;
   const btn = $('#btnInstall'), tip = $('#installTip');
   let deferred = null;
-  window.addEventListener('beforeinstallprompt', e => {   // Android / Chrome / Edge
-    e.preventDefault(); deferred = e;
-    btn.classList.remove('hide'); tip.classList.add('hide');
-  });
-  btn.onclick = async () => {
-    if (!deferred) return;
-    deferred.prompt();
-    try { await deferred.userChoice; } catch {}
-    deferred = null; btn.classList.add('hide');
-  };
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; btn.classList.remove('hide'); tip.classList.add('hide'); });
+  btn.onclick = async () => { if (!deferred) return; deferred.prompt(); try { await deferred.userChoice; } catch {} deferred = null; btn.classList.add('hide'); };
   window.addEventListener('appinstalled', () => { btn.classList.add('hide'); tip.classList.add('hide'); });
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  tip.textContent = ios
-    ? 'To install: tap the Share button in Safari, then \u201cAdd to Home Screen\u201d.'
-    : 'Tip: use your browser\u2019s menu \u2192 \u201cAdd to Home Screen\u201d to install it like an app.';
+  tip.textContent = ios ? 'To install: tap the Share button in Safari, then “Add to Home Screen”.' : 'Tip: use your browser’s menu → “Add to Home Screen” to install it like an app.';
   tip.classList.remove('hide');
 })();
 
-/* ---------- startup: resume whatever this phone was doing ---------- */
-(function boot() {
-  if (typeof Peer === 'undefined') {
-    show('home');
-    $('#home .sub').textContent = 'Couldn’t load the connection library. Check your internet connection and reload.';
-    return;
-  }
-  const savedHost = store.get('pq.host');
-  const savedPlayer = store.get('pq.player');
+/* ---------- startup ---------- */
+(async function boot() {
+  if (!B) { show('setup'); return; }
+  const saved = store.get('pq2.session');
   const urlCode = new URLSearchParams(location.search).get('code');
-  if (savedHost && savedHost.code) Host.resume(savedHost);
-  else if (savedPlayer && savedPlayer.code && (!urlCode || urlCode === savedPlayer.code)) Player.start(savedPlayer, false);
-  else if (urlCode && /^\d{6}$/.test(urlCode)) openJoin(urlCode);
-  else show('home');
+  if (saved && saved.code && (!urlCode || urlCode === saved.code)) {
+    showWait('Rejoining room ' + saved.code + '…');
+    try { await enterRoom(saved.code, saved.profile); }
+    catch (e) { stopWatching(); S.code = null; store.del('pq2.session'); showHome(e && e.message === 'noroom' ? 'That room no longer exists.' : errText(e)); }
+  } else if (urlCode && /^\d{6}$/.test(urlCode)) openProfile('join', urlCode);
+  else showHome();
 })();
 </script>
 </body>

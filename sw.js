@@ -1,57 +1,32 @@
 /* Party Queue service worker
-   - Saves the app's files on the phone so it opens fast and works on a patchy connection.
-   - The page itself is fetched fresh when online (so updates arrive straight away),
-     with the saved copy used when offline.
-   - When you change any file other than index.html, bump VERSION so phones fetch the new copy. */
-const VERSION = 'pq-v2';
-const FILES = [
-  './',
-  './index.html',
-  './manifest.json',
-  './peerjs.min.js',
-  './icon-192.png',
-  './icon-512.png',
-  './icon-maskable-512.png',
-  './apple-touch-icon.png',
-  './favicon.png',
-];
+   - Saves the app on the phone so it opens fast and works on a patchy connection.
+   - index.html and config.js are fetched fresh when online, so changes arrive straight away.
+   - If you change any other file (icons, firebase.js), bump VERSION so phones fetch the new copy. */
+const VERSION = 'pq-fb-v1';
+const FILES = ['./', './index.html', './config.js', './firebase.js', './manifest.json',
+  './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon.png'];
+const FRESH = ['index.html', 'config.js'];
 
-self.addEventListener('install', event => {
-  event.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
-
-self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-
-self.addEventListener('fetch', event => {
-  const req = event.request;
-  const url = new URL(req.url);
-  // Only handle our own files. The PeerJS matchmaking service is left alone.
-  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
-
-  if (req.mode === 'navigate') {
-    // The app page: try the network first, fall back to the saved copy.
-    event.respondWith(
-      fetch(req)
-        .then(res => {
-          if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put('./index.html', copy)); }
-          return res;
-        })
-        .catch(() => caches.match('./index.html', { ignoreSearch: true }).then(r => r || caches.match('./')))
-    );
+self.addEventListener('fetch', e => {
+  const req = e.request, url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return; // Firebase traffic is left alone
+  const fresh = req.mode === 'navigate' || FRESH.some(f => url.pathname.endsWith('/' + f));
+  if (fresh) {
+    const key = req.mode === 'navigate' ? './index.html' : req;
+    e.respondWith(fetch(req).then(res => {
+      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(key, copy)); }
+      return res;
+    }).catch(() => caches.match(key, { ignoreSearch: true })));
     return;
   }
-
-  // Everything else: saved copy first, network if missing.
-  event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(res => {
-      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
-      return res;
-    }))
-  );
+  e.respondWith(caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(res => {
+    if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
+    return res;
+  })));
 });
