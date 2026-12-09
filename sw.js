@@ -2,7 +2,7 @@
    - Saves the app on the phone so it opens fast and works on a patchy connection.
    - index.html and config.js are fetched fresh when online, so changes arrive straight away.
    - If you change any other file (icons, firebase.js), bump VERSION so phones fetch the new copy. */
-const VERSION = 'pq-fb-v1';
+const VERSION = 'pq-fb-v3';
 const FILES = ['./', './index.html', './config.js', './firebase.js', './manifest.json',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon.png'];
 const FRESH = ['index.html', 'config.js'];

@@ -133,6 +133,17 @@
   .pips{display:flex;gap:16px;font-size:16px;font-weight:700;margin:6px 0 4px;flex-wrap:wrap}
   .pips .ok{color:var(--green)} .pips .bad{color:#ff8a86}
   .item.dead{opacity:.55}
+  .logcard summary{cursor:pointer;list-style:none;display:flex;align-items:center}
+  .logcard summary::-webkit-details-marker{display:none}
+  .roomtitle{font-weight:800;font-size:17px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .roomtitle:empty{display:none}
+  .myroom{cursor:pointer}
+  .myroom .name b{display:block;font-size:16px}
+  .logline{font-size:13px;padding:5px 0;border-bottom:1px solid var(--line)}
+  .chip.timer{border-color:#2a5f7a} .chip.conc{border-color:#7a5fd0}
+  button.chip.legend{border-color:var(--gold);color:var(--gold2);cursor:pointer}
+  .qtype{font-size:12px;color:var(--muted);display:block;font-weight:600}
+  select.timer{min-height:34px;padding:4px 8px;font-size:13px;margin-top:4px}
   .lastroll{font-size:15px;font-weight:800;margin:6px 0 2px}
   .lastroll.ok{color:var(--green)} .lastroll.bad{color:#ff8a86}
   .hiddenrow{border:1px dashed var(--line);background:transparent;opacity:.85}
@@ -151,7 +162,8 @@
   <h1>🎲 Party Queue</h1>
   <p class="sub" id="homeSub">Question queue &amp; initiative tracker for your table</p>
   <div class="banner warn" id="homeMsg"></div>
-  <button class="btn-gold btn-big" id="btnJoin">Join a game</button>
+  <div id="myRooms"></div>
+  <button class="btn-gold btn-big" id="btnJoin">Join a game with a code</button>
   <button class="btn-big" id="btnHost">Create a room (host)</button>
   <button class="btn-ghost btn-big hide" id="btnHosts">👑 Manage hosts</button>
   <p class="muted center hide" style="font-size:13px" id="ownerLine"></p>
@@ -221,11 +233,16 @@
 <section id="join" class="screen">
   <div class="topbar"><button class="btn-ghost btn-small" data-home>← Back</button></div>
   <h1 style="margin-top:8px" id="joinTitle">Join a game</h1>
+  <div id="roomNameWrap" class="hide">
+    <label for="roomName">Room or campaign name</label>
+    <input id="roomName" maxlength="40" autocomplete="off" placeholder="e.g. Curse of Strahd">
+    <p class="muted" style="font-size:12px;margin:6px 0 0">Helps everyone find the right room if they’re in more than one campaign.</p>
+  </div>
   <div id="codeWrap">
     <label for="joinCode">Room code</label>
     <input id="joinCode" class="code-input" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••">
   </div>
-  <label for="joinName">Your name or character name</label>
+  <label for="joinName">Your character’s name</label>
   <input id="joinName" maxlength="16" autocomplete="off" placeholder="e.g. Thorin">
   <label>Your picture</label>
   <div class="picker" id="emojiPicker"></div>
@@ -252,6 +269,7 @@
   <div class="topbar">
     <span class="dot" data-conn></span>
     <div class="grow">
+      <div class="roomtitle" id="lName"></div>
       <div class="muted" style="font-size:12px">ROOM CODE</div>
       <div class="roomcode" id="lCode"></div>
     </div>
@@ -268,9 +286,11 @@
       <button data-lock>🔓 Open</button>
       <button class="btn-gold" id="lStart">Start game ▶</button>
     </div>
-    <button class="btn-ghost btn-big" data-close style="margin-top:20px">Close room</button>
+    <button class="btn-ghost btn-big" data-rename style="margin-top:20px">✎ Rename room</button>
+    <button class="btn-ghost btn-big" data-close>Delete room</button>
   </div>
-  <button class="btn-ghost btn-big" data-leave style="margin-top:20px">Leave room</button>
+  <button class="btn-ghost btn-big" data-leave style="margin-top:20px">Exit to my rooms</button>
+  <button class="btn-ghost btn-big" data-leavecampaign>Leave this campaign</button>
 </section>
 
 <!-- PLAYER -->
@@ -279,16 +299,18 @@
     <span class="dot" data-conn></span>
     <div id="pMe" class="row" style="flex:1;gap:8px"></div>
     <span class="pill" id="pCode"></span>
-    <button class="btn-ghost btn-small" data-leave>Leave</button>
+    <button class="btn-ghost btn-small" data-leave>Exit</button>
   </div>
+  <div class="roomtitle" id="pName" style="margin:0 0 6px"></div>
   <div class="banner warn" data-offline></div>
   <div class="banner warn" data-nodm>The DM has left. Waiting for the room owner to pick a new DM…</div>
+  <div class="banner ask" id="pNext">⏳ You’re up next. Get ready!</div>
   <div class="banner turn" id="pTurn">⚔️ It's your turn!</div>
   <div class="banner alert" id="pNew">⚠️ New enemies have joined the fight!</div>
   <div class="banner ask" id="pAsk">🎲 The DM wants your initiative roll</div>
 
   <div class="card">
-    <div class="card-head"><h2>My character</h2></div>
+    <div class="card-head"><h2>My character</h2><span class="row" style="flex:0 0 auto;gap:6px"><button class="btn-ghost btn-small" id="pEditChar">✎ Edit</button><button class="btn-ghost btn-small" id="pNewChar">🆕 New</button></span></div>
     <div id="pStatus"></div>
   </div>
   <div class="card">
@@ -298,6 +320,11 @@
       <input id="pRollInput" type="number" inputmode="numeric" placeholder="Your roll" min="-20" max="99">
       <button class="btn-gold" id="pRollBtn" style="flex:0 0 auto">Send roll</button>
     </div>
+    <div class="row" style="margin-top:8px">
+      <span class="muted" style="flex:0 0 auto;font-size:13px">Init bonus</span>
+      <input id="pBonus" type="number" inputmode="numeric" placeholder="+0" style="flex:0 0 80px">
+      <button id="pRollMe" style="flex:1">🎲 Roll for me</button>
+    </div>
     <div class="muted" id="pRollNote" style="font-size:13px;margin-top:6px"></div>
   </div>
 
@@ -305,7 +332,9 @@
     <div class="card-head"><h2>Question queue</h2><span class="pill" id="pQCount"></span></div>
     <div class="list" id="pQueue"></div>
   </div>
+  <div data-log></div>
   <div data-ownercard></div>
+  <button class="btn-ghost btn-big" data-leavecampaign style="margin-top:12px">Leave this campaign</button>
 </section>
 <div class="handbar" id="handbar"><div class="inner">
   <div class="pos" id="handPos"></div>
@@ -317,13 +346,15 @@
   <div class="topbar">
     <span class="dot" data-conn></span>
     <div class="grow">
+      <div class="roomtitle" id="dName"></div>
       <div class="muted" style="font-size:12px">ROOM CODE · YOU'RE THE DM</div>
       <div class="roomcode" id="dCode"></div>
     </div>
     <button class="btn-small" data-lock>🔓 Open</button>
     <button class="btn-ghost btn-small" data-share>Share</button>
-    <button class="btn-ghost btn-small" data-leave>Leave</button>
+    <button class="btn-ghost btn-small" data-leave>Exit</button>
   </div>
+  <div id="dUndo" class="hide" style="margin:4px 0 8px"><button class="btn-small btn-ghost" id="dUndoBtn" style="width:100%"></button></div>
   <div class="banner warn" data-offline></div>
   <div id="dPending"></div>
 
@@ -366,13 +397,19 @@
     <label class="check"><input type="checkbox" id="eHidden"> 🫥 Hidden: keep them secret until I reveal them</label>
     <div class="muted" style="font-size:12px;margin-top:6px">Leave <b>Init</b> blank and the app rolls d20 + bonus for each enemy separately. Type a number to give them all that roll. HP can be a number or dice like <b>2d6+3</b> (each enemy rolls its own). Only you see HP. You can add enemies at any time, including mid-combat.</div>
     <button class="btn-gold btn-big" id="eAdd">Add to initiative</button>
+    <div class="actions">
+      <button id="dEnc">📋 Encounters</button>
+      <button id="dLair">🏰 Add lair action</button>
+    </div>
   </div>
 
   <div class="card">
-    <div class="card-head"><h2>Players</h2><span class="pill" id="dPCount"></span></div>
+    <div class="card-head"><h2>Players</h2><span class="row" style="flex:0 0 auto;gap:8px"><button class="btn-ghost btn-small" id="dPartyHP" style="white-space:nowrap"></button><span class="pill" id="dPCount"></span></span></div>
     <div class="list" id="dPlayers"></div>
   </div>
+  <div data-log></div>
   <div data-ownercard></div>
+  <button class="btn-ghost btn-big" data-leavecampaign style="margin-top:12px">Leave this campaign</button>
 </section>
 
 <div id="sheet" class="sheet"><div class="sheet-inner">
@@ -511,7 +548,7 @@ if (B && !B.current) B.current = () => user;
 
 let user = null, authResolve;
 const authReady = new Promise(r => (authResolve = r));
-if (B) B.onAuth(u => { user = u; authResolve(); renderOwnerLine(); });
+if (B) B.onAuth(u => { user = u; authResolve(); renderOwnerLine(); if (currentScreen === 'home') renderMyRooms(); });
 async function ensureAuth() {
   await authReady;
   if (!user) { await B.signInAnon(); user = B.current() || user; }
@@ -554,36 +591,58 @@ function initList() {
   const I = R().init || {}, ms = members(), rolls = R().rolls || {};
   const entries = {};
   for (const [uid, roll] of Object.entries(rolls)) if (ms[uid] && ms[uid].status === 'in' && typeof roll === 'number') entries['p_' + uid] = { id: 'p_' + uid, kind: 'player', uid, roll };
-  for (const [k, e] of Object.entries(I.enemies || {})) entries['e_' + k] = { id: 'e_' + k, kind: 'enemy', key: k, name: e.name, emoji: e.emoji, roll: e.roll };
+  for (const [k, e] of Object.entries(I.enemies || {})) entries['e_' + k] = { id: 'e_' + k, kind: 'enemy', key: k, name: e.name, emoji: e.emoji, roll: e.roll, lair: !!e.lair };
   const list = [], placed = new Set();
   for (const o of normOrder(I.order)) { const e = entries[o.id]; if (e && e.roll === o.r && !placed.has(o.id)) { list.push(e); placed.add(o.id); } }
-  const missing = Object.values(entries).filter(e => !placed.has(e.id)).sort((a, b) => b.roll - a.roll);
-  for (const e of missing) { let i = list.findIndex(x => x.roll < e.roll); if (i < 0) i = list.length; list.splice(i, 0, e); }
+  const er = e => e.lair ? e.roll - 0.5 : e.roll;          // lair actions lose initiative ties
+  const missing = Object.values(entries).filter(e => !placed.has(e.id)).sort((a, b) => er(b) - er(a));
+  for (const e of missing) { let i = list.findIndex(x => er(x) < er(e)); if (i < 0) i = list.length; list.splice(i, 0, e); }
   return list;
 }
-const W = upd => B.update(base(), upd).catch(e => { toast(errText(e)); throw e; });
+const W = upd => {
+  if (undoLabel) { const abs = {}; for (const [k, v] of Object.entries(upd)) abs['rooms/' + S.code + '/' + k] = v; recordUndo(abs); }
+  return B.update(base(), upd).catch(e => { toast(errText(e)); throw e; });
+};
 
 /* ---------- entering / leaving a room ---------- */
-async function enterRoom(code, profile, { fromJoinScreen } = {}) {
+// Enter a room. If you're already a member, your saved character is kept and `profile` is ignored.
+async function enterRoom(code, profile) {
   stopWatching();
   Object.assign(S, { code, profile, meta: undefined, member: undefined, room: null, seenMeta: false, seenMember: false, lastStatus: null });
-  store.set('pq2.session', { code, profile });
   await ensureAuth();
   const uid = meUid(), b = base();
-  const meta = await B.get(b + '/meta');
-  if (!meta) { store.del('pq2.session'); throw new Error('noroom'); }
+  const meta = await B.get(b + '/meta').catch(() => null);
+  if (!meta) { S.code = null; store.del('pq2.session'); B.remove('userRooms/' + uid + '/' + code).catch(() => {}); throw new Error('noroom'); }
   let existing = null;
   try { existing = await B.get(b + '/members/' + uid); } catch {}
-  const owner = meta.owner === uid;
-  const status = existing ? existing.status : (owner || !meta.locked ? 'in' : 'pending');
-  const m = { name: profile.name, emoji: profile.emoji || '🙂', color: safeColor(profile.color), photo: !!profile.photo, status, joined: existing && typeof existing.joined === 'number' ? existing.joined : B.TS };
-  const upd = { ['members/' + uid]: m, ['photos/' + uid]: profile.photo || null };
-  try { await B.update(b, upd); }
-  catch (e) {
-    if (!existing && status === 'in') { m.status = 'pending'; await B.update(b, upd); } // room got locked meanwhile
-    else throw e;
+  if (!existing) {
+    if (!profile) { S.code = null; const e = new Error('needprofile'); e.needProfile = true; throw e; }
+    const owner = meta.owner === uid;
+    const status = owner || !meta.locked ? 'in' : 'pending';
+    const m = { name: profile.name, emoji: profile.emoji || '🙂', color: safeColor(profile.color), photo: !!profile.photo, status, joined: B.TS };
+    const upd = { ['members/' + uid]: m, ['photos/' + uid]: profile.photo || null };
+    try { await B.update(b, upd); }
+    catch (e) {
+      if (status === 'in') { m.status = 'pending'; await B.update(b, upd); } // room got locked meanwhile
+      else throw e;
+    }
+  } else if (profile && existing.status === 'in') {
+    setTimeout(() => toast('Welcome back, ' + existing.name + '!'), 300);
   }
+  store.set('pq2.session', { code });
+  B.set('userRooms/' + uid + '/' + code, { at: B.TS }).catch(() => {});
   startWatching();
+}
+// Leave the room screen but keep your place and character
+function exitRoom() {
+  if (!S.code) return showHome();
+  const uid = meUid(), b = base();
+  stopWatching();
+  B.remove(b + '/presence/' + uid).catch(() => {});
+  closeSheet();
+  store.del('pq2.session');
+  Object.assign(S, { code: null, meta: undefined, member: undefined, room: null });
+  showHome();
 }
 function startWatching() {
   const b = base(), uid = meUid();
@@ -613,7 +672,7 @@ function maybeWatchRoom() {
 function maybeWatchSecrets() {
   const can = isDM() && S.code;
   if (can && !S.secretUnsub) {
-    S.secretUnsub = B.watch('secrets/' + S.code, v => { S.secrets = (v && v.enemies) || {}; S.hp = (v && v.hp) || {}; if (isDM()) route(); },
+    S.secretUnsub = B.watch('secrets/' + S.code, v => { S.secretRaw = v || {}; S.secrets = (v && v.enemies) || {}; S.hp = (v && v.hp) || {}; if (isDM()) route(); },
       () => { S.secretUnsub = null; S.secrets = null; S.hp = null; });
   } else if (!can && S.secretUnsub) { try { S.secretUnsub(); } catch {} S.secretUnsub = null; S.secrets = null; S.hp = null; }
 }
@@ -625,27 +684,30 @@ function stopWatching() {
   if (S.roomUnsub) { try { S.roomUnsub(); } catch {} S.roomUnsub = null; }
 }
 function leaveRoom(msg) {
+  const gone = S.code;
   stopWatching();
   closeSheet();
   store.del('pq2.session');
+  if (gone && user) B.remove('userRooms/' + user.uid + '/' + gone).catch(() => {});
   Object.assign(S, { code: null, meta: undefined, member: undefined, room: null });
   showHome(msg);
 }
 async function leaveVoluntarily() {
   const uid = meUid(), b = base(), status = S.member && S.member.status;
-  const wasOwner = isOwner(), wasDM = isDM(), code = S.code;
+  const wasOwner = isOwner(), wasDM = isDM(), code = S.code, roomName = (S.meta && S.meta.name) || ('room ' + code);
+  if (wasOwner) return toast('You created this room. Use Delete room to close it for everyone.');
+  if (status === 'in') logEvent('👋 ' + prof(uid).name + ' left the campaign');
   stopWatching();
   const upd = { ['members/' + uid]: null, ['photos/' + uid]: null, ['presence/' + uid]: null };
-  if (status === 'in') { upd['hands/' + uid] = null; upd['rolls/' + uid] = null; upd['php/' + uid] = null; upd['death/' + uid] = null; upd['conds/p_' + uid] = null; }
+  if (status === 'in') { upd['hands/' + uid] = null; upd['rolls/' + uid] = null; upd['php/' + uid] = null; upd['death/' + uid] = null; upd['conds/p_' + uid] = null; upd['qtype/' + uid] = null; upd['ctimers/p_' + uid] = null; upd['react/p_' + uid] = null; }
   try { await B.update(b, upd); } catch {}
-  leaveRoom(wasOwner ? 'You left room ' + code + '. It\u2019s still open: join with the code to come back, or create a new room.'
-    : wasDM ? 'You left the room. The owner can pick a new DM.' : null);
+  leaveRoom('You left ' + roomName + '. Your character there has been removed.' + (wasDM ? ' The room creator can pick a new DM.' : ''));
 }
 
 /* ---------- routing ---------- */
 function route() {
   if (!S.code) return;
-  if (S.meta === null) { leaveRoom(S.seenMeta ? 'The room was closed.' : 'That room no longer exists.'); return; }
+  if (S.meta === null) { leaveRoom(S.seenMeta ? 'The room was deleted by its creator.' : 'That room no longer exists.'); return; }
   if (S.member === null && S.seenMember) {
     leaveRoom(S.lastStatus === 'pending' ? 'The DM didn’t let you in.' : 'You were removed from the room.');
     return;
@@ -660,13 +722,58 @@ function route() {
 }
 function afterRoomChange() {
   maybeWatchSecrets();
+  if (isDM()) pruneLog();
   if (isDM() && S.meta.phase === 'game') syncOrder();
   route();
 }
 function showWait(msg) { $('#waitMsg').textContent = msg; show('wait'); }
+async function renderMyRooms() {
+  const box = $('#myRooms'); if (!box || !B) return;
+  await authReady;
+  if (!user) { box.replaceChildren(); return; }
+  const uid = user.uid;
+  let list = {};
+  try { list = (await B.get('userRooms/' + uid)) || {}; } catch {}
+  const codes = Object.entries(list).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).map(([c]) => c);
+  if (!codes.length) { box.replaceChildren(); return; }
+  const rows = await Promise.all(codes.map(async c => {
+    const meta = await B.get('rooms/' + c + '/meta').catch(() => null);
+    const mem = meta ? await B.get('rooms/' + c + '/members/' + uid).catch(() => null) : null;
+    return { c, meta, mem };
+  }));
+  if (!user || user.uid !== uid) return;
+  const card = h('div', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', {}, 'My rooms'), h('span', { class: 'pill' }, String(rows.length))));
+  const l = h('div', { class: 'list' });
+  rows.forEach(({ c, meta, mem }) => {
+    const forget = h('button', { class: 'iconbtn', title: 'Remove from list', onclick: ev => { ev.stopPropagation(); B.remove('userRooms/' + uid + '/' + c).then(renderMyRooms).catch(() => {}); } }, '✕');
+    if (!meta || !mem) {
+      l.append(h('div', { class: 'item offline' }, h('div', { class: 'name' }, h('b', {}, (meta && meta.name) || 'Room ' + c),
+        h('span', { class: 'life' }, !meta ? 'Deleted by its creator' : 'You\u2019re no longer in this room')), forget));
+      return;
+    }
+    const tags = [meta.owner === uid ? 'creator' : null, meta.dm === uid ? 'DM' : null].filter(Boolean);
+    l.append(h('div', { class: 'item myroom', onclick: () => openMyRoom(c) },
+      avatar({ type: 'emoji', emoji: mem.emoji, color: mem.color }, 40),
+      h('div', { class: 'name' }, h('b', {}, meta.name || 'Room ' + c),
+        h('span', { class: 'life' }, 'as ' + mem.name + ' · code ' + c + (tags.length ? ' · ' + tags.join(', ') : '') + (mem.status === 'pending' ? ' · waiting to be let in' : ''))),
+      h('button', { class: 'btn-small btn-gold' }, 'Open')));
+  });
+  card.append(l);
+  box.replaceChildren(card);
+}
+async function openMyRoom(c) {
+  showWait('Opening room ' + c + '…');
+  try { await enterRoom(c, null); }
+  catch (e) {
+    stopWatching(); S.code = null;
+    if (e && e.needProfile) { openProfile('join', c); setJoinStatus('Make a character for this room.'); return; }
+    showHome(e && e.message === 'noroom' ? 'That room was deleted by its creator.' : errText(e));
+  }
+}
 function showHome(msg) {
   const b = $('#homeMsg'); b.textContent = msg || ''; b.classList.toggle('on', !!msg);
   renderOwnerLine();
+  renderMyRooms();
   show(B ? 'home' : 'setup');
 }
 function renderConn() {
@@ -693,15 +800,15 @@ function renderInitList(container, opts) {
     if (opts.dm && current) row.classList.add('dm-current');
     const nameEl = h('div', { class: 'name' }, p.name, mine ? h('span', { class: 'tag' }, 'you') : null);
     row.append(nameEl);
-    if (opts.dm && enemy) addHP(row, nameEl, e.key, e.name);
+    if (opts.dm && enemy && !e.lair) addHP(row, nameEl, e.key, e.name);
     if (!enemy) {
       const st = lifeState(e.uid);
-      const sum = lifeSummary(e.uid, opts.dm);
+      const sum = lifeSummary(e.uid, opts.dm || !!(R().settings || {}).partyHP);
       if (sum) nameEl.append(sum);
       if (st === 'dead') row.classList.add('dead');
       if (opts.dm) { nameEl.style.cursor = 'pointer'; nameEl.onclick = () => openSheet(p.name, () => statusPanel(e.uid)); }
     }
-    const chips = condChips(e.id, canEditConds(e.id), p.name);
+    const chips = condChips(e.id, canEditConds(e.id) && !e.lair, p.name);
     if (chips) nameEl.append(chips);
     if (opts.dm) {
       row.append(...[
@@ -721,7 +828,8 @@ function renderQueueList(container) {
     const p = prof(uid), me = uid === meUid();
     const row = h('div', { class: 'item' + (i === 0 ? ' top' : '') + (me ? ' me' : '') + (p.online ? '' : ' offline') },
       h('div', { class: 'num' }, String(i + 1)), avatar(p.av, i === 0 ? 52 : 36),
-      h('div', { class: 'name' }, p.name, me ? h('span', { class: 'tag' }, 'you') : null));
+      h('div', { class: 'name' }, p.name, me ? h('span', { class: 'tag' }, 'you') : null,
+        QTYPES[(R().qtype || {})[uid]] ? h('span', { class: 'qtype' }, QTYPES[(R().qtype || {})[uid]].icon + ' ' + QTYPES[(R().qtype || {})[uid]].label) : null));
     if (i === 0) row.append(h('div', { class: 'muted', style: 'font-size:13px' }, 'speaking'));
     container.append(row);
   });
@@ -763,8 +871,10 @@ function renderOwnerCard() {
       h('label', {}, 'Who is the DM?'), sel);
     if (!isDM()) card.append(h('div', { class: 'actions' }, h('button', { 'data-lock': true, onclick: toggleLock })));
     card.append(h('div', { class: 'actions' },
-      h('button', { onclick: () => W({ 'meta/phase': 'lobby' }) }, '↩ Back to waiting room'),
-      h('button', { class: 'btn-red', onclick: ev => confirmTap(ev.currentTarget, 'Tap again to close', closeRoom) }, 'Close room')));
+      h('button', { onclick: () => W({ 'meta/phase': 'lobby' }) }, '↩ Back to waiting room')));
+    card.append(h('div', { class: 'actions' },
+      h('button', { onclick: renameRoom }, '✎ Rename room'),
+      h('button', { class: 'btn-red', onclick: ev => confirmTap(ev.currentTarget, 'Tap again: delete forever', closeRoom) }, 'Delete room')));
     if (!isDM()) { const pend = h('div'); renderPendingCards(pend); card.prepend(pend); }
     box.append(card);
   });
@@ -773,6 +883,7 @@ function renderOwnerCard() {
 
 function renderLobby() {
   $('#lCode').textContent = S.code;
+  $('#lName').textContent = S.meta.name || '';
   const pending = S.member && S.member.status === 'pending';
   const owner = isOwner();
   const msg = $('#lMsg');
@@ -797,23 +908,32 @@ function renderLobby() {
   });
   $('#lOwner').classList.toggle('hide', !owner);
   $('#lStart').disabled = !(S.meta.dm && members()[S.meta.dm]);
-  $$('#lobby [data-leave]').forEach(b => { b.textContent = owner ? 'Leave (room stays open)' : 'Leave room'; });
+  $$('#lobby [data-leavecampaign]').forEach(b => b.classList.toggle('hide', owner || !S.member || S.member.status !== 'in'));
   renderLock(); renderConn();
 }
 
 function renderPlayer() {
   const uid = meUid(), p = prof(uid), I = R().init || {};
   $('#pCode').textContent = S.code;
+  $('#pName').textContent = S.meta.name || '';
   $('#pMe').replaceChildren(avatar(p.av, 34), h('b', { class: 'name', style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, p.name));
   $('#pRound').textContent = I.active ? 'Round ' + (I.round || 1) : '';
   renderInitList($('#pInit'), {});
   const myRoll = (R().rolls || {})[uid];
   $('#pRollNote').textContent = typeof myRoll === 'number' ? 'Your roll: ' + myRoll + ' (send again to change it)' : '';
   keepRebuild($('#pStatus'), statusPanel(uid));
+  $$('#player [data-leavecampaign]').forEach(b => b.classList.toggle('hide', isOwner()));
   const noDM = !(S.meta.dm && members()[S.meta.dm]);
   $('[data-offline]') && $$('#player [data-nodm]').forEach(b => { b.classList.toggle('on', noDM); });
   const myTurn = !!(I.active && I.currentId === 'p_' + uid);
   const mySt = lifeState(uid);
+  // on deck: the creature after the current one
+  const L0 = initList(), ci = L0.findIndex(e => e.id === I.currentId);
+  const onDeck = !!(I.active && !myTurn && L0.length > 1 && ci >= 0 && L0[(ci + 1) % L0.length].id === 'p_' + uid);
+  $('#pNext').classList.toggle('on', onDeck);
+  if (onDeck && !S.wasNext) buzz(120);
+  S.wasNext = onDeck;
+  if (document.activeElement !== $('#pBonus')) { const b = charStore.get().bonus; $('#pBonus').value = b ? b : ''; }
   $('#pTurn').textContent = mySt === 'dying' ? '💀 Your turn: roll a death saving throw' : mySt === 'dead' ? '💀 Your character has died' : mySt === 'stable' ? '🛌 Your turn: you\u2019re stable but unconscious' : '⚔️ It\u2019s your turn!';
   $('#pTurn').classList.toggle('on', myTurn);
   if (myTurn && !S.wasMyTurn) buzz([200, 100, 200]);
@@ -840,11 +960,13 @@ function renderPlayer() {
   S.wasTop = pos === 0;
 
   renderOwnerCard(); renderConn();
+  $$('#player [data-log]').forEach(renderLog);
 }
 
 function renderDM() {
   const I = R().init || {};
   $('#dCode').textContent = S.code;
+  $('#dName').textContent = S.meta.name || '';
   renderPendingCards($('#dPending'));
   const q = queue();
   $('#dQCount').textContent = q.length + ' waiting';
@@ -874,6 +996,12 @@ function renderDM() {
       S.meta.owner === u ? null : h('button', { class: 'iconbtn', title: 'Remove player', onclick: ev => confirmTap(ev.currentTarget, 'Sure?', () => kick(u)) }, '✕')));
   });
   renderOwnerCard(); renderLock(); renderConn();
+  $$('#dm [data-log]').forEach(renderLog);
+  $$('#dm [data-leavecampaign]').forEach(x => x.classList.toggle('hide', isOwner()));
+  renderUndo();
+  const ph = !!(R().settings || {}).partyHP;
+  $('#dPartyHP').textContent = ph ? '❤️ Party sees HP' : '❤️ HP hidden';
+  $('#dPartyHP').title = ph ? 'Players can see each other\u2019s HP. Tap to hide.' : 'Only you see players\u2019 HP. Tap to share it with the party.';
 }
 
 function addHP(row, nameEl, key, name) {
@@ -887,12 +1015,17 @@ function addHP(row, nameEl, key, name) {
   if (hp.cur <= 0) row.classList.add('down');
 }
 function editHP(key, name) {
+  undoLabel = name + ' HP';
+  try { return editHPInner(key, name); } finally { undoLabel = null; }
+}
+function editHPInner(key, name) {
   const hp = (S.hp || {})[key];
   const now = hp ? name + ': ' + hp.cur + ' / ' + hp.max + ' HP' + (hp.temp ? ' + ' + hp.temp + ' temp' : '') + '\n\n' : name + ' has no HP set.\n\n';
   const v = prompt(now + 'Type damage (e.g. 7), healing (e.g. +5), or a new value (e.g. =20).\nMax HP: max 30    Temp HP: temp 8 (replaces any temp HP; temp 0 removes)', '');
   if (v === null || !v.trim()) return;
   const t = v.trim().toLowerCase().replace(/\s+/g, '');
-  let cur = hp ? hp.cur : null, max = hp ? hp.max : null, temp = hp ? (hp.temp || 0) : 0, m, note = null;
+  let cur = hp ? hp.cur : null, max = hp ? hp.max : null, temp = hp ? (hp.temp || 0) : 0, m, note = null, dmgTaken = 0;
+  const wasUp = hp ? hp.cur > 0 : true;
   if ((m = t.match(/^(?:temp|t)=?(\d+)$/))) {
     if (cur === null) return toast('Set HP first (e.g. =20), then add temp HP.');
     note = +m[1] ? (temp ? 'Temp HP replaced: ' + temp + ' \u2192 ' + m[1] + '.' : m[1] + ' temp HP added.') : 'Temp HP removed.';
@@ -903,11 +1036,15 @@ function editHP(key, name) {
   else if ((m = t.match(/^\+(\d+)$/))) { if (cur === null) return toast('Set HP first (e.g. =20).'); cur = Math.min(max, cur + +m[1]); }
   else if ((m = t.match(/^-?(\d+)$/))) {
     if (cur === null) { cur = max = Math.max(1, +m[1]); }          // no HP yet: a plain number sets it
-    else { const sk = soak({ temp }, +m[1]); temp = sk.temp; cur = cur - sk.rest; if (sk.used) note = 'Temp HP took ' + sk.used + (sk.rest ? ', ' + sk.rest + ' to HP.' : ' (no HP lost).'); }
+    else { const sk = soak({ temp }, +m[1]); temp = sk.temp; cur = cur - sk.rest; dmgTaken = +m[1]; if (sk.used) note = 'Temp HP took ' + sk.used + (sk.rest ? ', ' + sk.rest + ' to HP.' : ' (no HP lost).'); }
   } else return toast('Didn\u2019t understand that. Try 7, +5, =20, max 30 or temp 8.');
   cur = Math.max(-9999, Math.min(99999, cur));
   const o = { cur, max }; if (temp > 0) o.temp = Math.min(99999, temp);
-  WR({ ['secrets/' + S.code + '/hp/' + key]: o }).then(() => { if (cur <= 0) toast(name + ' is down. Tap ✕ to remove them.'); else if (note) toast(note); });
+  WR({ ['secrets/' + S.code + '/hp/' + key]: o }).then(() => {
+    if (cur <= 0) toast(name + ' is down. Tap ✕ to remove them.'); else if (note) toast(note);
+    if (dmgTaken > 0 && wasUp) concentrationAfterDamage('e_' + key, dmgTaken, cur <= 0);
+    if (cur <= 0 && wasUp && !isHiddenEnemy('e_' + key)) logEvent('💀 ' + name + ' is down');
+  });
 }
 function rollHP(str) {
   const t = String(str || '').trim().toLowerCase().replace(/\s+/g, '');
@@ -977,10 +1114,22 @@ function closeSheet() { S.sheet = null; $('#sheet').classList.remove('on'); $('#
 /* ---------- conditions ---------- */
 function condChips(t, editable, label) {
   const c = condsOf(t), box = h('div', { class: 'chips' });
+  const tms = (R().ctimers || {})[t] || {};
   Object.keys(c).sort().forEach(id => {
+    if (id === 'concentrating') {
+      box.append(h('span', { class: 'chip conc' + (typeof c[id] === 'number' ? ' bad' : '') }, typeof c[id] === 'number' ? '🧠 CON save DC ' + c[id] + '!' : '🧠 Concentrating'));
+      return;
+    }
     const info = condInfo(id); if (!info) return;
-    box.append(h('span', { class: 'chip' + (id === 'exhaustion' && c[id] >= 6 ? ' bad' : '') }, info.icon + ' ' + info.name + (id === 'exhaustion' ? ' ' + c[id] : '')));
+    const tm = tms[id];
+    box.append(h('span', { class: 'chip' + (id === 'exhaustion' && c[id] >= 6 ? ' bad' : '') + (tm ? ' timer' : '') }, info.icon + ' ' + info.name + (id === 'exhaustion' ? ' ' + c[id] : '') + (tm ? ' ⏱' + tm.left : '')));
   });
+  if ((R().react || {})[t]) box.append(h('span', { class: 'chip' }, '⤾ Reaction used'));
+  if (t.startsWith('e_')) {
+    const lg = (R().legend || {})[t.slice(2)];
+    if (lg) box.append(isDM() ? h('button', { class: 'chip legend', title: 'Use a legendary action', onclick: ev => { ev.stopPropagation(); useLegendary(t.slice(2)); } }, '⚜ ' + lg.left + '/' + lg.max)
+                              : h('span', { class: 'chip' }, '⚜ Legendary ' + lg.left + '/' + lg.max));
+  }
   if (editable) box.append(h('button', { class: 'chip add', onclick: ev => { ev.stopPropagation(); openSheet('Conditions: ' + label, () => condSheet(t)); } }, Object.keys(c).length ? '✎ Edit' : '＋ Condition'));
   return box.childNodes.length ? box : null;
 }
@@ -1001,16 +1150,72 @@ function condSheet(t) {
       h('button', { class: 'iconbtn', style: 'flex:0 0 auto', disabled: lvl >= 6, onclick: () => setCond(t, 'exhaustion', lvl + 1) }, '+')),
     h('small', {}, EXHAUSTION.desc));
   wrap.append(grid, ex);
+  // concentration
+  const conc = c.concentrating;
+  wrap.append(h('button', { class: 'cond' + (conc ? ' on' : ''), style: 'width:100%;margin-top:6px', onclick: () => setCond(t, 'concentrating', conc ? null : true) },
+    h('b', {}, '🧠 Concentrating on a spell' + (conc ? ' ✓' : '')), h('small', {}, 'Taking damage asks for a Constitution save (DC 10 or half the damage, whichever is higher). Ends at 0 HP.')));
+  const cb = concBox(t); if (cb) wrap.append(cb);
+  // reaction
+  const used = !!(R().react || {})[t];
+  wrap.append(h('button', { class: 'cond' + (used ? ' on' : ''), style: 'width:100%;margin-top:6px', onclick: () => toggleReaction(t) },
+    h('b', {}, '⤾ Reaction ' + (used ? 'used this round ✓' : 'available')), h('small', {}, 'Comes back automatically at the start of its turn.')));
+  // legendary actions (DM, enemies)
+  if (isDM() && t.startsWith('e_')) {
+    const k = t.slice(2), lg = (R().legend || {})[k], mx = lg ? lg.max : 0;
+    wrap.append(h('div', { class: 'cond', style: 'margin-top:6px' },
+      h('div', { class: 'row' }, h('b', { style: 'flex:1' }, '⚜ Legendary actions per round: ' + (mx || 'none')),
+        h('button', { class: 'iconbtn', style: 'flex:0 0 auto', disabled: !mx, onclick: () => setLegendaryMax(k, mx - 1) }, '−'),
+        h('button', { class: 'iconbtn', style: 'flex:0 0 auto', disabled: mx >= 9, onclick: () => setLegendaryMax(k, mx + 1) }, '+')),
+      h('small', {}, 'Tap the ⚜ badge on its row to use one. They refill at the start of its turn.')));
+  }
+  // timers for active conditions
+  const active = Object.keys(c).filter(id => id !== 'exhaustion' && id !== 'concentrating' && condInfo(id));
+  if (active.length) {
+    const tms = (R().ctimers || {})[t] || {};
+    const box = h('div', { class: 'cond', style: 'margin-top:6px' }, h('b', {}, '⏱ How long do they last?'),
+      h('small', {}, 'Timers count down as turns pass and remove the condition when they run out.'));
+    active.forEach(id => {
+      const info = condInfo(id), tm = tms[id];
+      const sel = h('select', { class: 'timer', onchange: e => setTimer(t, id, e.target.value) });
+      const opts = timerOptions(t);
+      if (tm && !opts.some(o => o.v && JSON.parse(o.v).left === tm.left && JSON.parse(o.v).anchor === tm.anchor && JSON.parse(o.v).at === tm.at))
+        opts.splice(1, 0, { v: JSON.stringify(tm), label: tm.left + ' left (' + (tm.at === 'end' ? 'end of ' : 'start of ') + entityName(tm.anchor) + '\u2019s turn)' });
+      opts.forEach(o => { const op = h('option', { value: o.v }, o.label); if (tm && o.v && JSON.stringify(JSON.parse(o.v)) === JSON.stringify({ left: tm.left, anchor: tm.anchor, at: tm.at })) op.selected = true; if (!tm && !o.v) op.selected = true; sel.append(op); });
+      box.append(h('div', { style: 'margin-top:6px' }, h('div', { style: 'font-size:13px;font-weight:600' }, info.icon + ' ' + info.name + (tm ? ' (' + tm.left + ' left)' : '')), sel));
+    });
+    wrap.append(box);
+  }
   return wrap;
 }
 function setCond(t, id, v) {
+  if (isDM() && !undoLabel) undoLabel = 'Conditions: ' + entityName(t);
+  const had = condsOf(t)[id];
   const upd = { ['conds/' + t + '/' + id]: v };
+  if (v == null && ((R().ctimers || {})[t] || {})[id]) upd['ctimers/' + t + '/' + id] = null;
+  if (!isHiddenEnemy(t)) {
+    const info = condInfo(id), nm = entityName(t);
+    if (id === 'concentrating') { if (v === true && !had) logEvent('🧠 ' + nm + ' is concentrating on a spell'); else if (v == null && had) logEvent('🧠 ' + nm + ' stopped concentrating'); }
+    else if (id === 'exhaustion') logEvent(EXHAUSTION.icon + ' ' + nm + ': Exhaustion ' + (v || 0));
+    else if (info && v && !had) logEvent(info.icon + ' ' + nm + ' is now ' + info.name);
+    else if (info && v == null && had) logEvent(info.icon + ' ' + nm + ' is no longer ' + info.name);
+  }
   if (id === 'exhaustion' && v >= 6 && t.startsWith('p_')) upd['death/' + t.slice(2)] = { dead: true };
   W(upd).then(() => { if (id === 'exhaustion' && v >= 6) toast(t.startsWith('p_') ? 'Exhaustion level 6: the character dies.' : 'Exhaustion level 6: it dies.'); }).catch(() => {});
 }
 
 /* ---------- HP + death saves (players only) ---------- */
+function lifePhrase(prev, death) {
+  if (death === undefined) return null;
+  if (death === null) return prev === 'dead' ? '✨ was brought back to life' : prev === 'ok' ? null : '💪 is back up';
+  if (death.dead) return '💀 has died';
+  if (death.stable) return '🛌 is stable';
+  if (prev === 'ok') return '💀 is down and making death saves';
+  return '🎲 death saves ✔' + (death.s || 0) + ' ✖' + (death.f || 0) + (death.last ? ' (rolled ' + death.last + ')' : '');
+}
 function setLife(uid, hp, death, msg) {
+  if (isDM() && uid !== meUid() && !undoLabel) undoLabel = prof(uid).name + ': HP / death saves';
+  const phrase = lifePhrase(lifeState(uid), death);
+  if (phrase) setTimeout(() => logEvent(prof(uid).name + ' ' + phrase), 0);
   const upd = {};
   if (hp !== undefined) upd['php/' + uid] = hp;
   if (death !== undefined) upd['death/' + uid] = death;
@@ -1025,6 +1230,14 @@ function addFailures(uid, n, why, last) {
   return setLife(uid, undefined, { s: d.s || 0, f, stable: false, ...L }, why + ': ' + n + ' failure' + (n > 1 ? 's' : '') + '.');
 }
 function lifeDamage(uid, amt, crit) {
+  const hp = phpOf(uid), st = lifeState(uid);
+  if (hp && st === 'ok' && amt > 0) {
+    const rest = amt - Math.min(hp.temp || 0, amt);
+    concentrationAfterDamage('p_' + uid, amt, rest >= hp.cur);
+  }
+  return lifeDamageCore(uid, amt, crit);
+}
+function lifeDamageCore(uid, amt, crit) {
   const hp = phpOf(uid), st = lifeState(uid);
   if (st === 'dead') return toast('Already dead.');
   if (!(amt > 0)) return toast('Enter how much damage.');
@@ -1055,6 +1268,7 @@ function lifeHeal(uid, amt) {
   setLife(uid, hpObj(cur, hp.max, hp.temp), cur > 0 ? null : undefined, hp.cur <= 0 ? who(uid) + (uid === meUid() ? ' are' : ' is') + ' back up with ' + cur + ' HP.' : null);
 }
 function lifeDown(uid) {
+  if (condsOf('p_' + uid).concentrating) concentrationAfterDamage('p_' + uid, 0, true);
   const hp = phpOf(uid);
   setLife(uid, hp ? hpObj(0, hp.max, hp.temp) : undefined, { s: 0, f: 0 }, 'Down: unconscious and making death saves.');
 }
@@ -1170,6 +1384,7 @@ function statusPanel(uid) {
     wrap.append(h('div', { class: 'deathbox dead' }, h('b', {}, '💀 ' + (self ? 'Your character has died' : prof(uid).name + ' has died')),
       h('div', { class: 'muted', style: 'font-size:13px' }, 'Only revival magic can bring them back. When someone casts it, tap Revive.')));
     if (isDM() || self) wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-green', onclick: () => openSheet('Bring ' + (self ? 'yourself' : prof(uid).name) + ' back', () => reviveSheet(uid)) }, '✨ Revive (Revivify, Raise Dead…)')));
+    if (self) wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-gold', onclick: () => openCharacter(true) }, '🆕 Create a new character')));
   } else if (st === 'dying' || st === 'stable') {
     const box = h('div', { class: 'deathbox' + (st === 'stable' ? ' stable' : '') });
     box.append(h('b', {}, st === 'stable' ? '🛌 Stable: unconscious at 0 HP, but not dying' : '💀 Death saving throws'));
@@ -1205,8 +1420,13 @@ function statusPanel(uid) {
       hp.temp ? h('button', { class: 'btn-small btn-ghost', onclick: () => lifeTemp(uid, 0) }, 'Remove temp HP') : null));
     wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small btn-ghost', onclick: () => lifeDown(uid) }, self ? '💀 I’m down (0 HP)' : '💀 Down (0 HP)')));
   }
+  const cb = concBox('p_' + uid); if (cb) wrap.append(cb);
   const chips = condChips('p_' + uid, canEditConds('p_' + uid), prof(uid).name);
   if (chips) wrap.append(h('div', { style: 'margin-top:8px' }, chips));
+  if (st !== 'dead' && canEditConds('p_' + uid)) {
+    const used = !!(R().react || {})['p_' + uid];
+    wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small' + (used ? '' : ' btn-ghost'), onclick: () => toggleReaction('p_' + uid) }, used ? '⤾ Reaction used (tap to undo)' : '⤾ Use my reaction')));
+  }
   return wrap;
 }
 
@@ -1229,21 +1449,318 @@ function renderHidden() {
 }
 
 /* =========================================================
+   EXTRAS: undo, combat log, condition timers, concentration,
+   reactions, legendary + lair actions, question types,
+   saved encounters, saved character, room activity
+   ========================================================= */
+
+/* ---------- names for log messages ---------- */
+function entityName(t) {
+  if (t.startsWith('p_')) return prof(t.slice(2)).name;
+  const k = t.slice(2), e = ((R().init || {}).enemies || {})[k] || (S.secrets || {})[k];
+  return e ? e.name : 'Someone';
+}
+const isHiddenEnemy = t => t.startsWith('e_') && !!(S.secrets || {})[t.slice(2)];
+
+/* ---------- combat log (public events only: never enemy HP or hidden enemies) ---------- */
+function logEvent(m) {
+  if (!S.code || !m) return;
+  B.set(base() + '/log/' + randKey(), { t: B.TS, m: String(m).slice(0, 160) }).catch(() => {});
+}
+function pruneLog() {
+  if (!isDM()) return;
+  const ks = Object.entries(R().log || {}).sort((a, b) => a[1].t - b[1].t);
+  if (ks.length <= 80) return;
+  const upd = {}; ks.slice(0, ks.length - 60).forEach(([k]) => { upd['log/' + k] = null; });
+  B.update(base(), upd).catch(() => {});
+}
+function renderLog(box) {
+  box.replaceChildren();
+  const ks = Object.values(R().log || {}).sort((a, b) => b.t - a.t).slice(0, 25);
+  const det = h('details', { class: 'card logcard' });
+  if (S.logOpen) det.open = true;
+  det.addEventListener('toggle', () => { S.logOpen = det.open; });
+  det.append(h('summary', {}, h('h2', { style: 'display:inline' }, '📜 Combat log'), ks.length ? h('span', { class: 'pill', style: 'margin-left:8px' }, String(Object.keys(R().log || {}).length)) : null));
+  if (!ks.length) det.append(h('div', { class: 'empty' }, 'Nothing yet. Turns, knock-outs, conditions and death saves show up here.'));
+  const fmt = t => { try { return new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
+  ks.forEach(x => det.append(h('div', { class: 'logline' }, h('span', { class: 'muted' }, fmt(x.t) + '  '), x.m)));
+  if (isDM() && ks.length) det.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small btn-ghost', onclick: ev => confirmTap(ev.currentTarget, 'Tap again to clear', () => B.remove(base() + '/log').catch(() => {})) }, 'Clear log')));
+  box.append(det);
+}
+
+/* ---------- DM undo ---------- */
+const UNDO = [];
+let undoLabel = null;
+function valAt(abs) {
+  const parts = abs.split('/').filter(Boolean);
+  let o;
+  if (parts[0] === 'rooms' && parts[1] === S.code) o = S.room;
+  else if (parts[0] === 'secrets' && parts[1] === S.code) o = S.secretRaw;
+  else return undefined;
+  for (const p of parts.slice(2)) { if (o == null || typeof o !== 'object') return null; o = o[p]; }
+  return o === undefined ? null : JSON.parse(JSON.stringify(o));
+}
+function recordUndo(absUpd) {
+  if (!undoLabel || !isDM()) return;
+  const inv = {};
+  for (const k of Object.keys(absUpd)) { const v = valAt(k); if (v === undefined) { undoLabel = null; return; } inv[k] = v; }
+  UNDO.push({ label: undoLabel, inv, code: S.code });
+  if (UNDO.length > 25) UNDO.shift();
+  undoLabel = null;
+  renderUndo();
+}
+// wrap a DM action so the first write it makes can be undone
+const U = (label, fn) => (...a) => { undoLabel = typeof label === 'function' ? label(...a) : label; try { return fn(...a); } finally { undoLabel = null; } };
+function renderUndo() {
+  const btn = $('#dUndoBtn'); if (!btn) return;
+  const last = UNDO.filter(u => u.code === S.code).pop();
+  $('#dUndo').classList.toggle('hide', !last);
+  if (last) btn.textContent = '↶ Undo: ' + last.label;
+}
+function doUndo() {
+  let i = UNDO.length - 1; while (i >= 0 && UNDO[i].code !== S.code) i--;
+  if (i < 0) return;
+  const u = UNDO.splice(i, 1)[0];
+  B.update('', u.inv).then(() => { toast('Undone: ' + u.label); if (u.after) u.after(); }).catch(e => toast(errText(e)));
+  renderUndo();
+}
+
+/* ---------- turn changes: timers, reactions, legendary actions ---------- */
+// adds the bookkeeping for moving the turn from `fromId` to `toId` into `upd` (paths relative to the room)
+function turnBookkeeping(fromId, toId, wrapped, upd, notes) {
+  const ids = new Set(initList().map(e => e.id));
+  for (const [t, cs] of Object.entries(R().ctimers || {})) for (const [c, tm] of Object.entries(cs || {})) {
+    let hit = (tm.at === 'end' && tm.anchor === fromId) || (tm.at === 'start' && tm.anchor === toId);
+    if (!ids.has(tm.anchor) && wrapped) hit = true;           // anchor creature is gone: tick once a round
+    if (!hit) continue;
+    if (tm.left - 1 <= 0) {
+      upd['ctimers/' + t + '/' + c] = null; upd['conds/' + t + '/' + c] = null;
+      const info = condInfo(c); if (info) notes.push('⏱ ' + entityName(t) + ' is no longer ' + info.name);
+    } else upd['ctimers/' + t + '/' + c + '/left'] = tm.left - 1;
+  }
+  if ((R().react || {})[toId]) upd['react/' + toId] = null;  // reaction comes back at the start of your turn
+  if (toId && toId.startsWith('e_')) { const lg = (R().legend || {})[toId.slice(2)]; if (lg && lg.left < lg.max) upd['legend/' + toId.slice(2) + '/left'] = lg.max; }
+}
+
+/* ---------- conditions: timers, concentration, reactions, legendary ---------- */
+function timerOptions(t) {
+  const I = R().init || {}, cur = I.active ? I.currentId : null;
+  const own = initList().some(e => e.id === t) ? t : (cur || t);
+  const o = [{ v: '', label: 'No timer (until removed)' }, { v: JSON.stringify({ left: 1, anchor: own, at: 'end' }), label: 'Until the end of its next turn' }];
+  if (cur && cur !== t) o.push({ v: JSON.stringify({ left: 1, anchor: cur, at: 'end' }), label: 'Until the end of ' + entityName(cur) + '’s next turn' });
+  [1, 2, 3, 10].forEach(n => o.push({ v: JSON.stringify({ left: n, anchor: cur || own, at: 'start' }), label: n === 10 ? '1 minute (10 rounds)' : n + ' round' + (n > 1 ? 's' : '') }));
+  return o;
+}
+function setTimer(t, c, json) {
+  W({ ['ctimers/' + t + '/' + c]: json ? JSON.parse(json) : null }).catch(() => {});
+}
+function concDC(amt) { return Math.max(10, Math.min(99, Math.floor(amt / 2))); }
+// call after damage lands on `t` (player or enemy)
+function concentrationAfterDamage(t, amt, droppedTo0) {
+  const c = condsOf(t).concentrating;
+  if (!c) return;
+  if (droppedTo0) { W({ ['conds/' + t + '/concentrating']: null }).catch(() => {}); logEvent('🧠 ' + entityName(t) + ' lost concentration (dropped to 0 HP)'); return; }
+  const dc = Math.max(typeof c === 'number' ? c : 0, concDC(amt));
+  W({ ['conds/' + t + '/concentrating']: dc }).catch(() => {});
+  toast('🧠 ' + entityName(t) + ': Constitution save DC ' + dc + ' to keep concentrating');
+}
+function concResolve(t, kept) {
+  W({ ['conds/' + t + '/concentrating']: kept ? true : null }).catch(() => {});
+  if (!kept) logEvent('🧠 ' + entityName(t) + ' lost concentration');
+  toast(kept ? '🧠 Concentration kept' : '🧠 Concentration lost');
+}
+function concBox(t) {
+  const c = condsOf(t).concentrating;
+  if (typeof c !== 'number') return null;
+  return h('div', { class: 'deathbox', style: 'margin-top:8px' },
+    h('b', {}, '🧠 Concentration check: Constitution save DC ' + c),
+    h('div', { class: 'actions' },
+      h('button', { class: 'btn-green btn-small', onclick: () => concResolve(t, true) }, '✔ Kept it'),
+      h('button', { class: 'btn-red btn-small', onclick: () => concResolve(t, false) }, '✖ Lost it')));
+}
+const toggleReaction = U('Reaction', t => { W({ ['react/' + t]: (R().react || {})[t] ? null : true }).catch(() => {}); });
+const useLegendary = U('Legendary action', k => {
+  const lg = (R().legend || {})[k];
+  if (!lg) return;
+  if (lg.left <= 0) return toast('No legendary actions left this round.');
+  W({ ['legend/' + k + '/left']: lg.left - 1 }).catch(() => {});
+});
+function setLegendaryMax(k, max) {
+  W({ ['legend/' + k]: max > 0 ? { max, left: max } : null }).catch(() => {});
+}
+
+/* ---------- question types ---------- */
+const QTYPES = { quick: { icon: '❓', label: 'Quick question' }, rules: { icon: '📖', label: 'Rules question' }, action: { icon: '⚔️', label: 'Wants to do something' } };
+function askQuestion() {
+  const uid = meUid();
+  if (queue().includes(uid)) {
+    $('#handPos').textContent = 'Leaving…';
+    W({ ['hands/' + uid]: null, ['qtype/' + uid]: null }).catch(() => {});
+    return;
+  }
+  openSheet('Raise your hand', () => {
+    const wrap = h('div');
+    const pick = type => { closeSheet(); $('#handPos').textContent = 'Joining…'; W({ ['hands/' + uid]: B.TS, ['qtype/' + uid]: type || null }).catch(() => {}); };
+    wrap.append(h('button', { class: 'cond', style: 'width:100%;margin-bottom:6px', onclick: () => pick(null) }, h('b', {}, '✋ Just raise my hand')));
+    Object.entries(QTYPES).forEach(([k, q]) => wrap.append(h('button', { class: 'cond', style: 'width:100%;margin-bottom:6px', onclick: () => pick(k) }, h('b', {}, q.icon + ' ' + (k === 'action' ? 'I want to do something' : q.label)))));
+    return wrap;
+  });
+}
+
+/* ---------- saved encounters (kept on the DM's device) ---------- */
+const encStore = { all: () => store.get('pq.encounters', []), save: l => store.set('pq.encounters', l) };
+// build the writes for one enemy group; returns a summary
+function addGroup(g, upd, hidden) {
+  if (g.lair) {
+    upd['rooms/' + S.code + '/init/enemies/' + randKey() + 'L'] = { name: 'Lair action', emoji: '🏰', roll: 20, lair: true };
+    return { names: ['Lair action'], rolled: [20], hps: [] };
+  }
+  const count = Math.max(1, Math.min(20, g.count || 1));
+  const d20s = [...Array(20)].map((_, i) => i + 1);
+  for (let i = d20s.length - 1; i > 0; i--) { const j = rollDie(i + 1) - 1; [d20s[i], d20s[j]] = [d20s[j], d20s[i]]; }
+  const hpRoll = rollHP(g.hp || '') || (() => null);
+  const names = enemyNames(g.name, count, upd);
+  const isHidden = hidden != null ? hidden : !!g.hidden;
+  const where = isHidden ? 'secrets/' + S.code + '/enemies/' : 'rooms/' + S.code + '/init/enemies/';
+  const rolled = [], hps = [];
+  for (let i = 1; i <= count; i++) {
+    const roll = g.fixed != null ? g.fixed : Math.max(-20, Math.min(99, d20s[i - 1] + (g.bonus || 0)));
+    rolled.push(roll);
+    const key = randKey() + i;
+    upd[where + key] = { name: names[i - 1], emoji: g.emoji || '👹', roll };
+    const hp = hpRoll();
+    if (hp !== null) { upd['secrets/' + S.code + '/hp/' + key] = { cur: hp, max: hp }; hps.push(hp); }
+  }
+  return { names, rolled, hps, hidden: isHidden };
+}
+function encounterSheet() {
+  const wrap = h('div'), list = encStore.all();
+  const groups = S.fightGroups || [];
+  wrap.append(h('p', { class: 'muted', style: 'margin-top:0;font-size:13px' }, 'Saved encounters live on this device. Adding one rolls fresh initiative and HP for every enemy.'));
+  if (!list.length) wrap.append(h('div', { class: 'empty' }, 'No saved encounters yet.'));
+  list.forEach((enc, i) => {
+    const n = enc.groups.reduce((a, g) => a + (g.lair ? 1 : (g.count || 1)), 0), hid = enc.groups.filter(g => g.hidden).reduce((a, g) => a + (g.count || 1), 0);
+    wrap.append(h('div', { class: 'item', style: 'margin-bottom:6px' },
+      h('div', { class: 'name' }, h('b', {}, enc.name), h('span', { class: 'life' }, enc.groups.map(g => g.lair ? '🏰 Lair' : (g.count || 1) + '× ' + g.name + (g.hidden ? ' 🫥' : '')).join(', '))),
+      h('button', { class: 'btn-small btn-gold', onclick: () => addEncounter(enc) }, 'Add'),
+      h('button', { class: 'iconbtn', title: 'Delete', onclick: ev => confirmTap(ev.currentTarget, 'Delete?', () => { const l = encStore.all(); l.splice(i, 1); encStore.save(l); refreshSheet(); }) }, '✕')));
+  });
+  const nameIn = h('input', { maxlength: '30', placeholder: 'Name (e.g. Goblin ambush)', 'data-keep': 'enc-name' });
+  wrap.append(h('div', { class: 'card', style: 'margin-top:12px' },
+    h('h2', { style: 'margin-bottom:6px' }, 'Save the enemies you’ve added'),
+    groups.length ? h('div', { class: 'muted', style: 'font-size:13px;margin-bottom:6px' }, groups.map(g => g.lair ? '🏰 Lair' : (g.count || 1) + '× ' + g.name + (g.hidden ? ' 🫥' : '')).join(', '))
+      : h('div', { class: 'muted', style: 'font-size:13px;margin-bottom:6px' }, 'Add enemies with the form first (you can do this before the session), then save them here.'),
+    h('div', { class: 'row' }, nameIn, h('button', { class: 'btn-gold', style: 'flex:0 0 auto', disabled: !groups.length, onclick: () => {
+      const name = cleanName(nameIn.value).slice(0, 30) || 'Encounter';
+      const l = encStore.all(); l.push({ name, groups: JSON.parse(JSON.stringify(groups)) }); encStore.save(l);
+      nameIn.value = ''; toast('Saved “' + name + '”'); refreshSheet();
+    } }, 'Save'))));
+  return wrap;
+}
+const addEncounter = U(enc => 'Add ' + enc.name, enc => {
+  const upd = {}; let vis = 0, hid = 0;
+  const hasLair = Object.values((R().init || {}).enemies || {}).some(e => e.lair);
+  for (const g of enc.groups) { if (g.lair && hasLair) continue; const r = addGroup(g, upd); if (r.hidden) hid += r.names.length; else vis += r.names.length; }
+  WR(upd).then(() => {
+    closeSheet();
+    toast('Added “' + enc.name + '”: ' + vis + ' in the fight' + (hid ? ', ' + hid + ' hidden' : ''));
+    if ((R().init || {}).active && vis) logEvent('⚠️ ' + enc.name + ': ' + vis + ' enem' + (vis > 1 ? 'ies join' : 'y joins') + ' the fight');
+  }).catch(() => {});
+});
+
+/* ---------- saved character (kept on the player's device) ---------- */
+// init bonus etc. are remembered per room, because each campaign has its own character
+const charStore = { get: () => store.get('pq.char.' + S.code, {}), set: c => store.set('pq.char.' + S.code, c) };
+function rememberCharacter() {
+  const hp = phpOf(meUid()); if (!hp) return;
+  const c = charStore.get();
+  if (c.max !== hp.max || c.cur !== hp.cur || (c.temp || 0) !== (hp.temp || 0)) charStore.set({ ...c, max: hp.max, cur: hp.cur, temp: hp.temp || 0 });
+}
+function restoreCharacter() {
+  if (S.charRestored === S.code) return;
+  S.charRestored = S.code;
+  const c = charStore.get();
+  if (!phpOf(meUid()) && c.max >= 1) {
+    W({ ['php/' + meUid()]: hpObj(Math.max(0, Math.min(c.max, c.cur != null ? c.cur : c.max)), c.max, c.temp || 0) }).catch(() => {});
+    toast('Restored your HP from last time: ' + (c.cur != null ? c.cur : c.max) + ' / ' + c.max);
+  }
+}
+function characterSheet(isNew) {
+  return () => {
+    const uid = meUid(), m = members()[uid] || {};
+    if (!S.charDraft) S.charDraft = { emoji: m.emoji || EMOJIS[0], color: m.color || COLORS[0], photo: isNew ? null : ((R().photos || {})[uid] || null) };
+    const d = S.charDraft, wrap = h('div');
+    if (isNew) wrap.append(h('p', { class: 'muted', style: 'margin-top:0;font-size:13px' },
+      (m.name || 'Your character') + ' leaves the party. The new character starts fresh: no HP, conditions, death saves or initiative roll yet.'));
+    const nameIn = h('input', { maxlength: '16', placeholder: 'Character name', 'data-keep': 'char-name-' + (isNew ? 'n' : 'e') });
+    if (!isNew && !S.charNameSet) { nameIn.value = m.name || ''; S.charNameSet = true; }
+    wrap.append(h('label', {}, 'Name'), nameIn, h('label', {}, 'Picture'));
+    const av = d.photo ? { type: 'photo', data: d.photo } : { type: 'emoji', emoji: d.emoji, color: d.color };
+    const grid = h('div', { class: 'picker' });
+    EMOJIS.forEach(e => grid.append(h('button', { class: !d.photo && d.emoji === e ? 'sel' : '', onclick: () => { d.emoji = e; d.photo = null; refreshSheet(); } }, e)));
+    const cols = h('div', { class: 'picker', style: 'margin-top:8px' });
+    COLORS.forEach(c => { const b = h('button', { class: 'swatch' + (!d.photo && d.color === c ? ' sel' : ''), onclick: () => { d.color = c; d.photo = null; refreshSheet(); } }); b.style.background = c; cols.append(b); });
+    const file = h('input', { type: 'file', accept: 'image/*', class: 'hide', onchange: async ev => {
+      const f = ev.target.files && ev.target.files[0]; if (!f) return;
+      try { d.photo = (await fileToAvatar(f)).data; refreshSheet(); } catch { toast('Couldn\u2019t read that picture.'); }
+    } });
+    wrap.append(grid, cols, h('div', { class: 'preview' }, avatar(av, 56), file,
+      h('button', { class: 'btn-ghost btn-small', onclick: () => file.click() }, '📷 Use a photo')));
+    wrap.append(h('button', { class: 'btn-gold btn-big', style: 'margin-top:14px', onclick: () => saveCharacter(isNew, nameIn.value) }, isNew ? 'Create character' : 'Save'));
+    return wrap;
+  };
+}
+function openCharacter(isNew) { S.charDraft = null; S.charNameSet = false; openSheet(isNew ? 'New character' : 'Edit character', characterSheet(isNew)); }
+function saveCharacter(isNew, rawName) {
+  const uid = meUid(), m = members()[uid] || {}, d = S.charDraft || {};
+  const name = cleanName(rawName);
+  if (!name) return toast('Give your character a name.');
+  const upd = { ['members/' + uid + '/name']: name, ['members/' + uid + '/emoji']: d.emoji || '🙂', ['members/' + uid + '/color']: safeColor(d.color),
+    ['members/' + uid + '/photo']: !!d.photo, ['photos/' + uid]: d.photo || null };
+  if (isNew) Object.assign(upd, { ['php/' + uid]: null, ['death/' + uid]: null, ['conds/p_' + uid]: null, ['ctimers/p_' + uid]: null, ['react/p_' + uid]: null, ['rolls/' + uid]: null });
+  W(upd).then(() => {
+    if (isNew) { charStore.set({}); logEvent('🆕 ' + (m.name || 'A character') + ' leaves the party. ' + name + ' joins!'); toast('Welcome, ' + name + '!'); }
+    else if (m.name && m.name !== name) logEvent('✎ ' + m.name + ' is now ' + name);
+    S.charDraft = null; closeSheet();
+  }).catch(() => {});
+}
+function rollMyInitiative() {
+  const c = charStore.get(), bonus = cleanRoll($('#pBonus').value) || 0;
+  charStore.set({ ...c, bonus });
+  const d = rollDie(20), total = Math.max(-20, Math.min(99, d + bonus));
+  W({ ['rolls/' + meUid()]: total }).then(() => toast('🎲 ' + d + (bonus ? (bonus > 0 ? ' + ' : ' − ') + Math.abs(bonus) : '') + ' = ' + total)).catch(() => {});
+}
+
+/* ---------- room activity (for cleanup) ---------- */
+function pingActivity() {
+  if (!S.member || S.member.status !== 'in') return;
+  if (S.pingCode === S.code && Date.now() - (S.lastPing || 0) < 10 * 60 * 1000) return;
+  S.lastPing = Date.now(); S.pingCode = S.code;
+  B.update(base(), { 'meta/active': B.TS }).catch(() => {});
+}
+
+/* =========================================================
    ACTIONS
    ========================================================= */
-const WR = upd => B.update('', upd).catch(e => { toast(errText(e)); throw e; });
+const WR = upd => { if (undoLabel) recordUndo(upd); return B.update('', upd).catch(e => { toast(errText(e)); throw e; }); };
 function reveal(list) {
   if (!list.length) return;
+  undoLabel = 'Reveal';
   const upd = {};
   list.forEach(e => {
     upd['rooms/' + S.code + '/init/enemies/' + e.key] = { name: e.name, emoji: e.emoji, roll: e.roll };
     upd['secrets/' + S.code + '/enemies/' + e.key] = null;
   });
-  WR(upd).then(() => toast(list.length === 1 ? list[0].name + ' joins at initiative ' + list[0].roll : list.length + ' enemies join the fight'));
+  WR(upd).then(() => {
+    toast(list.length === 1 ? list[0].name + ' joins at initiative ' + list[0].roll : list.length + ' enemies join the fight');
+    logEvent('👀 ' + (list.length === 1 ? list[0].name + ' joins the fight!' : list.map(e => e.name).join(', ') + ' join the fight!'));
+  });
+  undoLabel = null;
 }
 // "Goblin" x2 when Goblin 1-2 already exist -> Goblin 3, Goblin 4
-function enemyNames(name, count) {
-  const all = [...Object.values((R().init || {}).enemies || {}), ...Object.values(S.secrets || {})].map(e => e.name);
+function enemyNames(name, count, pending) {
+  const all = [...Object.values((R().init || {}).enemies || {}), ...Object.values(S.secrets || {}),
+    ...Object.entries(pending || {}).filter(([k, v]) => /\/enemies\/[^/]+$/.test(k) && v && v.name).map(([, v]) => v)].map(e => e.name);
   const stem = name.slice(0, 13);
   let max = 0;
   for (const n of all) {
@@ -1257,16 +1774,23 @@ function enemyNames(name, count) {
 // owner
 function setDM(uid) { W({ 'meta/dm': uid || null }); }
 async function closeRoom() {
-  const code = S.code, uid = meUid();
+  const code = S.code, uid = meUid(), nm = (S.meta && S.meta.name) || ('Room ' + code);
   stopWatching();
-  try { await B.update('', { ['rooms/' + code]: null, ['secrets/' + code]: null, ['ownerRooms/' + uid + '/' + code]: null }); } catch (e) { toast(errText(e)); }
-  leaveRoom('Room closed.');
+  try { await B.update('', { ['rooms/' + code]: null, ['secrets/' + code]: null, ['ownerRooms/' + uid + '/' + code]: null, ['userRooms/' + uid + '/' + code]: null }); } catch (e) { toast(errText(e)); }
+  leaveRoom(nm + ' was deleted.');
+}
+function renameRoom() {
+  const v = prompt('Room or campaign name', (S.meta && S.meta.name) || '');
+  if (v === null) return;
+  const n = v.replace(/\s+/g, ' ').trim().slice(0, 40);
+  W({ 'meta/name': n || null }).then(() => toast(n ? 'Renamed to \u201c' + n + '\u201d' : 'Name removed')).catch(() => {});
 }
 // owner or DM
 function toggleLock() { W({ 'meta/locked': !(S.meta && S.meta.locked) }); }
 function kick(uid) {
   const upd = { ['members/' + uid]: null, ['hands/' + uid]: null, ['rolls/' + uid]: null, ['photos/' + uid]: null,
-    ['php/' + uid]: null, ['death/' + uid]: null, ['conds/p_' + uid]: null };
+    ['php/' + uid]: null, ['death/' + uid]: null, ['conds/p_' + uid]: null,
+    ['qtype/' + uid]: null, ['ctimers/p_' + uid]: null, ['react/p_' + uid]: null };
   W(upd);
 }
 function approve(uid, replaceUid) {
@@ -1282,6 +1806,7 @@ function approve(uid, replaceUid) {
       const ph = phpOf(replaceUid); if (ph) { upd['php/' + uid] = ph; upd['php/' + replaceUid] = null; }
       const dd = deathOf(replaceUid); if (dd) { upd['death/' + uid] = dd; upd['death/' + replaceUid] = null; }
       const cc = (R().conds || {})['p_' + replaceUid]; if (cc) { upd['conds/p_' + uid] = cc; upd['conds/p_' + replaceUid] = null; }
+      const qt = (R().qtype || {})[replaceUid]; if (qt) { upd['qtype/' + uid] = qt; upd['qtype/' + replaceUid] = null; }
       if (isDM()) {
         if (I.currentId === 'p_' + replaceUid) upd['init/currentId'] = 'p_' + uid;
         const ord = normOrder(I.order);
@@ -1302,33 +1827,52 @@ function syncOrder() {
   S.orderWriting = true;
   W({ 'init/order': want.length ? want : null }).catch(() => {}).finally(() => { S.orderWriting = false; });
 }
-function dmNext() {
+const dmNext = U('Next turn', () => {
   const I = R().init || {}, L = initList();
   if (!L.length) return;
-  if (!I.active) return dmStart();
-  let i = L.findIndex(e => e.id === I.currentId) + 1, round = I.round || 1;
-  if (i >= L.length) { i = 0; round++; }
-  W({ 'init/currentId': L[i].id, 'init/round': round });
-}
-function dmPrev() {
+  if (!I.active) { undoLabel = 'Start combat'; return dmStartInner(); }
+  let i = L.findIndex(e => e.id === I.currentId) + 1, round = I.round || 1, wrapped = false;
+  if (i >= L.length) { i = 0; round++; wrapped = true; }
+  const upd = { 'init/currentId': L[i].id, 'init/round': round }, notes = [];
+  turnBookkeeping(I.currentId, L[i].id, wrapped, upd, notes);
+  W(upd).then(() => {
+    if (wrapped) logEvent('— Round ' + round + ' —');
+    notes.forEach(n => logEvent(n));
+    if (notes.length) toast(notes.join(' · '));
+  }).catch(() => {});
+});
+const dmPrev = U('Back a turn', () => dmPrevInner());
+function dmPrevInner() {
   const I = R().init || {}, L = initList();
   if (!I.active || !L.length) return;
   let i = L.findIndex(e => e.id === I.currentId) - 1, round = I.round || 1;
   if (i < 0) { if (round > 1) { round--; i = L.length - 1; } else i = 0; }
   W({ 'init/currentId': L[i].id, 'init/round': round });
 }
-function dmStart() {
+const dmStart = U('Start combat', () => dmStartInner());
+function dmStartInner() {
   const L = initList();
   if (!L.length) { toast('Add some rolls first.'); return; }
-  W({ 'init/active': true, 'init/round': 1, 'init/currentId': L[0].id, 'init/rollcall': false });
+  const upd = { 'init/active': true, 'init/round': 1, 'init/currentId': L[0].id, 'init/rollcall': false };
+  if (R().react) upd.react = null;
+  for (const [k, lg] of Object.entries(R().legend || {})) if (lg.left < lg.max) upd['legend/' + k + '/left'] = lg.max;
+  W(upd).then(() => logEvent('⚔️ Combat started: ' + L.filter(e => !e.lair).length + ' in the fight')).catch(() => {});
 }
-function dmEnd() {
-  const upd = { init: { active: false, round: 0, rollcall: false } };
-  Object.keys(R().rolls || {}).forEach(u => { upd['rolls/' + u] = null; });
-  Object.keys(R().conds || {}).filter(t => t.startsWith('e_')).forEach(t => { upd['conds/' + t] = null; });
-  W(upd).then(() => B.remove('secrets/' + S.code)).catch(() => {});
-}
-function dmRemoveEntry(e) {
+const dmEnd = U('End combat', () => {
+  const rel = { init: { active: false, round: 0, rollcall: false } };
+  Object.keys(R().rolls || {}).forEach(u => { rel['rolls/' + u] = null; });
+  Object.keys(R().conds || {}).filter(t => t.startsWith('e_')).forEach(t => { rel['conds/' + t] = null; });
+  // conditions with a timer were combat-length: they end with the fight
+  for (const [t, cs] of Object.entries(R().ctimers || {})) if (t.startsWith('p_')) for (const c of Object.keys(cs || {})) rel['conds/' + t + '/' + c] = null;
+  if (R().ctimers) rel.ctimers = null;
+  if (R().react) rel.react = null;
+  if (R().legend) rel.legend = null;
+  const upd = { ['secrets/' + S.code]: null };
+  for (const [k, v] of Object.entries(rel)) upd['rooms/' + S.code + '/' + k] = v;
+  WR(upd).then(() => logEvent('🏁 Combat ended')).catch(() => {});
+});
+const dmRemoveEntry = U(e => 'Remove ' + (e.kind === 'enemy' ? e.name : prof(e.uid).name), e => dmRemoveEntryInner(e));
+function dmRemoveEntryInner(e) {
   const I = R().init || {}, L = initList(), upd = {};
   if (I.active && I.currentId === e.id) {
     const i = L.findIndex(x => x.id === e.id);
@@ -1341,16 +1885,21 @@ function dmRemoveEntry(e) {
   for (const [k, v] of Object.entries(upd)) full['rooms/' + S.code + '/' + k] = v;
   if (e.kind === 'enemy' && (S.hp || {})[e.key]) full['secrets/' + S.code + '/hp/' + e.key] = null;
   if (e.kind === 'enemy' && (R().conds || {})[e.id]) full['rooms/' + S.code + '/conds/' + e.id] = null;
-  WR(full);
+  if (e.kind === 'enemy' && (R().ctimers || {})[e.id]) full['rooms/' + S.code + '/ctimers/' + e.id] = null;
+  if (e.kind === 'enemy' && (R().legend || {})[e.key]) full['rooms/' + S.code + '/legend/' + e.key] = null;
+  if ((R().react || {})[e.id]) full['rooms/' + S.code + '/react/' + e.id] = null;
+  WR(full).then(() => { if (e.kind === 'enemy') logEvent('✕ ' + e.name + ' removed from the fight'); }).catch(() => {});
 }
-function dmMove(id, dir) {
+const dmMove = U('Reorder', (id, dir) => dmMoveInner(id, dir));
+function dmMoveInner(id, dir) {
   const L = initList().map(e => ({ id: e.id, r: e.roll }));
   const i = L.findIndex(x => x.id === id), j = i + dir;
   if (i < 0 || j < 0 || j >= L.length) return;
   [L[i], L[j]] = [L[j], L[i]];
   W({ 'init/order': L });
 }
-function dmEditRoll(e) {
+const dmEditRoll = U('Change a roll', e => dmEditRollInner(e));
+function dmEditRollInner(e) {
   const name = e.kind === 'enemy' ? e.name : prof(e.uid).name;
   const v = prompt('Initiative for ' + name, e.roll);
   if (v === null) return;
@@ -1358,6 +1907,7 @@ function dmEditRoll(e) {
   if (roll === null) return;
   W(e.kind === 'enemy' ? { ['init/enemies/' + e.key + '/roll']: roll } : { ['rolls/' + e.uid]: roll });
 }
+
 
 /* =========================================================
    PROFILE SCREEN
@@ -1395,6 +1945,7 @@ function openProfile(mode, code) {
   $('#joinTitle').textContent = mode === 'host' ? 'Create a room' : 'Join a game';
   $('#btnDoJoin').textContent = mode === 'host' ? 'Create room' : 'Join';
   $('#codeWrap').classList.toggle('hide', mode === 'host');
+  $('#roomNameWrap').classList.toggle('hide', mode !== 'host');
   if (code) $('#joinCode').value = code;
   const last = store.get('pq.lastProfile', {});
   if (!$('#joinName').value && last.name) $('#joinName').value = last.name;
@@ -1415,24 +1966,17 @@ async function createRoom(profile) {
   await ensureAuth();
   const uid = meUid();
   if (!(await getRole())) { const e = new Error('notadmin'); e.notAdmin = true; throw e; }
-  // tidy up this owner's rooms older than 2 days
-  try {
-    const mine = (await B.get('ownerRooms/' + uid)) || {};
-    for (const [c, t] of Object.entries(mine)) {
-      if (typeof t === 'number' && Date.now() - t < 2 * 86400000) continue;
-      const m = await B.get('rooms/' + c + '/meta').catch(() => null);
-      const upd = { ['ownerRooms/' + uid + '/' + c]: null };
-      if (m && m.owner === uid) { upd['rooms/' + c] = null; upd['secrets/' + c] = null; }
-      await B.update('', upd).catch(() => {});
-    }
-  } catch {}
   let code = null;
   for (let i = 0; i < 10; i++) {
     const c = String(Math.floor(100000 + Math.random() * 900000));
     if (!(await B.get('rooms/' + c + '/meta'))) { code = c; break; }
   }
   if (!code) throw new Error('Could not find a free room code, try again.');
-  await B.set('rooms/' + code + '/meta', { owner: uid, phase: 'lobby', locked: false, created: B.TS });
+  const meta = { owner: uid, phase: 'lobby', locked: false, created: B.TS };
+  const rn = ($('#roomName').value || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (rn) meta.name = rn;
+  await B.set('rooms/' + code + '/meta', meta);
+  $('#roomName').value = '';
   await B.set('ownerRooms/' + uid + '/' + code, B.TS).catch(() => {});
   await enterRoom(code, profile);
 }
@@ -1632,29 +2176,40 @@ $('#btnDoJoin').onclick = async () => {
   } catch (e) {
     stopWatching(); S.code = null;
     $('#btnDoJoin').disabled = false;
-    if (e && e.message === 'noroom') setJoinStatus('No room found with code ' + code + '. Check the code with your host.', true);
+    if (e && e.needProfile) setJoinStatus('Enter your character\u2019s name.', true);
+    else if (e && e.message === 'noroom') setJoinStatus('No room found with code ' + code + '. Check the code with your host.', true);
     else if (e && e.notAdmin) setJoinStatus('This account can\u2019t create rooms. Ask the admin for an invite code.', true);
     else setJoinStatus(errText(e), true);
   }
 };
-$('#waitCancel').onclick = () => leaveVoluntarily();
+$('#waitCancel').onclick = () => exitRoom();
 
-$$('[data-leave]').forEach(b => b.onclick = e => confirmTap(e.currentTarget,
-  isOwner() ? 'Tap again (room stays open)' : isDM() ? 'Tap again to leave as DM' : 'Tap again to leave', leaveVoluntarily));
+$$('[data-leave]').forEach(b => b.onclick = () => exitRoom());
+$$('[data-leavecampaign]').forEach(b => b.onclick = e => confirmTap(e.currentTarget, 'Tap again: remove my character', leaveVoluntarily));
+$$('[data-rename]').forEach(b => b.onclick = renameRoom);
+$('#pEditChar').onclick = () => openCharacter(false);
+$('#pNewChar').onclick = () => openCharacter(true);
 $$('[data-share]').forEach(b => b.onclick = async () => {
   const code = S.code, link = joinLink(code), text = 'Join my game on Party Queue. Room code: ' + code;
   try { if (navigator.share) { await navigator.share({ title: 'Party Queue', text, url: link }); return; } } catch { return; }
   try { await navigator.clipboard.writeText(text + '\n' + link); toast('Link copied'); } catch { toast(link); }
 });
 document.addEventListener('click', e => { if (e.target.closest('[data-lock]') && !e.target.closest('[data-ownercard]')) toggleLock(); });
-$$('[data-close]').forEach(b => b.onclick = e => confirmTap(e.currentTarget, 'Tap again to close the room', closeRoom));
+$$('[data-close]').forEach(b => b.onclick = e => confirmTap(e.currentTarget, 'Tap again: delete forever', closeRoom));
 $('#lStart').onclick = () => { if (S.meta.dm) W({ 'meta/phase': 'game' }); };
 
-$('#handBtn').onclick = () => {
-  const uid = meUid(), inQ = queue().includes(uid);
-  $('#handPos').textContent = inQ ? 'Leaving…' : 'Joining…';
-  W({ ['hands/' + uid]: inQ ? null : B.TS }).catch(() => {});
-};
+$('#handBtn').onclick = askQuestion;
+$('#pRollMe').onclick = rollMyInitiative;
+$('#pBonus').addEventListener('change', () => { charStore.set({ ...charStore.get(), bonus: cleanRoll($('#pBonus').value) || 0 }); });
+$('#dUndoBtn').onclick = doUndo;
+$('#dEnc').onclick = () => openSheet('Encounters', encounterSheet);
+$('#dLair').onclick = U('Add lair action', () => {
+  if (Object.values((R().init || {}).enemies || {}).some(e => e.lair)) return toast('There\u2019s already a lair action in initiative.');
+  const upd = {}; addGroup({ lair: true }, upd);
+  (S.fightGroups = S.fightGroups || []).push({ lair: true });
+  WR(upd).then(() => toast('🏰 Lair action added at initiative 20 (loses ties)')).catch(() => {});
+});
+$('#dPartyHP').onclick = () => W({ 'settings/partyHP': (R().settings || {}).partyHP ? null : true }).then(() => toast((R().settings || {}).partyHP ? 'Players can now see each other\u2019s HP' : 'Player HP is hidden from the party')).catch(() => {});
 $('#pRollBtn').onclick = () => {
   const v = cleanRoll($('#pRollInput').value);
   if (v === null) { $('#pRollNote').textContent = 'Enter a number from -20 to 99.'; return; }
@@ -1663,10 +2218,10 @@ $('#pRollBtn').onclick = () => {
 };
 $('#pRollInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('#pRollBtn').click(); });
 
-$('#dNext').onclick = () => { const q = queue(); if (q.length) W({ ['hands/' + q[0]]: null }); };
+$('#dNext').onclick = U('Next question', () => { const q = queue(); if (q.length) W({ ['hands/' + q[0]]: null, ['qtype/' + q[0]]: null }); });
 $('#dClear').onclick = e => {
   const q = queue(); if (!q.length) return;
-  confirmTap(e.currentTarget, 'Tap again to clear', () => { const upd = {}; Object.keys(R().hands || {}).forEach(u => { upd['hands/' + u] = null; }); W(upd); });
+  confirmTap(e.currentTarget, 'Tap again to clear', U('Clear questions', () => { const upd = {}; Object.keys(R().hands || {}).forEach(u => { upd['hands/' + u] = null; }); if (R().qtype) upd.qtype = null; W(upd); }));
 };
 $('#dReorder').onclick = () => {
   reordering = !reordering;
@@ -1683,35 +2238,23 @@ $('#dStart').onclick = dmStart;
 $('#dEnd').onclick = e => confirmTap(e.currentTarget, 'Tap again to end', dmEnd);
 $('#dAsk').onclick = () => W({ 'init/rollcall': true });
 ENEMY_EMOJIS.forEach(e => $('#eEmoji').append(h('option', { value: e }, e)));
-$('#eAdd').onclick = () => {
-  const name = cleanName($('#eName').value) || 'Enemy';
-  const bonus = cleanRoll($('#eBonus').value) || 0;
-  const fixed = cleanRoll($('#eRoll').value);
-  const count = Math.max(1, Math.min(20, Math.round(Number($('#eCount').value)) || 1));
-  // blank Init: each enemy rolls its own d20 + bonus, with no two in the group the same
-  const d20s = [...Array(20)].map((_, i) => i + 1);
-  for (let i = d20s.length - 1; i > 0; i--) { const j = rollDie(i + 1) - 1; [d20s[i], d20s[j]] = [d20s[j], d20s[i]]; }
-  const emoji = $('#eEmoji').value, upd = {}, rolled = [];
-  const hidden = $('#eHidden').checked;
-  const hpRoll = rollHP($('#eHP').value);
-  if (!hpRoll) { toast('HP should be a number like 15 or dice like 2d6+3.'); return; }
-  const hps = [];
-  const names = enemyNames(name, count);
-  const where = hidden ? 'secrets/' + S.code + '/enemies/' : 'rooms/' + S.code + '/init/enemies/';
-  for (let i = 1; i <= count; i++) {
-    const roll = fixed !== null ? fixed : Math.max(-20, Math.min(99, d20s[i - 1] + bonus));
-    rolled.push(roll);
-    const key = randKey() + i;
-    upd[where + key] = { name: names[i - 1], emoji, roll };
-    const hp = hpRoll();
-    if (hp !== null) { upd['secrets/' + S.code + '/hp/' + key] = { cur: hp, max: hp }; hps.push(hp); }
-  }
-  const what = hidden ? 'Hidden: ' : '';
-  toast(what + (fixed === null ? 'rolled ' + rolled.join(', ') : names.length + ' added at ' + fixed) + (hps.length ? ' · HP ' + hps.join(', ') : ''));
-  $('#eHP').value = '';
-  $('#eName').value = ''; $('#eRoll').value = ''; $('#eCount').value = 1; $('#eHidden').checked = false;
-  WR(upd);
-};
+$('#eAdd').onclick = U('Add enemies', () => {
+  const g = {
+    name: cleanName($('#eName').value) || 'Enemy', emoji: $('#eEmoji').value,
+    count: Math.max(1, Math.min(20, Math.round(Number($('#eCount').value)) || 1)),
+    bonus: cleanRoll($('#eBonus').value) || 0, fixed: cleanRoll($('#eRoll').value),
+    hp: $('#eHP').value.trim(), hidden: $('#eHidden').checked,
+  };
+  if (!rollHP(g.hp)) { toast('HP should be a number like 15 or dice like 2d6+3.'); return; }
+  const upd = {}, r = addGroup(g, upd);
+  (S.fightGroups = S.fightGroups || []).push(g);
+  toast((r.hidden ? 'Hidden: ' : '') + (g.fixed === null ? 'rolled ' + r.rolled.join(', ') : r.names.length + ' added at ' + g.fixed) + (r.hps.length ? ' · HP ' + r.hps.join(', ') : ''));
+  $('#eHP').value = ''; $('#eName').value = ''; $('#eRoll').value = ''; $('#eCount').value = 1; $('#eHidden').checked = false;
+  const pr = WR(upd);                                   // records the undo step
+  const lastU = UNDO[UNDO.length - 1];
+  if (lastU && lastU.label === 'Add enemies' && !lastU.after) lastU.after = () => { const i = S.fightGroups.indexOf(g); if (i >= 0) S.fightGroups.splice(i, 1); };
+  pr.then(() => { if (!r.hidden && (R().init || {}).active) logEvent('⚠️ ' + r.names.join(', ') + (r.names.length > 1 ? ' join' : ' joins') + ' the fight'); }).catch(() => {});
+});
 
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
 
@@ -1739,8 +2282,12 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && !window.PQ_
   const urlCode = new URLSearchParams(location.search).get('code');
   if (saved && saved.code && (!urlCode || urlCode === saved.code)) {
     showWait('Rejoining room ' + saved.code + '…');
-    try { await enterRoom(saved.code, saved.profile); }
-    catch (e) { stopWatching(); S.code = null; store.del('pq2.session'); showHome(e && e.message === 'noroom' ? 'That room no longer exists.' : errText(e)); }
+    try { await enterRoom(saved.code, saved.profile || null); }
+    catch (e) {
+      stopWatching(); S.code = null; store.del('pq2.session');
+      if (e && e.needProfile) openProfile('join', saved.code);
+      else showHome(e && e.message === 'noroom' ? 'That room was deleted by its creator.' : errText(e));
+    }
   } else if (urlCode && /^\d{6}$/.test(urlCode)) openProfile('join', urlCode);
   else showHome();
 })();

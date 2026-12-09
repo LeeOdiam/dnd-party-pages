@@ -81,14 +81,42 @@ protect your data. To also stop the settings working from any other website:
 - Forgotten passwords: **Forgot password** on the sign-in screen emails a reset link.
 
 ## Using it
-- **Admin or host:** tap **Create a room (host)** and sign in once. Everyone joins the waiting room with the code.
-  Tap **Make DM** on whoever is running the game, then **Start game**.
-- **Players:** tap **Join a game**, enter the code, a name and a picture.
-- **Switching the DM:** the owner can change the DM at any time from the **Room owner** card, or go back
-  to the waiting room.
-- **Lock:** the DM or owner can lock the room. People who are already in can still rejoin after a crash.
-  New devices have to be approved, and the DM can give someone their old spot if they're on a new phone.
-- **Old rooms** are deleted automatically 2 days after you create a new one.
+### Rooms
+- **Admin or host:** tap **Create a room (host)**, give the room a name (e.g. "Curse of Strahd"), then your character.
+  Everyone joins the waiting room with the 6-digit code. Tap **Make DM** on whoever runs the game, then **Start game**.
+- **My rooms:** the home screen lists every room you've joined, with your character in each. Tap one to go back in.
+- **Exit** takes you back to My rooms and keeps your character. **Leave this campaign** removes you and your
+  character from that room for good.
+- **Rooms never expire.** A room stays until its creator taps **Delete room**. The creator can also **Rename room**.
+- Your rooms and characters belong to **this phone's browser**. Clearing the browser's data or switching phones
+  starts you fresh; the DM can give you your old spot back (lock the room, then "Is <name>").
+
+### Characters (one per campaign)
+- **My character** shows HP (optional), temp HP, conditions, death saves, concentration and your reaction.
+- **✎ Edit** changes your character's name or picture. **🆕 New** (or the button that appears when your
+  character dies) creates a fresh character in that campaign.
+- **Init bonus** + **🎲 Roll for me** rolls initiative for you. The bonus is remembered per campaign.
+
+### Players at the table
+- **✋ I have a question** asks what kind: just raise your hand, quick question, rules question, or "I want to do something".
+- **"You're up next"** appears (and the phone buzzes on Android) when you're on deck.
+
+### DM tools
+- **Next turn / Back**, **Start / End combat**, **Ask for rolls**, **↕ Reorder** for ties.
+- **↶ Undo** at the top undoes your last action (next turn, adding or removing enemies, HP, conditions, end combat…).
+- **Enemies:** name, picture, bonus, initiative (blank = roll each one), how many, HP (number or dice like 2d6+3),
+  and **🫥 Hidden** to keep them secret until you reveal them. Enemy HP is only ever visible to the DM.
+- **📋 Encounters:** save the enemies you've added as an encounter (e.g. before the session) and add them again
+  with one tap. Saved on the DM's device.
+- **🏰 Add lair action:** adds a lair action at initiative 20 that loses ties.
+- **Conditions** (tap ＋ Condition or ✎ Edit on any row): the 15 conditions, Exhaustion levels, concentration,
+  reaction used, and for enemies **⚜ legendary actions** (tap the ⚜ badge to spend one; they refill on its turn).
+  Give a condition a **⏱ timer** and it counts down and ends by itself.
+- **Concentration:** when a concentrating creature takes damage, the app asks for a Constitution save
+  (DC 10 or half the damage). Dropping to 0 HP ends it.
+- **❤️ HP hidden / Party sees HP:** choose whether players can see each other's HP.
+- **📜 Combat log:** rounds, knock-outs, death saves, conditions and more. It never mentions hidden enemies
+  or enemy HP.
 
 ## If something goes wrong
 - **"This copy of the app isn't connected to a Firebase project yet"**: config.js still has the example
