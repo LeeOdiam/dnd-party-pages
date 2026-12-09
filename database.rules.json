@@ -114,6 +114,7 @@
             ".validate": "newData.isNumber() && newData.val() >= 0"
           },
           "currentId": {
+            ".write": "auth != null && root.child('rooms').child($code).child('members').child(auth.uid).child('status').val() === 'in' && root.child('rooms').child($code).child('meta').child('system').val() === 'daggerheart' && (!newData.exists() || newData.val() === 'gm' || newData.val().beginsWith('p_'))",
             ".validate": "newData.isString() && newData.val().length <= 80"
           },
           "order": {
@@ -150,7 +151,30 @@
               },
               "boss": {
                 ".validate": "newData.isBoolean()"
+              },
+              "rel": {
+                ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 9"
               }
+            }
+          },
+          "picking": {
+            ".validate": "newData.isBoolean()"
+          },
+          "gm": {
+            ".write": "auth != null && root.child('rooms').child($code).child('members').child(auth.uid).child('status').val() === 'in' && root.child('rooms').child($code).child('meta').child('system').val() === 'daggerheart' && !newData.exists()",
+            "moves": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99"
+            },
+            "act": {
+              ".validate": "newData.isString() && newData.val().length <= 90"
+            },
+            "used": {
+              "$k": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 9"
+              }
+            },
+            "$other": {
+              ".validate": "false"
             }
           },
           "$other": {
@@ -282,6 +306,9 @@
           "partyHP": {
             ".validate": "newData.isBoolean()"
           },
+          "tracker": {
+            ".validate": "newData.isBoolean()"
+          },
           "$other": {
             ".validate": "false"
           }
@@ -321,10 +348,18 @@
         "pools": {
           ".write": "auth != null && root.child('rooms').child($code).child('meta').child('dm').val() === auth.uid",
           "fear": {
-            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 12"
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 12",
+            ".write": "auth != null && root.child('rooms').child($code).child('members').child(auth.uid).child('status').val() === 'in' && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"
           },
           "$other": {
             ".validate": "false"
+          }
+        },
+        "tokens": {
+          ".write": "auth != null && root.child('rooms').child($code).child('meta').child('dm').val() === auth.uid",
+          "$uid": {
+            ".write": "auth != null && (root.child('rooms').child($code).child('meta').child('dm').val() === auth.uid || (root.child('rooms').child($code).child('members').child(auth.uid).child('status').val() === 'in' && root.child('rooms').child($code).child('meta').child('system').val() === 'daggerheart') || ($uid === auth.uid && !newData.exists()))",
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 3"
           }
         },
         "$other": {
@@ -357,6 +392,9 @@
             },
             "boss": {
               ".validate": "newData.isBoolean()"
+            },
+            "rel": {
+              ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 9"
             }
           }
         },

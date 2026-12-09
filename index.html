@@ -386,6 +386,7 @@
   <div class="card">
     <div class="card-head"><h2 id="dInitTitle">Initiative</h2><span class="row" style="flex:0 0 auto;gap:10px"><span id="dRound" class="round"></span><button class="btn-ghost btn-small" id="dReorder" style="white-space:nowrap" title="Change the order (e.g. to settle a tie)">↕ Reorder</button></span></div>
     <div class="muted hide" id="dReorderTip" style="font-size:12px;margin:-4px 0 8px">Use the arrows to swap creatures, e.g. to settle a tie. Tap <b>Done</b> when finished.</div>
+    <div id="dPicking"></div>
     <div class="list" id="dInit"></div>
     <div id="dHidden"></div>
     <div class="actions">
@@ -404,6 +405,7 @@
     </div>
     <div class="row" style="margin-top:8px">
       <input id="eBonus" type="number" inputmode="numeric" placeholder="Bonus">
+      <input id="eRel" type="number" inputmode="numeric" min="2" max="9" placeholder="Relentless" class="hide" title="Relentless (X): can act X times in one GM turn">
       <input id="eRoll" type="number" inputmode="numeric" placeholder="Init 🎲">
       <input id="eCount" type="number" inputmode="numeric" min="1" max="20" value="1" style="flex:0 0 70px" title="How many">
     </div>
@@ -610,7 +612,7 @@ function initList() {
   if (!rollMode()) {
     const dm = S.meta && S.meta.dm;
     for (const [uid, m] of Object.entries(ms)) if (m && m.status === 'in' && uid !== dm) entries['p_' + uid] = { id: 'p_' + uid, kind: 'player', uid, roll: typeof rolls[uid] === 'number' ? rolls[uid] : 0 };
-    for (const [k, e] of Object.entries(I.enemies || {})) if (!e.lair) entries['e_' + k] = { id: 'e_' + k, kind: 'enemy', key: k, name: e.name, emoji: e.emoji, roll: e.roll, boss: !!e.boss };
+    for (const [k, e] of Object.entries(I.enemies || {})) if (!e.lair) entries['e_' + k] = { id: 'e_' + k, kind: 'enemy', key: k, name: e.name, emoji: e.emoji, roll: e.roll, boss: !!e.boss, rel: e.rel || 0 };
     return orderBySystem(entries);
   }
   const gun = id => SYS().turn === 'stat' && speedOf(id) === 'gun' ? 50 : 0;   // Call of Cthulhu: readied firearm = DEX + 50
@@ -723,7 +725,7 @@ async function leaveVoluntarily() {
   if (status === 'in') logEvent('👋 ' + prof(uid).name + ' left the campaign');
   stopWatching();
   const upd = { ['members/' + uid]: null, ['photos/' + uid]: null, ['presence/' + uid]: null };
-  if (status === 'in') { upd['hands/' + uid] = null; upd['rolls/' + uid] = null; upd['php/' + uid] = null; upd['death/' + uid] = null; upd['conds/p_' + uid] = null; upd['qtype/' + uid] = null; upd['ctimers/p_' + uid] = null; upd['react/p_' + uid] = null; upd['stats/' + uid] = null; upd['speed/p_' + uid] = null; }
+  if (status === 'in') { upd['hands/' + uid] = null; upd['rolls/' + uid] = null; upd['php/' + uid] = null; upd['death/' + uid] = null; upd['conds/p_' + uid] = null; upd['qtype/' + uid] = null; upd['ctimers/p_' + uid] = null; upd['react/p_' + uid] = null; upd['stats/' + uid] = null; upd['speed/p_' + uid] = null; upd['tokens/' + uid] = null; }
   try { await B.update(b, upd); } catch {}
   leaveRoom('You left ' + roomName + '. Your character there has been removed.' + (wasDM ? ' The room creator can pick a new DM.' : ''));
 }
@@ -825,7 +827,8 @@ function renderInitList(container, opts) {
   if (!list.length) { container.append(h('div', { class: 'empty' }, opts.dm ? (rollMode() ? 'No one in initiative yet. Ask for rolls or add enemies below.' : 'No one here yet. Players appear as they join; add enemies below.') : (rollMode() ? 'No initiative yet.' : 'Nobody here yet.'))); return; }
   const mode = turnMode();
   list.forEach(e => {
-    const current = I.active && I.currentId === e.id;
+    const spot = turnMode() === 'spotlight';
+    const current = (spot || I.active) && (I.currentId === e.id || (spot && I.currentId === 'gm' && (I.gm || {}).act === e.id));
     const eid = entOf(e.id);
     const enemy = e.kind === 'enemy';
     const p = enemy ? { name: e.name, av: { type: 'emoji', emoji: e.emoji }, online: true } : prof(e.uid);
@@ -850,14 +853,20 @@ function renderInitList(container, opts) {
       let ctl = null;
       if (mode === 'fastslow' && !e.boss) {
         const cur = sp || (enemy ? 'slow' : null);
-        ctl = opts.dm || mine ? h('button', { class: 'roll', title: 'Fast or slow', onclick: () => setSpeed(eid, cur === 'fast' ? 'slow' : 'fast') }, cur ? SPEEDS[cur].icon : '❔')
+        ctl = opts.dm || (mine && (!I.active || picking())) ? h('button', { class: 'roll', title: 'Fast or slow', onclick: () => setSpeed(eid, cur === 'fast' ? 'slow' : 'fast') }, cur ? SPEEDS[cur].icon : '❔')
                              : h('div', { class: 'roll' }, cur ? SPEEDS[cur].icon : '❔');
       } else if (mode === 'declare') {
         const keys = Object.keys(INTENTS), cur = INTENTS[sp] ? sp : null;
         ctl = opts.dm || mine ? h('button', { class: 'roll', title: (cur ? INTENTS[cur].label : 'Not chosen') + '. Tap to change.', onclick: () => setSpeed(eid, keys[(keys.indexOf(cur) + 1) % keys.length]) }, cur ? INTENTS[cur].icon : '❔')
                              : h('div', { class: 'roll', title: cur ? INTENTS[cur].label : '' }, cur ? INTENTS[cur].icon : '❔');
-      } else if (mode === 'spotlight' && opts.dm) {
-        ctl = h('button', { class: 'roll' + (current ? ' btn-gold' : ''), title: 'Give the spotlight', onclick: () => giveSpotlight(e.id) }, '🔦');
+      } else if (mode === 'spotlight') {
+        if (dhTracker() && !enemy) nameEl.append(h('span', { class: 'life' }, '🎟️ ' + '●'.repeat(3 - Math.min(3, tokensUsed(e.uid))) + '○'.repeat(Math.min(3, tokensUsed(e.uid))) + ' tokens'));
+        if (enemy && e.rel > 1) nameEl.append(h('span', { class: 'tag' }, 'Relentless ' + e.rel));
+        if (opts.dm && !enemy) ctl = h('button', { class: 'roll' + (current ? ' btn-gold' : ''), title: 'Give the spotlight', onclick: () => giveSpotlight(e.id) }, '🔦');
+        if (opts.dm && enemy) {
+          const g = I.currentId === 'gm' ? (I.gm || {}) : {}, n = (g.used || {})[e.key] || 0, cap = e.rel || 1, free = !(g.moves || 0);
+          ctl = h('button', { class: 'roll' + (n >= cap ? '' : ' btn-gold'), disabled: n >= cap, title: n >= cap ? 'Already acted this turn' : free ? 'Act (free move)' : 'Act (costs 1 Fear)', onclick: () => gmMove(e.key) }, n >= cap ? '✓' : '⚔️');
+        }
       } else if (mode === 'stat') {
         ctl = opts.dm ? h('button', { class: 'iconbtn' + (sp === 'gun' ? ' btn-gold' : ''), title: 'Firearm readied (+50)', onclick: () => setSpeed(eid, sp === 'gun' ? null : 'gun') }, '🔫') : (sp === 'gun' ? h('span', { class: 'tag' }, '🔫') : null);
       }
@@ -982,7 +991,7 @@ function renderPlayer() {
   $('#pCode').textContent = S.code;
   $('#pName').textContent = S.meta.name || '';
   $('#pMe').replaceChildren(avatar(p.av, 34), h('b', { class: 'name', style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, p.name));
-  $('#pRound').textContent = turnMode() === 'spotlight' ? (I.currentId === 'gm' ? '🎭 ' + gm() + '\u2019s turn' : '') : I.active ? 'Round ' + (I.round || 1) : '';
+  $('#pRound').textContent = picking() ? 'Round ' + (I.round || 1) + ' · choosing' : turnMode() === 'spotlight' ? (I.currentId === 'gm' ? '🎭 ' + gm() + '\u2019s turn' : I.currentId ? '' : (I.active ? 'Players\u2019 turn' : '')) : I.active ? 'Round ' + (I.round || 1) : '';
   renderInitList($('#pInit'), {});
   const myRoll = (R().rolls || {})[uid], mode = turnMode(), sp = speedOf('p_' + uid);
   $('#pInitTitle').textContent = mode === 'initiative' ? 'Initiative' : mode === 'stat' ? 'Turn order (DEX)' : mode === 'spotlight' ? 'Spotlight' : 'Turn order';
@@ -990,16 +999,36 @@ function renderPlayer() {
   $('#pBonusRow').classList.toggle('hide', mode !== 'initiative');
   $('#pRollInput').placeholder = mode === 'stat' ? 'Your DEX' : mode === 'declare' ? 'Dex + Wits (for ties)' : 'Your roll';
   const pick = $('#pTurnPick'); pick.replaceChildren();
-  if (mode === 'fastslow') pick.append(h('div', { class: 'muted', style: 'font-size:13px;margin-top:10px' }, 'This round, take a fast turn (2 actions, before the enemies) or a slow turn (3 actions, after them)?'), choiceButtons('p_' + uid, SPEEDS, k => setSpeed('p_' + uid, k)));
+  if (mode === 'fastslow') {
+    if (!I.active || picking()) pick.append(h('div', { class: 'muted', style: 'font-size:13px;margin-top:10px' }, 'This round, take a fast turn (2 actions, before the enemies) or a slow turn (3 actions, after them)?' + (picking() ? ' The round starts once everyone has chosen.' : '')), choiceButtons('p_' + uid, SPEEDS, k => setSpeed('p_' + uid, k)));
+    else pick.append(h('div', { class: 'muted', style: 'font-size:13px;margin-top:10px' }, sp ? 'This round you\u2019re taking a ' + SPEEDS[sp].label.toLowerCase() + ' turn.' : ''));
+  }
   if (mode === 'declare') pick.append(h('div', { class: 'muted', style: 'font-size:13px;margin-top:10px' }, 'What will you do this turn? Close combat goes first, then ranged, then starting a fight, then everything else.'), choiceButtons('p_' + uid, INTENTS, k => setSpeed('p_' + uid, k)));
   if (mode === 'stat') pick.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small' + (sp === 'gun' ? ' btn-gold' : ''), onclick: () => setSpeed('p_' + uid, sp === 'gun' ? null : 'gun') }, sp === 'gun' ? '🔫 Firearm readied (+50) ✓' : '🔫 I have a firearm readied (+50)')));
-  if (mode === 'spotlight') pick.append(h('div', { class: 'muted', style: 'font-size:13px;margin-top:10px' }, 'No initiative here: the ' + gm() + ' passes the spotlight to whoever acts next.'));
+  if (mode === 'spotlight' && lifeState(uid) !== 'dead') {
+    const cur = I.currentId, mineSpot = cur === 'p_' + uid, note = t => h('div', { class: 'muted', style: 'font-size:13px;margin-top:10px' }, t);
+    if (mineSpot) {
+      pick.append(note('You have the spotlight. When you\u2019re done, pass it on. If your roll failed or came up with Fear, it goes to the ' + gm() + '.'),
+        h('div', { class: 'actions' }, ...spotPlayers().filter(e => e.uid !== uid).map(e => h('button', { class: 'btn-small', onclick: () => spotToPlayer(e.uid, uid) }, '🤝 ' + prof(e.uid).name))),
+        h('div', { class: 'actions' },
+          h('button', { class: 'btn-small', onclick: () => spotToGM(uid, false) }, '❌ I failed a roll'),
+          h('button', { class: 'btn-small', onclick: () => spotToGM(uid, true) }, '😈 I rolled with Fear')));
+    } else if (cur === 'gm') {
+      const act = (I.gm || {}).act;
+      pick.append(note('🎭 The ' + gm() + ' has the spotlight' + (act ? ': ' + entityName(act) + ' is acting.' : '.') + ' It comes back to you after their move.'));
+    } else {
+      const out = dhTracker() && tokensUsed(uid) >= 3 && spotPlayers().some(e => e.uid !== uid && tokensUsed(e.uid) < 3);
+      pick.append(note(cur ? prof(cur.slice(2)).name + ' has the spotlight.' : 'No initiative here: whoever makes sense in the story steps up next.'),
+        h('div', { class: 'actions' }, h('button', { class: 'btn-small btn-gold', disabled: out, onclick: () => spotToPlayer(uid, uid) }, out ? 'Out of tokens: wait for the others' : '🙋 I\u2019ll act')));
+    }
+    if (dhTracker()) pick.append(note('🎟️ Spotlight tokens left: ' + (3 - Math.min(3, tokensUsed(uid))) + ' / 3'));
+  }
   $('#pRollNote').textContent = typeof myRoll === 'number' && mode !== 'spotlight' && mode !== 'fastslow' ? (mode === 'stat' ? 'Your DEX: ' + myRoll : mode === 'declare' ? 'Tiebreak: ' + myRoll : 'Your roll: ' + myRoll) + ' (send again to change it)' : '';
   keepRebuild($('#pStatus'), statusPanel(uid));
   $$('#player [data-leavecampaign]').forEach(b => b.classList.toggle('hide', isOwner()));
   const noDM = !(S.meta.dm && members()[S.meta.dm]);
   $('[data-offline]') && $$('#player [data-nodm]').forEach(b => { b.classList.toggle('on', noDM); });
-  const myTurn = !!(I.active && I.currentId === 'p_' + uid);
+  const myTurn = !!((I.active || turnMode() === 'spotlight') && I.currentId === 'p_' + uid);
   const mySt = lifeState(uid);
   // on deck: the creature after the current one
   const L0 = initList(), ci = L0.findIndex(e => e.id === I.currentId);
@@ -1018,7 +1047,7 @@ function renderPlayer() {
     clearTimeout(S.newTimer); S.newTimer = setTimeout(() => $('#pNew').classList.remove('on'), 5000);
   }
   S.knownEnemies = new Set(enemyIds);
-  const ask = !!I.rollcall && (mode === 'fastslow' || mode === 'declare' ? !sp : mode === 'spotlight' ? false : typeof myRoll !== 'number');
+  const ask = mode === 'fastslow' ? (picking() || !!I.rollcall) && !sp && mySt !== 'dead' : !!I.rollcall && (mode === 'declare' ? !sp : mode === 'spotlight' ? false : typeof myRoll !== 'number');
   $('#pAsk').textContent = mode === 'fastslow' ? '🎲 The ' + gm() + ' wants to know: fast or slow?' : mode === 'declare' ? '🎲 The ' + gm() + ' wants to know what you\u2019ll do' : mode === 'stat' ? '🎲 The ' + gm() + ' wants your DEX' : '🎲 The ' + gm() + ' wants your initiative roll';
   if (ask && !S.askShown) buzz(150);
   S.askShown = ask;
@@ -1047,15 +1076,16 @@ function renderDM() {
   $('#dQCount').textContent = q.length + ' waiting';
   renderQueueList($('#dQueue'));
   const mode = turnMode();
-  $('#dRound').textContent = mode === 'spotlight' ? (I.currentId === 'gm' ? '🎭 Your turn' : '') : I.active ? 'Round ' + (I.round || 1) : (I.rollcall ? 'Waiting for ' + (mode === 'fastslow' ? 'fast/slow picks…' : mode === 'declare' ? 'actions…' : 'rolls…') : '');
+  $('#dRound').textContent = mode === 'spotlight' ? (I.currentId === 'gm' ? '🎭 Your turn' : I.currentId ? '' : (I.active ? 'Players\u2019 turn' : '')) : I.active ? 'Round ' + (I.round || 1) : (I.rollcall ? 'Waiting for ' + (mode === 'fastslow' ? 'fast/slow picks…' : mode === 'declare' ? 'actions…' : 'rolls…') : '');
   $('#dInitTitle').textContent = mode === 'initiative' ? 'Initiative' : mode === 'stat' ? 'Turn order (DEX)' : mode === 'spotlight' ? 'Spotlight' : 'Turn order';
   $('#dReorder').classList.toggle('hide', !rollMode());
   $('#dAsk').classList.toggle('hide', mode === 'spotlight');
   $('#dAsk').textContent = mode === 'fastslow' ? '📣 Ask: fast or slow?' : mode === 'declare' ? '📣 Ask what they\u2019ll do' : mode === 'stat' ? '📣 Ask for DEX' : '📣 Ask for rolls';
-  $('#dTurn').textContent = mode === 'spotlight' ? '🎭 ' + gm() + '\u2019s turn' : 'Next turn ▶';
+  $('#dTurn').textContent = mode === 'spotlight' ? (I.currentId === 'gm' ? '↩ Back to the players' : '🎭 Take the spotlight') : 'Next turn ▶';
   $('#dPrev').classList.toggle('hide', mode === 'spotlight');
   $('#dLair').classList.toggle('hide', !feature('lair'));
   $('#eBossWrap').classList.toggle('hide', mode !== 'fastslow');
+  $('#eRel').classList.toggle('hide', mode !== 'spotlight');
   $('#eBonus').classList.toggle('hide', !(mode === 'initiative' || mode === 'declare'));
   $('#eBonus').placeholder = mode === 'declare' ? 'Dex+Wits' : 'Bonus';
   $('#eRoll').classList.toggle('hide', !(mode === 'initiative' || mode === 'stat'));
@@ -1066,7 +1096,7 @@ function renderDM() {
     : mode === 'stat' ? 'Type each enemy\u2019s <b>DEX</b>: higher DEX acts first. Tap 🔫 on a row when it has a firearm readied (+50). Only you see HP.'
     : mode === 'fastslow' ? 'Each round, tap ⚡/🐢 on an enemy row to choose a fast or slow turn (enemies default to slow). A <b>boss</b> takes both a fast and a slow turn. Only you see HP.'
     : mode === 'declare' ? 'Each round, tap the icon on a row to set what it\u2019s doing: 🗡️ close combat, 🔫 ranged, 🏃 starting a fight, 💬 something else. Ties go to higher Dex+Wits. For HP, type <b>s6</b> for superficial damage (halved). Only you see HP.'
-    : 'Tap 🔦 on a row to give someone the spotlight, or take your own turn with the button above. For an adversary with thresholds, type <b>thr 7 14</b> in its HP box, then type damage and it marks 1, 2 or 3 HP. Only you see HP.';
+    : 'Players pass the spotlight between themselves; tap 🔦 to hand it to someone. On your turn, tap ⚔️ on an adversary: the first move is free, each extra costs 1 Fear. Set <b>Relentless</b> for adversaries that can act more than once per turn. For an adversary with thresholds, type <b>thr 7 14</b> in its HP box, then type damage and it marks 1, 2 or 3 HP. Only you see HP.';
   renderInitList($('#dInit'), { dm: true });
   renderHidden();
   const list = initList();
@@ -1074,6 +1104,18 @@ function renderDM() {
   $('#dEnd').classList.toggle('hide', !I.active && !list.length);
   $('#dTurn').disabled = !list.length;
   $('#dPrev').disabled = !I.active;
+  const pickBox = $('#dPicking'); pickBox.replaceChildren();
+  if (picking()) {
+    const miss = pickersMissing();
+    $('#dTurn').textContent = miss.length ? '⏳ Waiting for picks (' + miss.length + ')' : '▶ Start round ' + (I.round || 1);
+    $('#dTurn').disabled = !!miss.length;
+    $('#dPrev').disabled = true;
+    $('#dRound').textContent = 'Round ' + (I.round || 1) + ' · fast or slow?';
+    pickBox.append(h('div', { class: 'banner ask on', style: 'margin:0 0 8px' }, miss.length
+      ? '⏳ Waiting for ' + miss.map(u => prof(u).name).join(', ') + ' to choose fast or slow. Set enemies with ⚡/🐢 meanwhile. (For someone who isn\u2019t answering, tap the ❔ on their row.)'
+      : '✅ Everyone has chosen. Set any enemies, then start the round.'));
+  }
+  if (turnMode() === 'fastslow') $('#dAsk').classList.add('hide');
   const uids = inUids().filter(u => u !== meUid());
   $('#dPCount').textContent = uids.filter(u => prof(u).online).length + ' / ' + uids.length + ' online';
   const pl = $('#dPlayers'); pl.replaceChildren();
@@ -1821,12 +1863,85 @@ function downTurnText(st) {
 }
 function poolsUI(dm) {
   if (SYS().turn !== 'spotlight') return null;
-  const f = fearPool();
+  const f = fearPool(), I = R().init || {}, gmHas = I.currentId === 'gm', g = I.gm || {};
   const setF = n => W({ 'pools/fear': Math.max(0, Math.min(12, n)) || null }).catch(() => {});
-  return h('div', { class: 'row pools', style: 'gap:8px;margin-bottom:8px' },
-    h('b', { style: 'flex:1' }, '😈 Fear: ' + f + ' / 12'),
-    dm ? h('button', { class: 'iconbtn', onclick: () => setF(f - 1) }, '−') : null,
-    dm ? h('button', { class: 'iconbtn', onclick: () => setF(f + 1) }, '+') : null);
+  const box = h('div', { class: 'pools', style: 'margin-bottom:8px' },
+    h('div', { class: 'row', style: 'gap:8px' },
+      h('b', { style: 'flex:1' }, '😈 Fear: ' + f + ' / 12'),
+      dm ? h('button', { class: 'iconbtn', style: 'flex:0 0 auto', onclick: () => setF(f - 1) }, '−') : null,
+      dm ? h('button', { class: 'iconbtn', style: 'flex:0 0 auto', onclick: () => setF(f + 1) }, '+') : null));
+  if (!dm) return box;
+  if (gmHas) {
+    const moves = g.moves || 0;
+    box.append(h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' },
+      moves ? 'Moves this turn: ' + moves + '. Each extra move costs 1 Fear. An adversary can\u2019t act twice in one turn (unless Relentless).'
+            : 'Your turn: one free move. Tap ⚔️ on an adversary, or make a scene move. Extra moves cost 1 Fear each.'),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn-small', onclick: () => gmMove(null) }, '🌋 Scene / hazard move' + (moves ? ' (1 Fear)' : '')),
+        h('button', { class: 'btn-small btn-gold', onclick: () => spotToPlayers() }, '↩ Back to the players')));
+  } else {
+    box.append(h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, 'Players have the spotlight. Take it when someone fails a roll, rolls with Fear, or hands you an opening.'),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn-small', onclick: () => spotToGM(null, false) }, '❌ Failed roll'),
+        h('button', { class: 'btn-small', onclick: () => spotToGM(null, true) }, '😈 Rolled with Fear (+1)')));
+  }
+  box.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small btn-ghost', onclick: () => W({ 'settings/tracker': dhTracker() ? null : true }).then(() => toast(dhTracker() ? 'Spotlight tracker on: 3 tokens each' : 'Spotlight tracker off')).catch(() => {}) },
+    dhTracker() ? '🎟️ Spotlight tracker: on' : '🎟️ Spotlight tracker: off')));
+  return box;
+}
+
+/* ---------- Daggerheart spotlight ----------
+   Players pass the spotlight among themselves. It goes to the GM when someone fails a roll,
+   rolls with Fear (+1 Fear) or gives the GM an opening. The GM gets one free move, then
+   1 Fear per extra move; an adversary can't act twice in one GM turn unless it's Relentless (X).
+   Optional tracker: 3 tokens each; once you've used yours, wait until everyone has. */
+const dhTracker = () => !!(R().settings || {}).tracker;
+const tokensUsed = uid => ((R().tokens || {})[uid]) || 0;
+const spotPlayers = () => initList().filter(e => e.kind === 'player' && lifeState(e.uid) !== 'dead');
+// writes for putting a player in the spotlight; null if they've used their 3 tokens and others haven't
+function spotlightUpd(uid, force) {
+  const upd = { 'init/currentId': 'p_' + uid, 'init/gm': null };
+  if (isDM()) upd['init/active'] = true;
+  if (!dhTracker()) return upd;
+  let base = tokensUsed(uid);
+  if (base >= 3) {
+    if (spotPlayers().some(e => e.uid !== uid && tokensUsed(e.uid) < 3) && !force) return null;
+    spotPlayers().forEach(e => { upd['tokens/' + e.uid] = null; });   // everyone has used theirs: refill
+    base = 0;
+  }
+  upd['tokens/' + uid] = base + 1;
+  return upd;
+}
+function spotToPlayer(uid, by) {
+  const upd = spotlightUpd(uid, isDM());
+  if (!upd) return toast(prof(uid).name + ' has used all 3 spotlight tokens. Someone who still has tokens goes first.');
+  if (isDM() && dhTracker() && tokensUsed(uid) >= 3) toast('Tokens refilled for everyone.');
+  const notes = []; if (isDM()) turnBookkeeping((R().init || {}).currentId, 'p_' + uid, false, upd, notes);
+  W(upd).then(() => { logEvent('🔦 ' + (by && by !== uid ? prof(by).name + ' passes the spotlight to ' : '') + prof(uid).name); notes.forEach(n => logEvent(n)); }).catch(() => {});
+}
+function spotToGM(by, fear) {
+  const upd = { 'init/currentId': 'gm', 'init/gm': null };
+  if (isDM()) upd['init/active'] = true;
+  if (fear && fearPool() < 12) upd['pools/fear'] = fearPool() + 1;
+  W(upd).then(() => logEvent((fear ? '😈 ' : '❌ ') + (by ? prof(by).name + (fear ? ' rolled with Fear' : ' failed a roll') : (fear ? 'Rolled with Fear' : 'A failed roll')) + ': the ' + gm() + ' takes the spotlight' + (fear ? ' (+1 Fear)' : ''))).catch(() => {});
+}
+function spotToPlayers() {
+  W({ 'init/currentId': null, 'init/gm': null }).then(() => logEvent('↩ The spotlight goes back to the players')).catch(() => {});
+}
+// a GM move: key = adversary key, or null for a scene / hazard move
+function gmMove(key) {
+  const I = R().init || {}, mine = I.currentId === 'gm', g = mine ? (I.gm || {}) : {}, moves = g.moves || 0, f = fearPool();
+  const e = key && (I.enemies || {})[key];
+  const used = Object.assign({}, g.used || {}), n = key ? (used[key] || 0) : 0, cap = key ? ((e && e.rel) || 1) : 99;
+  if (key && n >= cap) return toast(e.name + (cap > 1 ? ' has used all ' + cap + ' Relentless activations' : ' has already acted') + ' this turn.');
+  if (moves >= 1 && f < 1) return toast('No Fear left to spend. Hand the spotlight back to the players.');
+  if (key) used[key] = n + 1;
+  const ng = { moves: moves + 1 };
+  if (Object.keys(used).length) ng.used = used;
+  if (key) ng.act = 'e_' + key;
+  const upd = { 'init/gm': ng, 'init/currentId': 'gm', 'init/active': true };
+  if (moves >= 1) upd['pools/fear'] = f - 1 || null;
+  W(upd).then(() => { logEvent(key ? '⚔️ ' + e.name + ' acts' : '🌋 The ' + gm() + ' makes a move'); if (moves >= 1) toast('Spent 1 Fear (' + (f - 1) + ' left)'); }).catch(() => {});
 }
 const turnMode = () => SYS().turn;
 
@@ -2396,6 +2511,7 @@ function addGroup(g, upd, hidden) {
     const key = randKey() + i;
     upd[where + key] = { name: names[i - 1], emoji: g.emoji || '👹', roll };
     if (g.boss) upd[where + key].boss = true;
+    if (g.rel) upd[where + key].rel = g.rel;
     const hp = hpRoll();
     if (hp !== null) { upd['secrets/' + S.code + '/hp/' + key] = { cur: hp, max: hp }; hps.push(hp); }
   }
@@ -2518,6 +2634,7 @@ function reveal(list) {
   list.forEach(e => {
     upd['rooms/' + S.code + '/init/enemies/' + e.key] = { name: e.name, emoji: e.emoji, roll: e.roll };
     if (e.boss) upd['rooms/' + S.code + '/init/enemies/' + e.key].boss = true;
+    if (e.rel) upd['rooms/' + S.code + '/init/enemies/' + e.key].rel = e.rel;
     upd['secrets/' + S.code + '/enemies/' + e.key] = null;
   });
   WR(upd).then(() => {
@@ -2559,7 +2676,7 @@ function toggleLock() { W({ 'meta/locked': !(S.meta && S.meta.locked) }); }
 function kick(uid) {
   const upd = { ['members/' + uid]: null, ['hands/' + uid]: null, ['rolls/' + uid]: null, ['photos/' + uid]: null,
     ['php/' + uid]: null, ['death/' + uid]: null, ['conds/p_' + uid]: null,
-    ['qtype/' + uid]: null, ['ctimers/p_' + uid]: null, ['react/p_' + uid]: null, ['stats/' + uid]: null, ['speed/p_' + uid]: null };
+    ['qtype/' + uid]: null, ['ctimers/p_' + uid]: null, ['react/p_' + uid]: null, ['stats/' + uid]: null, ['speed/p_' + uid]: null, ['tokens/' + uid]: null };
   W(upd);
 }
 function approve(uid, replaceUid) {
@@ -2598,7 +2715,23 @@ function syncOrder() {
   S.orderWriting = true;
   W({ 'init/order': want.length ? want : null }).catch(() => {}).finally(() => { S.orderWriting = false; });
 }
+// Cosmere: players who still have to choose fast or slow this round (dead characters don't)
+function pickersMissing() {
+  return initList().filter(e => e.kind === 'player' && !speedOf(e.id) && lifeState(e.uid) !== 'dead').map(e => e.uid);
+}
+const picking = () => turnMode() === 'fastslow' && !!(R().init || {}).picking;
+function startPickedRound() {
+  const I = R().init || {}, L = initList();
+  if (!L.length) return;
+  const miss = pickersMissing();
+  if (miss.length) return toast('Still waiting for ' + miss.map(u => prof(u).name).join(', ') + ' to choose fast or slow.');
+  const upd = { 'init/picking': null, 'init/currentId': L[0].id, 'init/rollcall': false }, notes = [];
+  turnBookkeeping(null, L[0].id, false, upd, notes);
+  W(upd).then(() => { logEvent('▶ Round ' + (I.round || 1) + ' begins'); notes.forEach(n => logEvent(n)); }).catch(() => {});
+}
 function giveSpotlight(id) {
+  if (id === 'gm') return spotToGM(null, false);
+  if (id.startsWith('p_')) return spotToPlayer(id.slice(2));
   const I = R().init || {}, upd = { 'init/currentId': id, 'init/active': true }, notes = [];
   if (!I.round) upd['init/round'] = 1;
   turnBookkeeping(I.currentId, id, false, upd, notes);
@@ -2606,11 +2739,19 @@ function giveSpotlight(id) {
 }
 const dmNext = U('Next turn', () => {
   const I = R().init || {}, L = initList();
-  if (turnMode() === 'spotlight') return giveSpotlight('gm');
+  if (turnMode() === 'spotlight') return (R().init || {}).currentId === 'gm' ? spotToPlayers() : spotToGM(null, false);
   if (!L.length) return;
   if (!I.active) { undoLabel = 'Start combat'; return dmStartInner(); }
+  if (picking()) return startPickedRound();
   let i = L.findIndex(e => e.id === I.currentId) + 1, round = I.round || 1, wrapped = false;
   if (i >= L.length) { i = 0; round++; wrapped = true; }
+  if (wrapped && turnMode() === 'fastslow') {
+    // new round: everyone chooses fast or slow again before anyone acts
+    const upd = { 'init/currentId': null, 'init/round': round, 'init/picking': true }, notes = [];
+    turnBookkeeping(I.currentId, null, true, upd, notes);
+    W(upd).then(() => { logEvent('— Round ' + round + ': fast or slow? —'); notes.forEach(n => logEvent(n)); if (notes.length) toast(notes.join(' · ')); }).catch(() => {});
+    return;
+  }
   const upd = { 'init/currentId': L[i].id, 'init/round': round }, notes = [];
   turnBookkeeping(I.currentId, L[i].id, wrapped, upd, notes);
   W(upd).then(() => {
@@ -2622,7 +2763,8 @@ const dmNext = U('Next turn', () => {
 const dmPrev = U('Back a turn', () => dmPrevInner());
 function dmPrevInner() {
   const I = R().init || {}, L = initList();
-  if (!I.active || !L.length) return;
+  if (!I.active || !L.length || picking()) return;
+  if (turnMode() === 'fastslow' && L.findIndex(e => e.id === I.currentId) === 0) return toast('That\u2019s the first turn of the round.');
   let i = L.findIndex(e => e.id === I.currentId) - 1, round = I.round || 1;
   if (i < 0) { if (round > 1) { round--; i = L.length - 1; } else i = 0; }
   W({ 'init/currentId': L[i].id, 'init/round': round });
@@ -2631,7 +2773,8 @@ const dmStart = U('Start combat', () => dmStartInner());
 function dmStartInner() {
   const L = initList();
   if (!L.length) { toast('Add some rolls first.'); return; }
-  const upd = { 'init/active': true, 'init/round': 1, 'init/currentId': turnMode() === 'spotlight' ? 'gm' : L[0].id, 'init/rollcall': false };
+  const upd = { 'init/active': true, 'init/round': 1, 'init/currentId': turnMode() === 'spotlight' ? null : L[0].id, 'init/rollcall': false };
+  if (turnMode() === 'fastslow') { upd['init/currentId'] = null; upd['init/picking'] = true; }
   if (R().react) upd.react = null;
   for (const [k, lg] of Object.entries(R().legend || {})) if (lg.left < lg.max) upd['legend/' + k + '/left'] = lg.max;
   W(upd).then(() => logEvent('⚔️ Combat started: ' + L.filter(e => !e.lair).length + ' in the fight')).catch(() => {});
@@ -2646,6 +2789,7 @@ const dmEnd = U('End combat', () => {
   if (R().react) rel.react = null;
   if (R().legend) rel.legend = null;
   if (R().speed) rel.speed = null;
+  if (R().tokens) rel.tokens = null;
   const upd = { ['secrets/' + S.code]: null };
   for (const [k, v] of Object.entries(rel)) upd['rooms/' + S.code + '/' + k] = v;
   WR(upd).then(() => logEvent('🏁 Combat ended')).catch(() => {});
@@ -3033,13 +3177,14 @@ $('#eAdd').onclick = U('Add enemies', () => {
     hp: $('#eHP').value.trim(), hidden: $('#eHidden').checked,
   };
   if ($('#eBoss').checked && turnMode() === 'fastslow') g.boss = true;
+  const rel = Math.round(Number($('#eRel').value)); if (turnMode() === 'spotlight' && rel >= 2) g.rel = Math.min(9, rel);
   if (turnMode() === 'stat' && g.fixed === null) { toast('Type the enemy\u2019s DEX.'); return; }
   if (!rollMode() && turnMode() !== 'declare') g.fixed = 0;
   if (!rollHP(g.hp)) { toast('HP should be a number like 15 or dice like 2d6+3.'); return; }
   const upd = {}, r = addGroup(g, upd);
   (S.fightGroups = S.fightGroups || []).push(g);
   toast((r.hidden ? 'Hidden: ' : '') + (g.fixed === null ? 'rolled ' + r.rolled.join(', ') : r.names.length + ' added at ' + g.fixed) + (r.hps.length ? ' · HP ' + r.hps.join(', ') : ''));
-  $('#eHP').value = ''; $('#eName').value = ''; $('#eRoll').value = ''; $('#eCount').value = 1; $('#eHidden').checked = false; $('#eBoss').checked = false;
+  $('#eHP').value = ''; $('#eName').value = ''; $('#eRoll').value = ''; $('#eCount').value = 1; $('#eHidden').checked = false; $('#eBoss').checked = false; $('#eRel').value = '';
   const pr = WR(upd);                                   // records the undo step
   const lastU = UNDO[UNDO.length - 1];
   if (lastU && lastU.label === 'Add enemies' && !lastU.after) lastU.after = () => { const i = S.fightGroups.indexOf(g); if (i >= 0) S.fightGroups.splice(i, 1); };
