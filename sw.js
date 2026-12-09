@@ -4,7 +4,7 @@
      so changes arrive straight away. The cached copies are used when offline.
    - If you change any other file (icons, firebase.js), bump VERSION so phones fetch the new copy.
    - If you add a new file under js/, add it to APP_FILES too (so it works offline). */
-const VERSION = 'pq-fb-v8';
+const VERSION = 'pq-fb-v9';
 const APP_FILES = [
   './js/combat/encounters.js',
   './js/combat/enemies.js',

@@ -37,11 +37,17 @@ export function poolsUI(dm) {
         h('button', { class: 'btn-small', onclick: () => spotToGM(null, true) }, '😈 Rolled with Fear (+1)')));
   }
   box.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small btn-ghost', onclick: () => W({ 'settings/tracker': dhTracker() ? null : true }).then(() => toast(dhTracker() ? 'Spotlight tracker on: 3 tokens each' : 'Spotlight tracker off')).catch(quiet) },
-    dhTracker() ? '🎟️ Spotlight tracker: on' : '🎟️ Spotlight tracker: off')));
+    dhTracker() ? '🎟️ Spotlight tracker: on' : '🎟️ Spotlight tracker: off'),
+    h('button', { class: 'btn-small btn-ghost', title: 'For tables with new players: lets you hand the spotlight to a player. Otherwise players pass it among themselves.', onclick: () => W({ 'settings/gmPass': gmPasses() ? null : true }).then(() => toast(gmPasses() ? 'You can now hand the spotlight to players (🔦 on their rows)' : 'Players pass the spotlight among themselves')).catch(quiet) },
+      gmPasses() ? '🧑‍🏫 I pass the spotlight: on' : '🧑‍🏫 I pass the spotlight: off')));
   return box;
 }
 
 export const dhTracker = () => !!(R().settings || {}).tracker;
+
+// "Help new players": the GM can hand the spotlight to a player. Off by default, because players
+// normally organise the spotlight among themselves.
+export const gmPasses = () => !!(R().settings || {}).gmPass;
 
 export const tokensUsed = uid => ((R().tokens || {})[uid]) || 0;
 
@@ -62,6 +68,7 @@ export function spotlightUpd(uid, force) {
 }
 
 export function spotToPlayer(uid, by) {
+  if (!isDM() && (R().init || {}).currentId === 'gm') return toast('The ' + gm() + ' has the spotlight. Wait for it to come back.');
   const upd = spotlightUpd(uid, isDM());
   if (!upd) return toast(prof(uid).name + ' has used all 3 spotlight tokens. Someone who still has tokens goes first.');
   if (isDM() && dhTracker() && tokensUsed(uid) >= 3) toast('Tokens refilled for everyone.');
@@ -81,7 +88,9 @@ export function spotToPlayers() {
 }
 
 export function gmMove(key) {
-  const I = R().init || {}, mine = I.currentId === 'gm', g = mine ? (I.gm || {}) : {}, moves = g.moves || 0, f = fearPool();
+  const I = R().init || {};
+  if (I.currentId !== 'gm') return toast('The players have the spotlight. Take it first (a failed roll, a roll with Fear, or an opening).');
+  const g = I.gm || {}, moves = g.moves || 0, f = fearPool();
   const e = key && (I.enemies || {})[key];
   const used = Object.assign({}, g.used || {}), n = key ? (used[key] || 0) : 0, cap = key ? ((e && e.rel) || 1) : 99;
   if (key && n >= cap) return toast(e.name + (cap > 1 ? ' has used all ' + cap + ' Relentless activations' : ' has already acted') + ' this turn.');
@@ -119,10 +128,12 @@ export const spotlightStyle = {
     if (dhTracker() && !enemy) name.push(h('span', { class: 'life' }, '🎟️ ' + '●'.repeat(3 - Math.min(3, tokensUsed(e.uid))) + '○'.repeat(Math.min(3, tokensUsed(e.uid))) + ' tokens'));
     if (enemy && e.rel > 1) name.push(h('span', { class: 'tag' }, 'Relentless ' + e.rel));
     let control = null;
-    if (dm && !enemy) control = h('button', { class: 'roll' + (current ? ' btn-gold' : ''), title: 'Give the spotlight', onclick: () => giveSpotlight(e.id) }, '🔦');
+    if (dm && !enemy && gmPasses()) control = h('button', { class: 'roll' + (current ? ' btn-gold' : ''), title: 'Give the spotlight', onclick: () => giveSpotlight(e.id) }, '🔦');
     if (dm && enemy) {
-      const g = I.currentId === 'gm' ? (I.gm || {}) : {}, n = (g.used || {})[e.key] || 0, cap = e.rel || 1, free = !(g.moves || 0);
-      control = h('button', { class: 'roll' + (n >= cap ? '' : ' btn-gold'), disabled: n >= cap, title: n >= cap ? 'Already acted this turn' : free ? 'Act (free move)' : 'Act (costs 1 Fear)', onclick: () => gmMove(e.key) }, n >= cap ? '✓' : '⚔️');
+      // adversaries only act on the GM's turn
+      const gmTurn = I.currentId === 'gm', g = gmTurn ? (I.gm || {}) : {}, n = (g.used || {})[e.key] || 0, cap = e.rel || 1, free = !(g.moves || 0);
+      const title = !gmTurn ? 'Players have the spotlight' : n >= cap ? 'Already acted this turn' : free ? 'Act (free move)' : 'Act (costs 1 Fear)';
+      control = h('button', { class: 'roll' + (gmTurn && n < cap ? ' btn-gold' : ''), disabled: !gmTurn || n >= cap, title, onclick: () => gmMove(e.key) }, gmTurn && n >= cap ? '✓' : '⚔️');
     }
     return { control, name };
   },
@@ -136,8 +147,10 @@ export const spotlightStyle = {
           h('button', { class: 'btn-small', onclick: () => spotToGM(uid, false) }, '❌ I failed a roll'),
           h('button', { class: 'btn-small', onclick: () => spotToGM(uid, true) }, '😈 I rolled with Fear')));
     } else if (cur === 'gm') {
+      // the GM's turn: players wait (the button is shown greyed out)
       const act = (I.gm || {}).act;
-      out.push(note('🎭 The ' + gm() + ' has the spotlight' + (act ? ': ' + entityName(act) + ' is acting.' : '.') + ' It comes back to you after their move.'));
+      out.push(note('🎭 The ' + gm() + ' has the spotlight' + (act ? ': ' + entityName(act) + ' is acting.' : '.') + ' It comes back to you after their move.'),
+        h('div', { class: 'actions' }, h('button', { class: 'btn-small', disabled: true, title: 'Wait for the ' + gm() + ' to hand the spotlight back' }, '🙋 I\u2019ll act')));
     } else {
       const done = dhTracker() && tokensUsed(uid) >= 3 && spotPlayers().some(e => e.uid !== uid && tokensUsed(e.uid) < 3);
       out.push(note(cur ? prof(cur.slice(2)).name + ' has the spotlight.' : 'No initiative here: whoever makes sense in the story steps up next.'),
@@ -153,5 +166,5 @@ export const spotlightStyle = {
   start(upd) { upd['init/currentId'] = null; },
   next() { if ((R().init || {}).currentId === 'gm') spotToPlayers(); else spotToGM(null, false); return true; },
   enemyForm: { rel: true, fixedZero: true },
-  enemyHint: () => 'Players pass the spotlight between themselves; tap 🔦 to hand it to someone. On your turn, tap ⚔️ on an adversary: the first move is free, each extra costs 1 Fear. Set <b>Relentless</b> for adversaries that can act more than once per turn. For an adversary with thresholds, type <b>thr 7 14</b> in its HP box, then type damage and it marks 1, 2 or 3 HP. Only you see HP.',
+  enemyHint: () => 'Players pass the spotlight between themselves (turn on 🧑‍🏫 above to hand it out yourself, e.g. for new players). On your turn, tap ⚔️ on an adversary: the first move is free, each extra costs 1 Fear. Set <b>Relentless</b> for adversaries that can act more than once per turn. For an adversary with thresholds, type <b>thr 7 14</b> in its HP box, then type damage and it marks 1, 2 or 3 HP. Only you see HP.',
 };

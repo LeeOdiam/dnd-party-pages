@@ -114,7 +114,7 @@
             ".validate": "newData.isNumber() && newData.val() >= 0"
           },
           "currentId": {
-            ".write": "auth != null && root.child('rooms').child($code).child('members').child(auth.uid).child('status').val() === 'in' && root.child('rooms').child($code).child('meta').child('system').val() === 'daggerheart' && (!newData.exists() || newData.val() === 'gm' || newData.val().beginsWith('p_'))",
+            ".write": "auth != null && root.child('rooms').child($code).child('members').child(auth.uid).child('status').val() === 'in' && root.child('rooms').child($code).child('meta').child('system').val() === 'daggerheart' && root.child('rooms').child($code).child('init').child('currentId').val() !== 'gm' && (!newData.exists() || newData.val() === 'gm' || newData.val().beginsWith('p_'))",
             ".validate": "newData.isString() && newData.val().length <= 80"
           },
           "order": {
@@ -307,6 +307,9 @@
             ".validate": "newData.isBoolean()"
           },
           "tracker": {
+            ".validate": "newData.isBoolean()"
+          },
+          "gmPass": {
             ".validate": "newData.isBoolean()"
           },
           "$other": {
