@@ -133,6 +133,8 @@
   .pips{display:flex;gap:16px;font-size:16px;font-weight:700;margin:6px 0 4px;flex-wrap:wrap}
   .pips .ok{color:var(--green)} .pips .bad{color:#ff8a86}
   .item.dead{opacity:.55}
+  .lastroll{font-size:15px;font-weight:800;margin:6px 0 2px}
+  .lastroll.ok{color:var(--green)} .lastroll.bad{color:#ff8a86}
   .hiddenrow{border:1px dashed var(--line);background:transparent;opacity:.85}
   label.check{display:flex;align-items:center;gap:10px;color:var(--text);font-size:15px;margin:12px 0 0}
   label.check input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--gold)}
@@ -248,6 +250,7 @@
     <button class="btn-ghost btn-small" data-leave>Leave</button>
   </div>
   <div class="banner warn" data-offline></div>
+  <div class="banner warn" data-nodm>The DM has left. Waiting for the room owner to pick a new DM…</div>
   <div class="banner turn" id="pTurn">⚔️ It's your turn!</div>
   <div class="banner alert" id="pNew">⚠️ New enemies have joined the fight!</div>
   <div class="banner ask" id="pAsk">🎲 The DM wants your initiative roll</div>
@@ -287,6 +290,7 @@
     </div>
     <button class="btn-small" data-lock>🔓 Open</button>
     <button class="btn-ghost btn-small" data-share>Share</button>
+    <button class="btn-ghost btn-small" data-leave>Leave</button>
   </div>
   <div class="banner warn" data-offline></div>
   <div id="dPending"></div>
@@ -382,6 +386,14 @@ function h(tag, props, ...kids) {
 const safeColor = c => (/^#[0-9a-fA-F]{6}$/.test(c || '') ? c : COLORS[0]);
 const cleanName = n => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 16);
 function cleanRoll(r) { if (r === '' || r == null) return null; const n = Math.round(Number(r)); return Number.isFinite(n) && n >= -20 && n <= 99 ? n : null; }
+// fair die roll using the browser's cryptographic random source (no modulo bias)
+function rollDie(sides) {
+  try {
+    const a = new Uint32Array(1), lim = Math.floor(0x100000000 / sides) * sides;
+    do { crypto.getRandomValues(a); } while (a[0] >= lim);
+    return 1 + (a[0] % sides);
+  } catch { return 1 + Math.floor(Math.random() * sides); }
+}
 function randKey() { return 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function avatar(av, size, enemy) {
   const el = h('div', { class: 'av' + (enemy ? ' enemy' : '') });
@@ -477,7 +489,7 @@ async function ensureAuth() {
 const S = {
   code: null, profile: null, meta: undefined, member: undefined, room: null,
   seenMeta: false, seenMember: false, lastStatus: null, unsubs: [], roomUnsub: null,
-  connected: false, orderWriting: false, secrets: null, hp: null, sheet: null, secretUnsub: null, knownEnemies: null, newTimer: null, wasMyTurn: false, wasTop: false, askShown: false,
+  connected: false, orderWriting: false, secrets: null, hp: null, sheet: null, saving: false, secretUnsub: null, knownEnemies: null, newTimer: null, wasMyTurn: false, wasTop: false, askShown: false,
 };
 const base = () => 'rooms/' + S.code;
 const R = () => S.room || {};
@@ -584,11 +596,13 @@ function leaveRoom(msg) {
 }
 async function leaveVoluntarily() {
   const uid = meUid(), b = base(), status = S.member && S.member.status;
+  const wasOwner = isOwner(), wasDM = isDM(), code = S.code;
   stopWatching();
   const upd = { ['members/' + uid]: null, ['photos/' + uid]: null, ['presence/' + uid]: null };
   if (status === 'in') { upd['hands/' + uid] = null; upd['rolls/' + uid] = null; upd['php/' + uid] = null; upd['death/' + uid] = null; upd['conds/p_' + uid] = null; }
   try { await B.update(b, upd); } catch {}
-  leaveRoom();
+  leaveRoom(wasOwner ? 'You left room ' + code + '. It\u2019s still open: join with the code to come back, or create a new room.'
+    : wasDM ? 'You left the room. The owner can pick a new DM.' : null);
 }
 
 /* ---------- routing ---------- */
@@ -703,9 +717,12 @@ function renderOwnerCard() {
     box.replaceChildren();
     if (!isOwner()) return;
     const sel = h('select', { onchange: e => setDM(e.target.value) });
+    const dmHere = S.meta.dm && members()[S.meta.dm];
+    if (!dmHere) sel.append(h('option', { value: '', selected: true, disabled: true }, '— choose a DM —'));
     inUids().forEach(u => { const o = h('option', { value: u }, prof(u).name + (u === meUid() ? ' (you)' : '')); if (S.meta.dm === u) o.selected = true; sel.append(o); });
     const card = h('div', { class: 'card' },
       h('div', { class: 'card-head' }, h('h2', {}, 'Room owner')),
+      !dmHere ? h('div', { class: 'banner warn on', style: 'margin:0 0 8px' }, '⚠️ The DM has left. Choose a new DM.') : null,
       h('label', {}, 'Who is the DM?'), sel);
     if (!isDM()) card.append(h('div', { class: 'actions' }, h('button', { 'data-lock': true, onclick: toggleLock })));
     card.append(h('div', { class: 'actions' },
@@ -743,7 +760,7 @@ function renderLobby() {
   });
   $('#lOwner').classList.toggle('hide', !owner);
   $('#lStart').disabled = !(S.meta.dm && members()[S.meta.dm]);
-  $$('#lobby [data-leave]').forEach(b => b.classList.toggle('hide', owner));
+  $$('#lobby [data-leave]').forEach(b => { b.textContent = owner ? 'Leave (room stays open)' : 'Leave room'; });
   renderLock(); renderConn();
 }
 
@@ -756,6 +773,8 @@ function renderPlayer() {
   const myRoll = (R().rolls || {})[uid];
   $('#pRollNote').textContent = typeof myRoll === 'number' ? 'Your roll: ' + myRoll + ' (send again to change it)' : '';
   keepRebuild($('#pStatus'), statusPanel(uid));
+  const noDM = !(S.meta.dm && members()[S.meta.dm]);
+  $('[data-offline]') && $$('#player [data-nodm]').forEach(b => { b.classList.toggle('on', noDM); });
   const myTurn = !!(I.active && I.currentId === 'p_' + uid);
   const mySt = lifeState(uid);
   $('#pTurn').textContent = mySt === 'dying' ? '💀 Your turn: roll a death saving throw' : mySt === 'dead' ? '💀 Your character has died' : mySt === 'stable' ? '🛌 Your turn: you\u2019re stable but unconscious' : '⚔️ It\u2019s your turn!';
@@ -782,7 +801,7 @@ function renderPlayer() {
   $('#handPos').textContent = pos === 0 ? '🗣️ You’re up, ask away!' : inQ ? 'You’re #' + (pos + 1) + ' in line' : '';
   if (pos === 0 && !S.wasTop) buzz([120, 80, 120]);
   S.wasTop = pos === 0;
-  $$('#player [data-leave]').forEach(b => b.classList.toggle('hide', isOwner()));
+
   renderOwnerCard(); renderConn();
 }
 
@@ -860,7 +879,7 @@ function rollHP(str) {
   const m = t.match(/^(\d*)d(\d+)([+-]\d+)?$/);
   if (!m || +m[2] < 1 || (+m[1] || 1) > 100) return null;
   const n = +m[1] || 1, sides = +m[2], mod = +(m[3] || 0);
-  return () => { let s = mod; for (let i = 0; i < n; i++) s += 1 + Math.floor(Math.random() * sides); return Math.max(1, Math.min(99999, s)); };
+  return () => { let s = mod; for (let i = 0; i < n; i++) s += rollDie(sides); return Math.max(1, Math.min(99999, s)); };
 }
 /* =========================================================
    CONDITIONS, PLAYER HP AND DEATH SAVES
@@ -958,14 +977,15 @@ function setLife(uid, hp, death, msg) {
   const upd = {};
   if (hp !== undefined) upd['php/' + uid] = hp;
   if (death !== undefined) upd['death/' + uid] = death;
-  W(upd).then(() => { if (msg) toast(msg); }).catch(() => {});
+  return W(upd).then(() => { if (msg) toast(msg); }).catch(() => {});
 }
 const who = uid => uid === meUid() ? 'You' : prof(uid).name;
-function addFailures(uid, n, why) {
+function addFailures(uid, n, why, last) {
   const d = deathOf(uid) || { s: 0, f: 0 };
   const f = Math.min(3, (d.f || 0) + n);
-  if (f >= 3) return setLife(uid, undefined, { dead: true }, why + ': third failure. ' + who(uid) + (uid === meUid() ? ' die.' : ' dies.'));
-  setLife(uid, undefined, { s: d.s || 0, f, stable: false }, why + ': ' + n + ' failure' + (n > 1 ? 's' : '') + '.');
+  const L = last ? { last } : {};
+  if (f >= 3) return setLife(uid, undefined, { dead: true, ...L }, why + ': third failure. ' + who(uid) + (uid === meUid() ? ' die.' : ' dies.'));
+  return setLife(uid, undefined, { s: d.s || 0, f, stable: false, ...L }, why + ': ' + n + ' failure' + (n > 1 ? 's' : '') + '.');
 }
 function lifeDamage(uid, amt, crit) {
   const hp = phpOf(uid), st = lifeState(uid);
@@ -1004,15 +1024,24 @@ function lifeDown(uid) {
 function lifeSave(uid, roll) {
   roll = Math.round(Number(roll));
   if (!(roll >= 1 && roll <= 30)) return toast('Enter the d20 result.');
+  if (S.saving) return;                       // ignore a second tap until the first roll is saved
+  S.saving = true; refreshLife();
+  const done = () => setTimeout(() => { S.saving = false; refreshLife(); }, 300);
   const d = deathOf(uid) || { s: 0, f: 0 }, hp = phpOf(uid);
-  if (roll === 20) return setLife(uid, hp ? hpObj(1, hp.max, hp.temp) : undefined, null, 'Natural 20! Back up with 1 HP.');
-  if (roll === 1) return addFailures(uid, 2, 'Rolled a 1');
-  if (roll >= 10) {
+  let p;
+  if (roll === 20) p = setLife(uid, hp ? hpObj(1, hp.max, hp.temp) : undefined, null, '🎲 Natural 20! Back up with 1 HP.');
+  else if (roll === 1) p = addFailures(uid, 2, '🎲 Rolled a 1', 1);
+  else if (roll >= 10) {
     const s = (d.s || 0) + 1;
-    if (s >= 3) return setLife(uid, undefined, { s: 0, f: 0, stable: true }, 'Rolled ' + roll + ': third success. Stable!');
-    return setLife(uid, undefined, { s, f: d.f || 0, stable: false }, 'Rolled ' + roll + ': success.');
-  }
-  addFailures(uid, 1, 'Rolled ' + roll);
+    p = s >= 3 ? setLife(uid, undefined, { s: 0, f: 0, stable: true, last: roll }, '🎲 Rolled ' + roll + ': third success. Stable!')
+               : setLife(uid, undefined, { s, f: d.f || 0, stable: false, last: roll }, '🎲 Rolled ' + roll + ': success.');
+  } else p = addFailures(uid, 1, '🎲 Rolled ' + roll, roll);
+  Promise.resolve(p).finally(done);
+}
+function refreshLife() { if (currentScreen === 'player') renderPlayer(); refreshSheet(); }
+function lastRollText(n) {
+  if (!n) return null;
+  return n === 1 ? '1: two failures' : n >= 10 ? n + ': success' : n + ': failure';
 }
 function lifeTemp(uid, amt) {
   const hp = phpOf(uid);
@@ -1023,9 +1052,36 @@ function lifeTemp(uid, amt) {
     amt ? (old ? 'Temp HP replaced: ' + old + ' \u2192 ' + amt + ' (temp HP doesn\u2019t stack).' : amt + ' temp HP added.') : 'Temp HP removed.');
 }
 function lifeStabilize(uid) { setLife(uid, undefined, { s: 0, f: 0, stable: true }, who(uid) + (uid === meUid() ? ' are' : ' is') + ' stable.'); }
-function lifeRevive(uid) {
+const REVIVALS = [
+  { name: 'Revivify', hp: 'one', desc: 'Died within the last minute. Comes back with 1 HP.' },
+  { name: 'Raise Dead', hp: 'one', desc: 'Dead no longer than 10 days. Comes back with 1 HP and a \u22124 penalty to d20 tests that drops by 1 each Long Rest.' },
+  { name: 'Resurrection', hp: 'full', desc: 'Dead no more than 100 years. Comes back with all HP (also a \u22124 penalty that wears off with Long Rests).' },
+  { name: 'True Resurrection', hp: 'full', desc: 'Dead no longer than 200 years, even without a body. Comes back with all HP.' },
+];
+function lifeRevive(uid, how, label) {
   const hp = phpOf(uid);
-  setLife(uid, hp ? hpObj(1, hp.max, hp.temp) : undefined, null, prof(uid).name + ' is back with ' + (hp ? '1 HP' : 'their life') + '.');
+  let cur = null;
+  if (hp) cur = how === 'full' ? hp.max : how === 'one' ? 1 : Math.max(1, Math.min(hp.max, Math.round(Number(how)) || 1));
+  const upd = { ['death/' + uid]: null };
+  if (hp) upd['php/' + uid] = hpObj(cur, hp.max, 0);       // temp HP doesn't survive death
+  const ex = condsOf('p_' + uid).exhaustion;
+  if (ex >= 6) upd['conds/p_' + uid + '/exhaustion'] = 5;  // otherwise they'd die again straight away
+  W(upd).then(() => {
+    closeSheet();
+    toast('✨ ' + (label ? label + ': ' : '') + prof(uid).name + ' is alive' + (hp ? ' with ' + cur + ' HP' : '') + '!' + (ex >= 6 ? ' Exhaustion lowered to 5.' : ''));
+  }).catch(() => {});
+}
+function reviveSheet(uid) {
+  const hp = phpOf(uid), wrap = h('div');
+  wrap.append(h('p', { class: 'muted', style: 'margin-top:0;font-size:13px' }, 'Pick the spell or effect that brings ' + (uid === meUid() ? 'you' : prof(uid).name) + ' back.'));
+  REVIVALS.forEach(r => wrap.append(h('button', { class: 'cond', style: 'width:100%;margin-bottom:6px', onclick: () => lifeRevive(uid, r.hp, r.name) },
+    h('b', {}, '✨ ' + r.name + (hp ? (r.hp === 'full' ? '  (' + hp.max + ' HP)' : '  (1 HP)') : '')), h('small', {}, r.desc))));
+  const other = h('input', { type: 'number', inputmode: 'numeric', placeholder: hp ? 'HP' : '', 'data-keep': 'rev-' + uid });
+  wrap.append(h('div', { class: 'cond', style: 'margin-bottom:6px' },
+    h('b', {}, '✨ Something else (Wish, Reincarnate, a DM ruling…)'),
+    hp ? h('div', { class: 'row', style: 'margin-top:6px' }, other, h('button', { class: 'btn-gold', style: 'flex:0 0 auto', onclick: () => lifeRevive(uid, other.value || 1, 'Revived') }, 'Revive'))
+       : h('div', { class: 'row', style: 'margin-top:6px' }, h('button', { class: 'btn-gold', onclick: () => lifeRevive(uid, 'one', 'Revived') }, 'Revive'))));
+  return wrap;
 }
 function lifeSetHP(uid) {
   const hp = phpOf(uid);
@@ -1052,6 +1108,7 @@ function lifeSummary(uid, showHP) {
   if (st === 'dead') return h('span', { class: 'life bad' }, '💀 Dead');
   const tmp = hp && hp.temp ? h('span', { class: 'temp' }, ' 🛡️+' + hp.temp) : null;
   if (st === 'stable') return h('span', { class: 'life' }, '🛌 Stable (0 HP)', tmp);
+  if (st === 'dying' && d.last) return h('span', { class: 'life bad' }, '💀 Dying  ✔' + pips(d.s || 0, '●') + '  ✖' + pips(d.f || 0, '●') + '  (last 🎲' + d.last + ')', tmp);
   if (st === 'dying') return h('span', { class: 'life bad' }, '💀 Dying  ✔' + pips(d.s || 0, '●') + '  ✖' + pips(d.f || 0, '●'), tmp);
   if (showHP && hp) {
     const pct = Math.max(0, Math.min(1, hp.cur / hp.max));
@@ -1074,17 +1131,18 @@ function statusPanel(uid) {
 
   if (st === 'dead') {
     wrap.append(h('div', { class: 'deathbox dead' }, h('b', {}, '💀 ' + (self ? 'Your character has died' : prof(uid).name + ' has died')),
-      h('div', { class: 'muted', style: 'font-size:13px' }, 'Only revival magic can bring them back.')));
-    if (isDM()) wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-green', onclick: () => lifeRevive(uid) }, '✨ Revive')));
+      h('div', { class: 'muted', style: 'font-size:13px' }, 'Only revival magic can bring them back. When someone casts it, tap Revive.')));
+    if (isDM() || self) wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-green', onclick: () => openSheet('Bring ' + (self ? 'yourself' : prof(uid).name) + ' back', () => reviveSheet(uid)) }, '✨ Revive (Revivify, Raise Dead…)')));
   } else if (st === 'dying' || st === 'stable') {
     const box = h('div', { class: 'deathbox' + (st === 'stable' ? ' stable' : '') });
     box.append(h('b', {}, st === 'stable' ? '🛌 Stable: unconscious at 0 HP, but not dying' : '💀 Death saving throws'));
     if (st === 'dying') {
       box.append(h('div', { class: 'pips' }, h('span', { class: 'ok' }, 'Successes ' + pips(d.s || 0, '●')), h('span', { class: 'bad' }, 'Failures ' + pips(d.f || 0, '●'))));
+      if (d.last) box.append(h('div', { class: 'lastroll' + (d.last >= 10 ? ' ok' : ' bad') }, 'Last roll 🎲 ' + lastRollText(d.last)));
       box.append(h('div', { class: 'muted', style: 'font-size:12px' }, 'Roll at the start of each turn: 10+ success, 9 or less failure. 1 = two failures, 20 = back up with 1 HP.'));
       const rollIn = h('input', { type: 'number', inputmode: 'numeric', min: '1', max: '20', placeholder: 'd20', 'data-keep': 'save-' + uid });
       box.append(h('div', { class: 'row', style: 'margin-top:8px' },
-        h('button', { class: 'btn-gold', onclick: () => lifeSave(uid, 1 + Math.floor(Math.random() * 20)) }, '🎲 Roll for me'),
+        h('button', { class: 'btn-gold', disabled: !!S.saving, onclick: () => lifeSave(uid, rollDie(20)) }, S.saving ? 'Rolling…' : '🎲 Roll for me'),
         rollIn,
         h('button', { style: 'flex:0 0 auto', onclick: () => { lifeSave(uid, rollIn.value); rollIn.value = ''; } }, 'Enter')));
     }
@@ -1415,7 +1473,8 @@ $('#btnDoJoin').onclick = async () => {
 };
 $('#waitCancel').onclick = () => leaveVoluntarily();
 
-$$('[data-leave]').forEach(b => b.onclick = e => confirmTap(e.currentTarget, 'Tap again to leave', leaveVoluntarily));
+$$('[data-leave]').forEach(b => b.onclick = e => confirmTap(e.currentTarget,
+  isOwner() ? 'Tap again (room stays open)' : isDM() ? 'Tap again to leave as DM' : 'Tap again to leave', leaveVoluntarily));
 $$('[data-share]').forEach(b => b.onclick = async () => {
   const code = S.code, link = joinLink(code), text = 'Join my game on Party Queue. Room code: ' + code;
   try { if (navigator.share) { await navigator.share({ title: 'Party Queue', text, url: link }); return; } } catch { return; }
@@ -1465,7 +1524,7 @@ $('#eAdd').onclick = () => {
   const count = Math.max(1, Math.min(20, Math.round(Number($('#eCount').value)) || 1));
   // blank Init: each enemy rolls its own d20 + bonus, with no two in the group the same
   const d20s = [...Array(20)].map((_, i) => i + 1);
-  for (let i = d20s.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d20s[i], d20s[j]] = [d20s[j], d20s[i]]; }
+  for (let i = d20s.length - 1; i > 0; i--) { const j = rollDie(i + 1) - 1; [d20s[i], d20s[j]] = [d20s[j], d20s[i]]; }
   const emoji = $('#eEmoji').value, upd = {}, rolled = [];
   const hidden = $('#eHidden').checked;
   const hpRoll = rollHP($('#eHP').value);

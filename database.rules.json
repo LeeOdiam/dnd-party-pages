@@ -183,6 +183,9 @@
             "dead": {
               ".validate": "newData.isBoolean()"
             },
+            "last": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 30"
+            },
             "$other": {
               ".validate": "false"
             }
