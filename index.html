@@ -108,6 +108,11 @@
   .hide{display:none!important}
   .linkbox{word-break:break-all;font-size:13px;color:var(--muted);margin-top:6px}
   .banner.alert{background:var(--red);color:#fff;animation:pulse 1s ease-in-out 3}
+  .hp{display:block;font-size:12px;font-weight:600;color:var(--muted);background:none;border:0;padding:2px 0 0;min-height:0;text-align:left;cursor:pointer;width:100%}
+  .hpbar{display:block;height:4px;border-radius:2px;background:#120e1a;margin-top:3px;overflow:hidden;max-width:120px}
+  .hpbar i{display:block;height:100%;background:var(--green)}
+  .hpbar i.mid{background:var(--gold)} .hpbar i.low{background:var(--red)}
+  .item.down{opacity:.5} .item.down .name{text-decoration:line-through}
   .hiddenrow{border:1px dashed var(--line);background:transparent;opacity:.85}
   label.check{display:flex;align-items:center;gap:10px;color:var(--text);font-size:15px;margin:12px 0 0}
   label.check input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--gold)}
@@ -294,8 +299,11 @@
       <input id="eRoll" type="number" inputmode="numeric" placeholder="Init 🎲">
       <input id="eCount" type="number" inputmode="numeric" min="1" max="20" value="1" style="flex:0 0 70px" title="How many">
     </div>
+    <div class="row" style="margin-top:8px">
+      <input id="eHP" autocomplete="off" placeholder="HP (e.g. 15 or 2d6+3), optional">
+    </div>
     <label class="check"><input type="checkbox" id="eHidden"> 🫥 Hidden: keep them secret until I reveal them</label>
-    <div class="muted" style="font-size:12px;margin-top:6px">Leave <b>Init</b> blank and the app rolls d20 + bonus for each enemy separately. Type a number to give them all that roll. You can add enemies at any time, including mid-combat.</div>
+    <div class="muted" style="font-size:12px;margin-top:6px">Leave <b>Init</b> blank and the app rolls d20 + bonus for each enemy separately. Type a number to give them all that roll. HP can be a number or dice like <b>2d6+3</b> (each enemy rolls its own). Only you see HP. You can add enemies at any time, including mid-combat.</div>
     <button class="btn-gold btn-big" id="eAdd">Add to initiative</button>
   </div>
 
@@ -440,7 +448,7 @@ async function ensureAuth() {
 const S = {
   code: null, profile: null, meta: undefined, member: undefined, room: null,
   seenMeta: false, seenMember: false, lastStatus: null, unsubs: [], roomUnsub: null,
-  connected: false, orderWriting: false, secrets: null, secretUnsub: null, knownEnemies: null, newTimer: null, wasMyTurn: false, wasTop: false, askShown: false,
+  connected: false, orderWriting: false, secrets: null, hp: null, secretUnsub: null, knownEnemies: null, newTimer: null, wasMyTurn: false, wasTop: false, askShown: false,
 };
 const base = () => 'rooms/' + S.code;
 const R = () => S.room || {};
@@ -527,9 +535,9 @@ function maybeWatchRoom() {
 function maybeWatchSecrets() {
   const can = isDM() && S.code;
   if (can && !S.secretUnsub) {
-    S.secretUnsub = B.watch('secrets/' + S.code + '/enemies', v => { S.secrets = v || {}; if (isDM()) route(); },
-      () => { S.secretUnsub = null; S.secrets = null; });
-  } else if (!can && S.secretUnsub) { try { S.secretUnsub(); } catch {} S.secretUnsub = null; S.secrets = null; }
+    S.secretUnsub = B.watch('secrets/' + S.code, v => { S.secrets = (v && v.enemies) || {}; S.hp = (v && v.hp) || {}; if (isDM()) route(); },
+      () => { S.secretUnsub = null; S.secrets = null; S.hp = null; });
+  } else if (!can && S.secretUnsub) { try { S.secretUnsub(); } catch {} S.secretUnsub = null; S.secrets = null; S.hp = null; }
 }
 function stopWatching() {
   S.unsubs.forEach(u => { try { u(); } catch {} });
@@ -600,7 +608,9 @@ function renderInitList(container, opts) {
     const row = h('div', { class: 'item init-item' + (current ? ' current' : '') + (mine ? ' me' : '') + (p.online ? '' : ' offline') });
     row.append(avatar(p.av, current ? (opts.dm ? 54 : 76) : 42, enemy));
     if (opts.dm && current) row.classList.add('dm-current');
-    row.append(h('div', { class: 'name' }, p.name, mine ? h('span', { class: 'tag' }, 'you') : null));
+    const nameEl = h('div', { class: 'name' }, p.name, mine ? h('span', { class: 'tag' }, 'you') : null);
+    row.append(nameEl);
+    if (opts.dm && enemy) addHP(row, nameEl, e.key, e.name);
     if (opts.dm) {
       row.append(
         h('button', { class: 'roll', title: 'Edit roll', onclick: () => dmEditRoll(e) }, String(e.roll)),
@@ -763,6 +773,42 @@ function renderDM() {
   renderOwnerCard(); renderLock(); renderConn();
 }
 
+function addHP(row, nameEl, key, name) {
+  const hp = (S.hp || {})[key];
+  if (!hp) { nameEl.append(h('button', { class: 'hp', onclick: () => editHP(key, name) }, '＋ HP')); return; }
+  const pct = Math.max(0, Math.min(1, hp.cur / hp.max));
+  const bar = h('i', { class: pct <= 0.25 ? 'low' : pct <= 0.5 ? 'mid' : '' });
+  bar.style.width = (pct * 100) + '%';
+  nameEl.append(h('button', { class: 'hp', title: 'Change HP', onclick: () => editHP(key, name) },
+    (hp.cur <= 0 ? '💀 ' : '❤️ ') + hp.cur + ' / ' + hp.max, h('span', { class: 'hpbar' }, bar)));
+  if (hp.cur <= 0) row.classList.add('down');
+}
+function editHP(key, name) {
+  const hp = (S.hp || {})[key];
+  const now = hp ? name + ': ' + hp.cur + ' / ' + hp.max + ' HP\n\n' : name + ' has no HP set.\n\n';
+  const v = prompt(now + 'Type damage (e.g. 7), healing (e.g. +5), or a new value (e.g. =20).\nTo set max HP: max 30', '');
+  if (v === null || !v.trim()) return;
+  const t = v.trim().toLowerCase().replace(/\s+/g, '');
+  let cur = hp ? hp.cur : null, max = hp ? hp.max : null, m;
+  if ((m = t.match(/^max=?(\d+)$/))) { max = Math.max(1, +m[1]); if (cur === null || cur > max) cur = max; }
+  else if ((m = t.match(/^=(-?\d+)$/))) { cur = +m[1]; if (max === null || cur > max) max = Math.max(1, cur); }
+  else if ((m = t.match(/^\+(\d+)$/))) { if (cur === null) return toast('Set HP first (e.g. =20).'); cur = Math.min(max, cur + +m[1]); }
+  else if ((m = t.match(/^-?(\d+)$/))) {
+    if (cur === null) { cur = max = Math.max(1, +m[1]); }          // no HP yet: a plain number sets it
+    else cur = cur - +m[1];
+  } else return toast('Didn\u2019t understand that. Try 7, +5, =20 or max 30.');
+  cur = Math.max(-9999, Math.min(99999, cur));
+  WR({ ['secrets/' + S.code + '/hp/' + key]: { cur, max } }).then(() => { if (cur <= 0) toast(name + ' is down. Tap ✕ to remove them.'); });
+}
+function rollHP(str) {
+  const t = String(str || '').trim().toLowerCase().replace(/\s+/g, '');
+  if (!t) return () => null;
+  if (/^\d+$/.test(t)) { const n = Math.max(1, Math.min(99999, +t)); return () => n; }
+  const m = t.match(/^(\d*)d(\d+)([+-]\d+)?$/);
+  if (!m || +m[2] < 1 || (+m[1] || 1) > 100) return null;
+  const n = +m[1] || 1, sides = +m[2], mod = +(m[3] || 0);
+  return () => { let s = mod; for (let i = 0; i < n; i++) s += 1 + Math.floor(Math.random() * sides); return Math.max(1, Math.min(99999, s)); };
+}
 function hiddenList() { return Object.entries(S.secrets || {}).map(([key, e]) => ({ key, ...e })).sort((a, b) => b.roll - a.roll); }
 function renderHidden() {
   const box = $('#dHidden'); box.replaceChildren();
@@ -774,10 +820,10 @@ function renderHidden() {
   box.append(h('div', { class: 'muted', style: 'font-size:12px;margin-bottom:6px' }, 'Players can\u2019t see these, and they don\u2019t take turns until you reveal them.'));
   const l = h('div', { class: 'list' });
   list.forEach(e => l.append(h('div', { class: 'item hiddenrow' },
-    avatar({ type: 'emoji', emoji: e.emoji }, 36, true), h('div', { class: 'name' }, e.name),
+    avatar({ type: 'emoji', emoji: e.emoji }, 36, true), (() => { const n = h('div', { class: 'name' }, e.name); addHP(h('div'), n, e.key, e.name); return n; })(),
     h('div', { class: 'roll' }, String(e.roll)),
     h('button', { class: 'btn-small btn-gold', onclick: () => reveal([e]) }, 'Reveal'),
-    h('button', { class: 'iconbtn', title: 'Remove', onclick: () => WR({ ['secrets/' + S.code + '/enemies/' + e.key]: null }) }, '✕'))));
+    h('button', { class: 'iconbtn', title: 'Remove', onclick: () => WR({ ['secrets/' + S.code + '/enemies/' + e.key]: null, ['secrets/' + S.code + '/hp/' + e.key]: null }) }, '✕'))));
   box.append(l);
 }
 
@@ -874,7 +920,7 @@ function dmStart() {
 function dmEnd() {
   const upd = { init: { active: false, round: 0, rollcall: false } };
   Object.keys(R().rolls || {}).forEach(u => { upd['rolls/' + u] = null; });
-  W(upd).then(() => B.remove('secrets/' + S.code + '/enemies')).catch(() => {});
+  W(upd).then(() => B.remove('secrets/' + S.code)).catch(() => {});
 }
 function dmRemoveEntry(e) {
   const I = R().init || {}, L = initList(), upd = {};
@@ -885,7 +931,10 @@ function dmRemoveEntry(e) {
     else { upd['init/currentId'] = L[0].id; upd['init/round'] = (I.round || 1) + 1; }
   }
   if (e.kind === 'enemy') upd['init/enemies/' + e.key] = null; else upd['rolls/' + e.uid] = null;
-  W(upd);
+  const full = {};
+  for (const [k, v] of Object.entries(upd)) full['rooms/' + S.code + '/' + k] = v;
+  if (e.kind === 'enemy' && (S.hp || {})[e.key]) full['secrets/' + S.code + '/hp/' + e.key] = null;
+  WR(full);
 }
 function dmMove(id, dir) {
   const L = initList().map(e => ({ id: e.id, r: e.roll }));
@@ -1098,15 +1147,22 @@ $('#eAdd').onclick = () => {
   for (let i = d20s.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d20s[i], d20s[j]] = [d20s[j], d20s[i]]; }
   const emoji = $('#eEmoji').value, upd = {}, rolled = [];
   const hidden = $('#eHidden').checked;
+  const hpRoll = rollHP($('#eHP').value);
+  if (!hpRoll) { toast('HP should be a number like 15 or dice like 2d6+3.'); return; }
+  const hps = [];
   const names = enemyNames(name, count);
   const where = hidden ? 'secrets/' + S.code + '/enemies/' : 'rooms/' + S.code + '/init/enemies/';
   for (let i = 1; i <= count; i++) {
     const roll = fixed !== null ? fixed : Math.max(-20, Math.min(99, d20s[i - 1] + bonus));
     rolled.push(roll);
-    upd[where + randKey() + i] = { name: names[i - 1], emoji, roll };
+    const key = randKey() + i;
+    upd[where + key] = { name: names[i - 1], emoji, roll };
+    const hp = hpRoll();
+    if (hp !== null) { upd['secrets/' + S.code + '/hp/' + key] = { cur: hp, max: hp }; hps.push(hp); }
   }
   const what = hidden ? 'Hidden: ' : '';
-  toast(what + (fixed === null ? 'rolled ' + rolled.join(', ') : names.length + ' added at ' + fixed));
+  toast(what + (fixed === null ? 'rolled ' + rolled.join(', ') : names.length + ' added at ' + fixed) + (hps.length ? ' · HP ' + hps.join(', ') : ''));
+  $('#eHP').value = '';
   $('#eName').value = ''; $('#eRoll').value = ''; $('#eCount').value = 1; $('#eHidden').checked = false;
   WR(upd);
 };

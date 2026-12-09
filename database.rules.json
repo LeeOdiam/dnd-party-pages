@@ -170,6 +170,20 @@
         },
         "$other": {
           ".validate": "false"
+        },
+        "hp": {
+          "$id": {
+            ".validate": "newData.hasChildren(['cur', 'max'])",
+            "cur": {
+              ".validate": "newData.isNumber() && newData.val() >= -9999 && newData.val() <= 99999"
+            },
+            "max": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99999"
+            },
+            "$other": {
+              ".validate": "false"
+            }
+          }
         }
       }
     }
