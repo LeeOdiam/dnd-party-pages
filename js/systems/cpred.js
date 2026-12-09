@@ -1,81 +1,276 @@
 /* Cyberpunk RED: wound states and death saves. */
-import { h, toast } from '../core/dom.js';
-import { S, deathOf, phpOf } from '../core/state.js';
-import { rollDie } from '../core/util.js';
-import { hpObj, refreshLife, setLife } from './hp.js';
-import { deadBox, downText, genericPhrase, hpSummary, lifeLabel, standardPanel } from './life.js';
-import { C, stat } from './stats.js';
-import { amountRow, counter, hpLine } from './widgets.js';
+import { h, toast } from "../core/dom.js";
+import { S, deathOf, phpOf } from "../core/state.js";
+import { rollDie } from "../core/util.js";
+import { hpObj, refreshLife, setLife } from "./hp.js";
+import {
+  deadBox,
+  downText,
+  genericPhrase,
+  hpSummary,
+  lifeLabel,
+  standardPanel,
+} from "./life.js";
+import { C, stat } from "./stats.js";
+import { amountRow, counter, hpLine } from "./widgets.js";
 
 /* ---------- Cyberpunk RED: wound states + death saves ---------- */
 export function cpState(uid) {
-  const hp = phpOf(uid); if (!hp) return null;
-  if (hp.cur <= 0) return 'mortal';
-  if (hp.cur < Math.ceil(hp.max / 2)) return 'serious';
-  return hp.cur < hp.max ? 'light' : 'full';
+  const hp = phpOf(uid);
+  if (!hp) return null;
+  if (hp.cur <= 0) return "mortal";
+  if (hp.cur < Math.ceil(hp.max / 2)) return "serious";
+  return hp.cur < hp.max ? "light" : "full";
 }
 
 export function cpDamage(uid, amt) {
-  const hp = phpOf(uid), d = deathOf(uid) || {};
-  if (d.dead) return toast('Flatlined.');
-  if (!hp) return toast('Track HP first.');
-  const cur = hp.cur - amt, base = stat(uid, 'base', 0);
-  if (hp.cur > 0 && cur <= 0) return setLife(uid, hpObj(Math.max(0, cur), hp.max, 0), { pen: base, down: true }, 'Mortally wounded! Death save at the start of each turn.');
-  if (hp.cur <= 0) return setLife(uid, undefined, { pen: (d.pen || base) + 1, down: true }, 'Hit while mortally wounded: Critical Injury, and the death save penalty goes up by 1.');
-  setLife(uid, hpObj(cur, hp.max, 0), undefined, cur < Math.ceil(hp.max / 2) && hp.cur >= Math.ceil(hp.max / 2) ? 'Seriously wounded: −2 to all actions.' : null);
+  const hp = phpOf(uid),
+    d = deathOf(uid) || {};
+  if (d.dead) return toast("Flatlined.");
+  if (!hp) return toast("Track HP first.");
+  const cur = hp.cur - amt,
+    base = stat(uid, "base", 0);
+  if (hp.cur > 0 && cur <= 0)
+    return setLife(
+      uid,
+      hpObj(Math.max(0, cur), hp.max, 0),
+      { pen: base, down: true },
+      "Mortally wounded! Death save at the start of each turn.",
+    );
+  if (hp.cur <= 0)
+    return setLife(
+      uid,
+      undefined,
+      { pen: (d.pen || base) + 1, down: true },
+      "Hit while mortally wounded: Critical Injury, and the death save penalty goes up by 1.",
+    );
+  setLife(
+    uid,
+    hpObj(cur, hp.max, 0),
+    undefined,
+    cur < Math.ceil(hp.max / 2) && hp.cur >= Math.ceil(hp.max / 2)
+      ? "Seriously wounded: −2 to all actions."
+      : null,
+  );
 }
 
 export function cpDeathSave(uid) {
-  const d = deathOf(uid) || {}, body = stat(uid, 'body', 0);
-  if (!body) return toast('Set your BODY first.');
-  if (S.saving) return; S.saving = true; refreshLife();
-  const roll = rollDie(10), pen = d.pen || 0, total = roll + pen;
-  const p = (roll === 10 || total >= body)
-    ? setLife(uid, undefined, { dead: true, pen, last: roll }, '🎲 ' + roll + (pen ? ' + ' + pen : '') + ' vs BODY ' + body + (roll === 10 ? ': a 10 always fails.' : ': failed.') + ' Flatlined.')
-    : setLife(uid, undefined, { pen: pen + 1, down: true, last: roll }, '🎲 ' + roll + (pen ? ' + ' + pen : '') + ' = ' + total + ', under BODY ' + body + ': you hang on. Penalty is now +' + (pen + 1) + '.');
-  Promise.resolve(p).finally(() => setTimeout(() => { S.saving = false; refreshLife(); }, 300));
+  const d = deathOf(uid) || {},
+    body = stat(uid, "body", 0);
+  if (!body) return toast("Set your BODY first.");
+  if (S.saving) return;
+  S.saving = true;
+  refreshLife();
+  const roll = rollDie(10),
+    pen = d.pen || 0,
+    total = roll + pen;
+  const p =
+    roll === 10 || total >= body
+      ? setLife(
+          uid,
+          undefined,
+          { dead: true, pen, last: roll },
+          "🎲 " +
+            roll +
+            (pen ? " + " + pen : "") +
+            " vs BODY " +
+            body +
+            (roll === 10 ? ": a 10 always fails." : ": failed.") +
+            " Flatlined.",
+        )
+      : setLife(
+          uid,
+          undefined,
+          { pen: pen + 1, down: true, last: roll },
+          "🎲 " +
+            roll +
+            (pen ? " + " + pen : "") +
+            " = " +
+            total +
+            ", under BODY " +
+            body +
+            ": you hang on. Penalty is now +" +
+            (pen + 1) +
+            ".",
+        );
+  Promise.resolve(p).finally(() =>
+    setTimeout(() => {
+      S.saving = false;
+      refreshLife();
+    }, 300),
+  );
 }
 
 export function cpPanel(uid, wrap) {
-  const hp = phpOf(uid), d = deathOf(uid) || {}, st = cpState(uid);
-  wrap.append(hpLine(uid, st === 'serious' ? h('span', { class: 'life bad' }, ' 🩸 Seriously wounded (−2)') : null));
+  const hp = phpOf(uid),
+    d = deathOf(uid) || {},
+    st = cpState(uid);
+  wrap.append(
+    hpLine(
+      uid,
+      st === "serious"
+        ? h("span", { class: "life bad" }, " 🩸 Seriously wounded (−2)")
+        : null,
+    ),
+  );
   if (d.dead) return deadBox(uid, wrap, true);
-  if (st === 'mortal') {
-    wrap.append(h('div', { class: 'deathbox' }, h('b', {}, '💀 Mortally wounded'),
-      d.last ? h('div', { class: 'lastroll' }, 'Last death save 🎲 ' + d.last) : null,
-      h('div', { class: 'muted', style: 'font-size:12px' }, '−4 to all actions, −6 MOVE. Death save at the start of each turn: roll under BODY (' + (stat(uid, 'body', 0) || '?') + ') with a penalty of +' + (d.pen || 0) + '. A 10 always fails.'),
-      h('div', { class: 'actions' },
-        h('button', { class: 'btn-gold', disabled: !!S.saving, onclick: () => cpDeathSave(uid) }, S.saving ? 'Rolling…' : '🎲 Death save'),
-        h('button', { class: 'btn-small btn-green', onclick: () => setLife(uid, hpObj(1, hp.max, 0), null, 'Stabilized at 1 HP.') }, 'Stabilized'))));
+  if (st === "mortal") {
+    wrap.append(
+      h(
+        "div",
+        { class: "deathbox" },
+        h("b", {}, "💀 Mortally wounded"),
+        d.last
+          ? h("div", { class: "lastroll" }, "Last death save 🎲 " + d.last)
+          : null,
+        h(
+          "div",
+          { class: "muted", style: "font-size:12px" },
+          "−4 to all actions, −6 MOVE. Death save at the start of each turn: roll under BODY (" +
+            (stat(uid, "body", 0) || "?") +
+            ") with a penalty of +" +
+            (d.pen || 0) +
+            ". A 10 always fails.",
+        ),
+        h(
+          "div",
+          { class: "actions" },
+          h(
+            "button",
+            {
+              class: "btn-gold",
+              disabled: !!S.saving,
+              onclick: () => cpDeathSave(uid),
+            },
+            S.saving ? "Rolling…" : "🎲 Death save",
+          ),
+          h(
+            "button",
+            {
+              class: "btn-small btn-green",
+              onclick: () =>
+                setLife(uid, hpObj(1, hp.max, 0), null, "Stabilized at 1 HP."),
+            },
+            "Stabilized",
+          ),
+        ),
+      ),
+    );
   }
-  if (hp) wrap.append(amountRow(uid, [['Damage', 'btn-red', v => cpDamage(uid, v)], ['Heal', 'btn-green', v => { const c = Math.min(hp.max, Math.max(0, hp.cur) + v); setLife(uid, hpObj(c, hp.max, 0), c > 0 ? null : undefined, null); }]]));
-  wrap.append(counter(uid, 'body', '💪 BODY', { max: 10 , hideMax: true }), counter(uid, 'base', '☠️ Base death save penalty', { max: 10 , hideMax: true }));
+  if (hp)
+    wrap.append(
+      amountRow(uid, [
+        ["Damage", "btn-red", (v) => cpDamage(uid, v)],
+        [
+          "Heal",
+          "btn-green",
+          (v) => {
+            const c = Math.min(hp.max, Math.max(0, hp.cur) + v);
+            setLife(uid, hpObj(c, hp.max, 0), c > 0 ? null : undefined, null);
+          },
+        ],
+      ]),
+    );
+  wrap.append(
+    counter(uid, "body", "💪 BODY", { max: 10, hideMax: true }),
+    counter(uid, "base", "☠️ Base death save penalty", {
+      max: 10,
+      hideMax: true,
+    }),
+  );
 }
 
 export const cpred = {
-  id: 'cpred',
-    name: 'Cyberpunk RED', gm: 'GM', turn: 'initiative', initDie: 10, hpName: 'HP', initLabel: 'Initiative',
-    features: { rollBonus: true },
-    conds: [
-      C('prone', '🛌', 'Prone', 'On the ground.'), C('grappled', '🤼', 'Grappled', 'Held by someone.'),
-      C('on_fire', '🔥', 'On fire', 'Burning: takes damage each turn until put out.'), C('unconscious', '💤', 'Unconscious', 'Out of action.'),
-      C('blinded', '🙈', 'Blinded', 'Can’t see.'), C('deafened', '🙉', 'Deafened', 'Can’t hear.'),
-      ...['Dismembered Arm', 'Dismembered Hand', 'Collapsed Lung', 'Broken Ribs', 'Broken Arm', 'Foreign Object', 'Broken Leg', 'Torn Muscle', 'Spinal Injury', 'Crushed Fingers', 'Dismembered Leg']
-        .map(n => C('ci_' + n.toLowerCase().replace(/ /g, '_'), '🩸', n, 'Critical injury (body). Check the table for its effect.', { group: 'Critical injuries: body' })),
-      ...['Lost Eye', 'Brain Injury', 'Damaged Eye', 'Concussion', 'Broken Jaw', 'Head Foreign Object', 'Whiplash', 'Cracked Skull', 'Damaged Ear', 'Crushed Windpipe', 'Lost Ear']
-        .map(n => C('ch_' + n.toLowerCase().replace(/ /g, '_'), '🧠', n.replace('Head ', ''), 'Critical injury (head). Check the table for its effect.', { group: 'Critical injuries: head' })),
-    ],
+  id: "cpred",
+  name: "Cyberpunk RED",
+  gm: "GM",
+  turn: "initiative",
+  initDie: 10,
+  hpName: "HP",
+  initLabel: "Initiative",
+  features: { rollBonus: true },
+  conds: [
+    C("prone", "🛌", "Prone", "On the ground."),
+    C("grappled", "🤼", "Grappled", "Held by someone."),
+    C(
+      "on_fire",
+      "🔥",
+      "On fire",
+      "Burning: takes damage each turn until put out.",
+    ),
+    C("unconscious", "💤", "Unconscious", "Out of action."),
+    C("blinded", "🙈", "Blinded", "Can’t see."),
+    C("deafened", "🙉", "Deafened", "Can’t hear."),
+    ...[
+      "Dismembered Arm",
+      "Dismembered Hand",
+      "Collapsed Lung",
+      "Broken Ribs",
+      "Broken Arm",
+      "Foreign Object",
+      "Broken Leg",
+      "Torn Muscle",
+      "Spinal Injury",
+      "Crushed Fingers",
+      "Dismembered Leg",
+    ].map((n) =>
+      C(
+        "ci_" + n.toLowerCase().replace(/ /g, "_"),
+        "🩸",
+        n,
+        "Critical injury (body). Check the table for its effect.",
+        { group: "Critical injuries: body" },
+      ),
+    ),
+    ...[
+      "Lost Eye",
+      "Brain Injury",
+      "Damaged Eye",
+      "Concussion",
+      "Broken Jaw",
+      "Head Foreign Object",
+      "Whiplash",
+      "Cracked Skull",
+      "Damaged Ear",
+      "Crushed Windpipe",
+      "Lost Ear",
+    ].map((n) =>
+      C(
+        "ch_" + n.toLowerCase().replace(/ /g, "_"),
+        "🧠",
+        n.replace("Head ", ""),
+        "Critical injury (head). Check the table for its effect.",
+        { group: "Critical injuries: head" },
+      ),
+    ),
+  ],
   health: {
-    state: uid => { const d = deathOf(uid) || {}, hp = phpOf(uid); return d.dead ? 'dead' : (hp && hp.cur <= 0) ? 'dying' : 'ok'; },
+    state: (uid) => {
+      const d = deathOf(uid) || {},
+        hp = phpOf(uid);
+      return d.dead ? "dead" : hp && hp.cur <= 0 ? "dying" : "ok";
+    },
     summary: (uid, showHP) => {
-      const d = deathOf(uid) || {}, hp = phpOf(uid), st = cpred.health.state(uid);
-      if (st === 'dead') return lifeLabel('💀 Dead', true);
-      if (st === 'dying') return lifeLabel('💀 Mortally wounded · death save +' + (d.pen || 0), true);
-      if (cpState(uid) === 'serious') return lifeLabel('🩸 Seriously wounded' + (showHP ? ' · ' + hp.cur + '/' + hp.max : ''), true);
+      const d = deathOf(uid) || {},
+        hp = phpOf(uid),
+        st = cpred.health.state(uid);
+      if (st === "dead") return lifeLabel("💀 Dead", true);
+      if (st === "dying")
+        return lifeLabel(
+          "💀 Mortally wounded · death save +" + (d.pen || 0),
+          true,
+        );
+      if (cpState(uid) === "serious")
+        return lifeLabel(
+          "🩸 Seriously wounded" +
+            (showHP ? " · " + hp.cur + "/" + hp.max : ""),
+          true,
+        );
       return hpSummary(uid, showHP);
     },
-    panel: uid => standardPanel(uid, cpPanel),
+    panel: (uid) => standardPanel(uid, cpPanel),
     phrase: genericPhrase,
-    turnBanner: st => downText(st, { dying: '💀 Your turn: make a death save' }),
+    turnBanner: (st) =>
+      downText(st, { dying: "💀 Your turn: make a death save" }),
   },
 };

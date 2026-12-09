@@ -1,23 +1,42 @@
 /* Your character in a room (remembered per campaign on this device). */
-import { COLORS, EMOJIS } from '../core/constants.js';
-import { W, quiet } from '../core/db.js';
-import { $, avatar, closeSheet, h, openSheet, refreshSheet, toast } from '../core/dom.js';
-import { logEvent } from '../core/log.js';
-import { clearPlayerData } from '../core/schema.js';
-import { R, S, meUid, members, phpOf } from '../core/state.js';
-import { cleanName, cleanRoll, rollDie, safeColor, store } from '../core/util.js';
-import { fileToAvatar } from '../screens/profile.js';
-import { hpObj } from '../systems/hp.js';
-import { SYS } from '../systems/index.js';
+import { COLORS, EMOJIS } from "../core/constants.js";
+import { W, quiet } from "../core/db.js";
+import {
+  $,
+  avatar,
+  closeSheet,
+  h,
+  openSheet,
+  refreshSheet,
+  toast,
+} from "../core/dom.js";
+import { logEvent } from "../core/log.js";
+import { clearPlayerData } from "../core/schema.js";
+import { R, S, meUid, members, phpOf } from "../core/state.js";
+import {
+  cleanName,
+  cleanRoll,
+  rollDie,
+  safeColor,
+  store,
+} from "../core/util.js";
+import { fileToAvatar } from "../screens/profile.js";
+import { hpObj } from "../systems/hp.js";
+import { SYS } from "../systems/index.js";
 
 /* ---------- saved character (kept on the player's device) ---------- */
 // init bonus etc. are remembered per room, because each campaign has its own character
-export const charStore = { get: () => store.get('pq.char.' + S.code, {}), set: c => store.set('pq.char.' + S.code, c) };
+export const charStore = {
+  get: () => store.get("pq.char." + S.code, {}),
+  set: (c) => store.set("pq.char." + S.code, c),
+};
 
 export function rememberCharacter() {
-  const hp = phpOf(meUid()); if (!hp) return;
+  const hp = phpOf(meUid());
+  if (!hp) return;
   const c = charStore.get();
-  if (c.max !== hp.max || c.cur !== hp.cur || (c.temp || 0) !== (hp.temp || 0)) charStore.set({ ...c, max: hp.max, cur: hp.cur, temp: hp.temp || 0 });
+  if (c.max !== hp.max || c.cur !== hp.cur || (c.temp || 0) !== (hp.temp || 0))
+    charStore.set({ ...c, max: hp.max, cur: hp.cur, temp: hp.temp || 0 });
 }
 
 export function restoreCharacter() {
@@ -25,56 +44,186 @@ export function restoreCharacter() {
   S.charRestored = S.code;
   const c = charStore.get();
   if (!phpOf(meUid()) && c.max >= 1) {
-    W({ ['php/' + meUid()]: hpObj(Math.max(0, Math.min(c.max, c.cur != null ? c.cur : c.max)), c.max, c.temp || 0) }).catch(quiet);
-    toast('Restored your HP from last time: ' + (c.cur != null ? c.cur : c.max) + ' / ' + c.max);
+    W({
+      ["php/" + meUid()]: hpObj(
+        Math.max(0, Math.min(c.max, c.cur != null ? c.cur : c.max)),
+        c.max,
+        c.temp || 0,
+      ),
+    }).catch(quiet);
+    toast(
+      "Restored your HP from last time: " +
+        (c.cur != null ? c.cur : c.max) +
+        " / " +
+        c.max,
+    );
   }
 }
 
 export function characterSheet(isNew) {
   return () => {
-    const uid = meUid(), m = members()[uid] || {};
-    if (!S.charDraft) S.charDraft = { emoji: m.emoji || EMOJIS[0], color: m.color || COLORS[0], photo: isNew ? null : ((R().photos || {})[uid] || null) };
-    const d = S.charDraft, wrap = h('div');
-    if (isNew) wrap.append(h('p', { class: 'muted', style: 'margin-top:0;font-size:13px' },
-      (m.name || 'Your character') + ' leaves the party. The new character starts fresh: no HP, conditions, trackers or initiative roll yet.'));
-    const nameIn = h('input', { maxlength: '16', placeholder: 'Character name', 'data-keep': 'char-name-' + (isNew ? 'n' : 'e') });
-    if (!isNew && !S.charNameSet) { nameIn.value = m.name || ''; S.charNameSet = true; }
-    wrap.append(h('label', {}, 'Name'), nameIn, h('label', {}, 'Picture'));
-    const av = d.photo ? { type: 'photo', data: d.photo } : { type: 'emoji', emoji: d.emoji, color: d.color };
-    const grid = h('div', { class: 'picker' });
-    EMOJIS.forEach(e => grid.append(h('button', { class: !d.photo && d.emoji === e ? 'sel' : '', onclick: () => { d.emoji = e; d.photo = null; refreshSheet(); } }, e)));
-    const cols = h('div', { class: 'picker', style: 'margin-top:8px' });
-    COLORS.forEach(c => { const b = h('button', { class: 'swatch' + (!d.photo && d.color === c ? ' sel' : ''), onclick: () => { d.color = c; d.photo = null; refreshSheet(); } }); b.style.background = c; cols.append(b); });
-    const file = h('input', { type: 'file', accept: 'image/*', class: 'hide', onchange: async ev => {
-      const f = ev.target.files && ev.target.files[0]; if (!f) return;
-      try { d.photo = (await fileToAvatar(f)).data; refreshSheet(); } catch { toast('Couldn\u2019t read that picture.'); }
-    } });
-    wrap.append(grid, cols, h('div', { class: 'preview' }, avatar(av, 56), file,
-      h('button', { class: 'btn-ghost btn-small', onclick: () => file.click() }, '📷 Use a photo')));
-    wrap.append(h('button', { class: 'btn-gold btn-big', style: 'margin-top:14px', onclick: () => saveCharacter(isNew, nameIn.value) }, isNew ? 'Create character' : 'Save'));
+    const uid = meUid(),
+      m = members()[uid] || {};
+    if (!S.charDraft)
+      S.charDraft = {
+        emoji: m.emoji || EMOJIS[0],
+        color: m.color || COLORS[0],
+        photo: isNew ? null : (R().photos || {})[uid] || null,
+      };
+    const d = S.charDraft,
+      wrap = h("div");
+    if (isNew)
+      wrap.append(
+        h(
+          "p",
+          { class: "muted", style: "margin-top:0;font-size:13px" },
+          (m.name || "Your character") +
+            " leaves the party. The new character starts fresh: no HP, conditions, trackers or initiative roll yet.",
+        ),
+      );
+    const nameIn = h("input", {
+      maxlength: "16",
+      placeholder: "Character name",
+      "data-keep": "char-name-" + (isNew ? "n" : "e"),
+    });
+    if (!isNew && !S.charNameSet) {
+      nameIn.value = m.name || "";
+      S.charNameSet = true;
+    }
+    wrap.append(h("label", {}, "Name"), nameIn, h("label", {}, "Picture"));
+    const av = d.photo
+      ? { type: "photo", data: d.photo }
+      : { type: "emoji", emoji: d.emoji, color: d.color };
+    const grid = h("div", { class: "picker" });
+    EMOJIS.forEach((e) =>
+      grid.append(
+        h(
+          "button",
+          {
+            class: !d.photo && d.emoji === e ? "sel" : "",
+            onclick: () => {
+              d.emoji = e;
+              d.photo = null;
+              refreshSheet();
+            },
+          },
+          e,
+        ),
+      ),
+    );
+    const cols = h("div", { class: "picker", style: "margin-top:8px" });
+    COLORS.forEach((c) => {
+      const b = h("button", {
+        class: "swatch" + (!d.photo && d.color === c ? " sel" : ""),
+        onclick: () => {
+          d.color = c;
+          d.photo = null;
+          refreshSheet();
+        },
+      });
+      b.style.background = c;
+      cols.append(b);
+    });
+    const file = h("input", {
+      type: "file",
+      accept: "image/*",
+      class: "hide",
+      onchange: async (ev) => {
+        const f = ev.target.files && ev.target.files[0];
+        if (!f) return;
+        try {
+          d.photo = (await fileToAvatar(f)).data;
+          refreshSheet();
+        } catch {
+          toast("Couldn\u2019t read that picture.");
+        }
+      },
+    });
+    wrap.append(
+      grid,
+      cols,
+      h(
+        "div",
+        { class: "preview" },
+        avatar(av, 56),
+        file,
+        h(
+          "button",
+          { class: "btn-ghost btn-small", onclick: () => file.click() },
+          "📷 Use a photo",
+        ),
+      ),
+    );
+    wrap.append(
+      h(
+        "button",
+        {
+          class: "btn-gold btn-big",
+          style: "margin-top:14px",
+          onclick: () => saveCharacter(isNew, nameIn.value),
+        },
+        isNew ? "Create character" : "Save",
+      ),
+    );
     return wrap;
   };
 }
 
-export function openCharacter(isNew) { S.charDraft = null; S.charNameSet = false; openSheet(isNew ? 'New character' : 'Edit character', characterSheet(isNew)); }
+export function openCharacter(isNew) {
+  S.charDraft = null;
+  S.charNameSet = false;
+  openSheet(isNew ? "New character" : "Edit character", characterSheet(isNew));
+}
 
 export function saveCharacter(isNew, rawName) {
-  const uid = meUid(), m = members()[uid] || {}, d = S.charDraft || {};
+  const uid = meUid(),
+    m = members()[uid] || {},
+    d = S.charDraft || {};
   const name = cleanName(rawName);
-  if (!name) return toast('Give your character a name.');
-  const upd = { ['members/' + uid + '/name']: name, ['members/' + uid + '/emoji']: d.emoji || '🙂', ['members/' + uid + '/color']: safeColor(d.color),
-    ['members/' + uid + '/photo']: !!d.photo, ['photos/' + uid]: d.photo || null };
-  if (isNew) clearPlayerData(uid, upd, 'character');
-  W(upd).then(() => {
-    if (isNew) { charStore.set({}); logEvent('🆕 ' + (m.name || 'A character') + ' leaves the party. ' + name + ' joins!'); toast('Welcome, ' + name + '!'); }
-    else if (m.name && m.name !== name) logEvent('✎ ' + m.name + ' is now ' + name);
-    S.charDraft = null; closeSheet();
-  }).catch(quiet);
+  if (!name) return toast("Give your character a name.");
+  const upd = {
+    ["members/" + uid + "/name"]: name,
+    ["members/" + uid + "/emoji"]: d.emoji || "🙂",
+    ["members/" + uid + "/color"]: safeColor(d.color),
+    ["members/" + uid + "/photo"]: !!d.photo,
+    ["photos/" + uid]: d.photo || null,
+  };
+  if (isNew) clearPlayerData(uid, upd, "character");
+  W(upd)
+    .then(() => {
+      if (isNew) {
+        charStore.set({});
+        logEvent(
+          "🆕 " +
+            (m.name || "A character") +
+            " leaves the party. " +
+            name +
+            " joins!",
+        );
+        toast("Welcome, " + name + "!");
+      } else if (m.name && m.name !== name)
+        logEvent("✎ " + m.name + " is now " + name);
+      S.charDraft = null;
+      closeSheet();
+    })
+    .catch(quiet);
 }
 
 export function rollMyInitiative() {
-  const c = charStore.get(), bonus = cleanRoll($('#pBonus').value) || 0;
+  const c = charStore.get(),
+    bonus = cleanRoll($("#pBonus").value) || 0;
   charStore.set({ ...c, bonus });
-  const d = rollDie(SYS().initDie || 20), total = Math.max(-20, Math.min(99, d + bonus));
-  W({ ['rolls/' + meUid()]: total }).then(() => toast('🎲 ' + d + (bonus ? (bonus > 0 ? ' + ' : ' − ') + Math.abs(bonus) : '') + ' = ' + total)).catch(quiet);
+  const d = rollDie(SYS().initDie || 20),
+    total = Math.max(-20, Math.min(99, d + bonus));
+  W({ ["rolls/" + meUid()]: total })
+    .then(() =>
+      toast(
+        "🎲 " +
+          d +
+          (bonus ? (bonus > 0 ? " + " : " − ") + Math.abs(bonus) : "") +
+          " = " +
+          total,
+      ),
+    )
+    .catch(quiet);
 }

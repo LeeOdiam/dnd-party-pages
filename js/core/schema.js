@@ -27,48 +27,77 @@
 
    Players are keyed by uid; when players and enemies share a node, keys are p_<uid> / e_<key>. */
 
-export const ROOM_NODES = ['meta', 'members', 'photos', 'presence', 'hands', 'qtype', 'rolls', 'init', 'php', 'death', 'stats',
-  'conds', 'ctimers', 'react', 'speed', 'legend', 'tokens', 'pools', 'settings', 'log'];
+export const ROOM_NODES = [
+  "meta",
+  "members",
+  "photos",
+  "presence",
+  "hands",
+  "qtype",
+  "rolls",
+  "init",
+  "php",
+  "death",
+  "stats",
+  "conds",
+  "ctimers",
+  "react",
+  "speed",
+  "legend",
+  "tokens",
+  "pools",
+  "settings",
+  "log",
+];
 
 // Everything stored about one player, apart from members/ and photos/.
 //   'character': belongs to the character, so it's cleared when they make a new one.
 //   'seat': belongs to the person at the table (their place in the queue, spotlight tokens).
 export const PLAYER_DATA = [
-  { node: 'rolls', key: 'uid', scope: 'character' },
-  { node: 'php', key: 'uid', scope: 'character' },
-  { node: 'death', key: 'uid', scope: 'character' },
-  { node: 'stats', key: 'uid', scope: 'character' },
-  { node: 'conds', key: 'p_', scope: 'character' },
-  { node: 'ctimers', key: 'p_', scope: 'character' },
-  { node: 'react', key: 'p_', scope: 'character' },
-  { node: 'speed', key: 'p_', scope: 'character' },
-  { node: 'hands', key: 'uid', scope: 'seat' },
-  { node: 'qtype', key: 'uid', scope: 'seat' },
-  { node: 'tokens', key: 'uid', scope: 'seat' },
+  { node: "rolls", key: "uid", scope: "character" },
+  { node: "php", key: "uid", scope: "character" },
+  { node: "death", key: "uid", scope: "character" },
+  { node: "stats", key: "uid", scope: "character" },
+  { node: "conds", key: "p_", scope: "character" },
+  { node: "ctimers", key: "p_", scope: "character" },
+  { node: "react", key: "p_", scope: "character" },
+  { node: "speed", key: "p_", scope: "character" },
+  { node: "hands", key: "uid", scope: "seat" },
+  { node: "qtype", key: "uid", scope: "seat" },
+  { node: "tokens", key: "uid", scope: "seat" },
 ];
-const playerPath = (d, uid) => d.node + '/' + (d.key === 'p_' ? 'p_' : '') + uid;
+const playerPath = (d, uid) =>
+  d.node + "/" + (d.key === "p_" ? "p_" : "") + uid;
 
 // Adds to `upd` (room-relative paths) the writes that delete a player's data.
 // scope 'all' = leaving or removed; 'character' = starting a new character.
-export function clearPlayerData(uid, upd, scope = 'all') {
-  for (const d of PLAYER_DATA) if (scope === 'all' || d.scope === scope) upd[playerPath(d, uid)] = null;
+export function clearPlayerData(uid, upd, scope = "all") {
+  for (const d of PLAYER_DATA)
+    if (scope === "all" || d.scope === scope) upd[playerPath(d, uid)] = null;
   return upd;
 }
 
 // Adds to `upd` the writes that move a player's data to another uid (new phone taking over a spot).
 export function movePlayerData(from, to, room, upd) {
   for (const d of PLAYER_DATA) {
-    const v = (room[d.node] || {})[(d.key === 'p_' ? 'p_' : '') + from];
-    if (v != null) { upd[playerPath(d, to)] = v; upd[playerPath(d, from)] = null; }
+    const v = (room[d.node] || {})[(d.key === "p_" ? "p_" : "") + from];
+    if (v != null) {
+      upd[playerPath(d, to)] = v;
+      upd[playerPath(d, from)] = null;
+    }
   }
   return upd;
 }
 
 // Everything stored about one enemy, as root paths (some live in the DM-only secrets).
 export function clearEnemyData(code, key, room, secrets, upd) {
-  const id = 'e_' + key;
-  for (const node of ['conds', 'ctimers', 'react', 'speed']) if ((room[node] || {})[id] != null) upd['rooms/' + code + '/' + node + '/' + id] = null;
-  if ((room.legend || {})[key] != null) upd['rooms/' + code + '/legend/' + key] = null;
-  if (((secrets || {}).hp || {})[key] != null) upd['secrets/' + code + '/hp/' + key] = null;
+  const id = "e_" + key;
+  for (const node of ["conds", "ctimers", "react", "speed"])
+    if ((room[node] || {})[id] != null)
+      upd["rooms/" + code + "/" + node + "/" + id] = null;
+  if ((room.legend || {})[key] != null)
+    upd["rooms/" + code + "/legend/" + key] = null;
+  if (((secrets || {}).hp || {})[key] != null)
+    upd["secrets/" + code + "/hp/" + key] = null;
   return upd;
 }

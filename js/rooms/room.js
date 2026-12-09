@@ -1,141 +1,293 @@
 /* Creating, entering, watching and leaving a room. */
-import { B, ensureAuth } from '../core/backend.js';
-import { quiet } from '../core/db.js';
-import { $, closeSheet, toast } from '../core/dom.js';
-import { logEvent } from '../core/log.js';
-import { clearPlayerData } from '../core/schema.js';
-import { S, app, base, isDM, isOwner, meUid, prof } from '../core/state.js';
-import { safeColor, store } from '../core/util.js';
-import { getRole } from './accounts.js';
-import { showHome } from '../screens/home.js';
-import { afterRoomChange, renderConn, route } from '../screens/router.js';
-import { systems } from '../systems/index.js';
+import { B, ensureAuth } from "../core/backend.js";
+import { quiet } from "../core/db.js";
+import { $, closeSheet, toast } from "../core/dom.js";
+import { logEvent } from "../core/log.js";
+import { clearPlayerData } from "../core/schema.js";
+import { S, app, base, isDM, isOwner, meUid, prof } from "../core/state.js";
+import { safeColor, store } from "../core/util.js";
+import { getRole } from "./accounts.js";
+import { showHome } from "../screens/home.js";
+import { afterRoomChange, renderConn, route } from "../screens/router.js";
+import { systems } from "../systems/index.js";
 
 /* ---------- entering / leaving a room ---------- */
 // Enter a room. If you're already a member, your saved character is kept and `profile` is ignored.
 export async function enterRoom(code, profile) {
   stopWatching();
-  Object.assign(S, { code, profile, meta: undefined, member: undefined, room: null, seenMeta: false, seenMember: false, lastStatus: null });
+  Object.assign(S, {
+    code,
+    profile,
+    meta: undefined,
+    member: undefined,
+    room: null,
+    seenMeta: false,
+    seenMember: false,
+    lastStatus: null,
+  });
   await ensureAuth();
-  const uid = meUid(), b = base();
-  const meta = await B.get(b + '/meta').catch(() => null);
-  if (!meta) { S.code = null; store.del('pq2.session'); B.remove('userRooms/' + uid + '/' + code).catch(quiet); throw new Error('noroom'); }
+  const uid = meUid(),
+    b = base();
+  const meta = await B.get(b + "/meta").catch(() => null);
+  if (!meta) {
+    S.code = null;
+    store.del("pq2.session");
+    B.remove("userRooms/" + uid + "/" + code).catch(quiet);
+    throw new Error("noroom");
+  }
   let existing = null;
-  try { existing = await B.get(b + '/members/' + uid); } catch {}
+  try {
+    existing = await B.get(b + "/members/" + uid);
+  } catch {}
   if (!existing) {
-    if (!profile) { S.code = null; const e = new Error('needprofile'); e.needProfile = true; throw e; }
+    if (!profile) {
+      S.code = null;
+      const e = new Error("needprofile");
+      e.needProfile = true;
+      throw e;
+    }
     const owner = meta.owner === uid;
-    const status = owner || !meta.locked ? 'in' : 'pending';
-    const m = { name: profile.name, emoji: profile.emoji || '🙂', color: safeColor(profile.color), photo: !!profile.photo, status, joined: B.TS };
-    const upd = { ['members/' + uid]: m, ['photos/' + uid]: profile.photo || null };
-    try { await B.update(b, upd); }
-    catch (e) {
-      if (status === 'in') { m.status = 'pending'; await B.update(b, upd); } // room got locked meanwhile
+    const status = owner || !meta.locked ? "in" : "pending";
+    const m = {
+      name: profile.name,
+      emoji: profile.emoji || "🙂",
+      color: safeColor(profile.color),
+      photo: !!profile.photo,
+      status,
+      joined: B.TS,
+    };
+    const upd = {
+      ["members/" + uid]: m,
+      ["photos/" + uid]: profile.photo || null,
+    };
+    try {
+      await B.update(b, upd);
+    } catch (e) {
+      if (status === "in") {
+        m.status = "pending";
+        await B.update(b, upd);
+      } // room got locked meanwhile
       else throw e;
     }
-  } else if (profile && existing.status === 'in') {
-    setTimeout(() => toast('Welcome back, ' + existing.name + '!'), 300);
+  } else if (profile && existing.status === "in") {
+    setTimeout(() => toast("Welcome back, " + existing.name + "!"), 300);
   }
-  store.set('pq2.session', { code });
-  B.set('userRooms/' + uid + '/' + code, { at: B.TS }).catch(quiet);
+  store.set("pq2.session", { code });
+  B.set("userRooms/" + uid + "/" + code, { at: B.TS }).catch(quiet);
   startWatching();
 }
 
 // Leave the room screen but keep your place and character
 export function exitRoom() {
   if (!S.code) return showHome();
-  const uid = meUid(), b = base();
+  const uid = meUid(),
+    b = base();
   stopWatching();
-  B.remove(b + '/presence/' + uid).catch(quiet);
+  B.remove(b + "/presence/" + uid).catch(quiet);
   closeSheet();
-  store.del('pq2.session');
-  Object.assign(S, { code: null, meta: undefined, member: undefined, room: null });
+  store.del("pq2.session");
+  Object.assign(S, {
+    code: null,
+    meta: undefined,
+    member: undefined,
+    room: null,
+  });
   showHome();
 }
 
 export function startWatching() {
-  const b = base(), uid = meUid();
-  S.unsubs.push(B.watch(b + '/meta', v => {
-    S.meta = v; if (v) S.seenMeta = true;
-    maybeWatchRoom(); maybeWatchSecrets(); route();
-  }, e => console.warn('meta', e)));
-  S.unsubs.push(B.watch(b + '/members/' + uid, v => {
-    if (v) { S.seenMember = true; S.lastStatus = v.status; }
-    S.member = v; maybeWatchRoom(); route();
-  }, e => console.warn('member', e)));
-  S.unsubs.push(B.onConnected(on => {
-    S.connected = on;
-    if (on && S.code) {
-      const p = base() + '/presence/' + uid;
-      B.onDisconnectRemove(p).then(() => B.set(p, true)).catch(quiet);
-    }
-    renderConn();
-  }));
+  const b = base(),
+    uid = meUid();
+  S.unsubs.push(
+    B.watch(
+      b + "/meta",
+      (v) => {
+        S.meta = v;
+        if (v) S.seenMeta = true;
+        maybeWatchRoom();
+        maybeWatchSecrets();
+        route();
+      },
+      (e) => console.warn("meta", e),
+    ),
+  );
+  S.unsubs.push(
+    B.watch(
+      b + "/members/" + uid,
+      (v) => {
+        if (v) {
+          S.seenMember = true;
+          S.lastStatus = v.status;
+        }
+        S.member = v;
+        maybeWatchRoom();
+        route();
+      },
+      (e) => console.warn("member", e),
+    ),
+  );
+  S.unsubs.push(
+    B.onConnected((on) => {
+      S.connected = on;
+      if (on && S.code) {
+        const p = base() + "/presence/" + uid;
+        B.onDisconnectRemove(p)
+          .then(() => B.set(p, true))
+          .catch(quiet);
+      }
+      renderConn();
+    }),
+  );
 }
 
 export function maybeWatchRoom() {
-  const can = (S.member && S.member.status === 'in') || isOwner();
+  const can = (S.member && S.member.status === "in") || isOwner();
   if (can && !S.roomUnsub) {
-    S.roomUnsub = B.watch(base(), v => { S.room = v; afterRoomChange(); }, () => { S.roomUnsub = null; S.room = null; route(); });
-  } else if (!can && S.roomUnsub) { S.roomUnsub(); S.roomUnsub = null; S.room = null; }
+    S.roomUnsub = B.watch(
+      base(),
+      (v) => {
+        S.room = v;
+        afterRoomChange();
+      },
+      () => {
+        S.roomUnsub = null;
+        S.room = null;
+        route();
+      },
+    );
+  } else if (!can && S.roomUnsub) {
+    S.roomUnsub();
+    S.roomUnsub = null;
+    S.room = null;
+  }
 }
 
 export function maybeWatchSecrets() {
   const can = isDM() && S.code;
   if (can && !S.secretUnsub) {
-    S.secretUnsub = B.watch('secrets/' + S.code, v => { S.secretRaw = v || {}; S.secrets = (v && v.enemies) || {}; S.hp = (v && v.hp) || {}; if (isDM()) route(); },
-      () => { S.secretUnsub = null; S.secrets = null; S.hp = null; });
-  } else if (!can && S.secretUnsub) { try { S.secretUnsub(); } catch {} S.secretUnsub = null; S.secrets = null; S.hp = null; }
+    S.secretUnsub = B.watch(
+      "secrets/" + S.code,
+      (v) => {
+        S.secretRaw = v || {};
+        S.secrets = (v && v.enemies) || {};
+        S.hp = (v && v.hp) || {};
+        if (isDM()) route();
+      },
+      () => {
+        S.secretUnsub = null;
+        S.secrets = null;
+        S.hp = null;
+      },
+    );
+  } else if (!can && S.secretUnsub) {
+    try {
+      S.secretUnsub();
+    } catch {}
+    S.secretUnsub = null;
+    S.secrets = null;
+    S.hp = null;
+  }
 }
 
 export function stopWatching() {
-  S.unsubs.forEach(u => { try { u(); } catch {} });
+  S.unsubs.forEach((u) => {
+    try {
+      u();
+    } catch {}
+  });
   S.unsubs = [];
-  if (S.secretUnsub) { try { S.secretUnsub(); } catch {} S.secretUnsub = null; S.secrets = null; }
+  if (S.secretUnsub) {
+    try {
+      S.secretUnsub();
+    } catch {}
+    S.secretUnsub = null;
+    S.secrets = null;
+  }
   S.knownEnemies = null;
-  if (S.roomUnsub) { try { S.roomUnsub(); } catch {} S.roomUnsub = null; }
+  if (S.roomUnsub) {
+    try {
+      S.roomUnsub();
+    } catch {}
+    S.roomUnsub = null;
+  }
 }
 
 export function leaveRoom(msg) {
   const gone = S.code;
   stopWatching();
   closeSheet();
-  store.del('pq2.session');
-  if (gone && app.user) B.remove('userRooms/' + app.user.uid + '/' + gone).catch(quiet);
-  Object.assign(S, { code: null, meta: undefined, member: undefined, room: null });
+  store.del("pq2.session");
+  if (gone && app.user)
+    B.remove("userRooms/" + app.user.uid + "/" + gone).catch(quiet);
+  Object.assign(S, {
+    code: null,
+    meta: undefined,
+    member: undefined,
+    room: null,
+  });
   showHome(msg);
 }
 
 export async function leaveVoluntarily() {
-  const uid = meUid(), b = base(), status = S.member && S.member.status;
-  const wasOwner = isOwner(), wasDM = isDM(), code = S.code, roomName = (S.meta && S.meta.name) || ('room ' + code);
-  if (wasOwner) return toast('You created this room. Use Delete room to close it for everyone.');
-  if (status === 'in') logEvent('👋 ' + prof(uid).name + ' left the campaign');
+  const uid = meUid(),
+    b = base(),
+    status = S.member && S.member.status;
+  const wasOwner = isOwner(),
+    wasDM = isDM(),
+    code = S.code,
+    roomName = (S.meta && S.meta.name) || "room " + code;
+  if (wasOwner)
+    return toast(
+      "You created this room. Use Delete room to close it for everyone.",
+    );
+  if (status === "in") logEvent("👋 " + prof(uid).name + " left the campaign");
   stopWatching();
-  const upd = { ['members/' + uid]: null, ['photos/' + uid]: null, ['presence/' + uid]: null };
-  if (status === 'in') clearPlayerData(uid, upd);
-  try { await B.update(b, upd); } catch {}
-  leaveRoom('You left ' + roomName + '. Your character there has been removed.' + (wasDM ? ' The room creator can pick a new DM.' : ''));
+  const upd = {
+    ["members/" + uid]: null,
+    ["photos/" + uid]: null,
+    ["presence/" + uid]: null,
+  };
+  if (status === "in") clearPlayerData(uid, upd);
+  try {
+    await B.update(b, upd);
+  } catch {}
+  leaveRoom(
+    "You left " +
+      roomName +
+      ". Your character there has been removed." +
+      (wasDM ? " The room creator can pick a new DM." : ""),
+  );
 }
 
 export async function createRoom(profile) {
   await ensureAuth();
   const uid = meUid();
-  if (!(await getRole())) { const e = new Error('notadmin'); e.notAdmin = true; throw e; }
+  if (!(await getRole())) {
+    const e = new Error("notadmin");
+    e.notAdmin = true;
+    throw e;
+  }
   let code = null;
   for (let i = 0; i < 10; i++) {
     const c = String(Math.floor(100000 + Math.random() * 900000));
-    if (!(await B.get('rooms/' + c + '/meta'))) { code = c; break; }
+    if (!(await B.get("rooms/" + c + "/meta"))) {
+      code = c;
+      break;
+    }
   }
-  if (!code) throw new Error('Could not find a free room code, try again.');
-  const meta = { owner: uid, phase: 'lobby', locked: false, created: B.TS };
-  const sysPick = $('#roomSystem').value;
-  if (sysPick && systems()[sysPick] && sysPick !== 'dnd5e') meta.system = sysPick;
-  store.set('pq.lastSystem', sysPick);
-  const rn = ($('#roomName').value || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (!code) throw new Error("Could not find a free room code, try again.");
+  const meta = { owner: uid, phase: "lobby", locked: false, created: B.TS };
+  const sysPick = $("#roomSystem").value;
+  if (sysPick && systems()[sysPick] && sysPick !== "dnd5e")
+    meta.system = sysPick;
+  store.set("pq.lastSystem", sysPick);
+  const rn = ($("#roomName").value || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 40);
   if (rn) meta.name = rn;
-  await B.set('rooms/' + code + '/meta', meta);
-  $('#roomName').value = '';
-  await B.set('ownerRooms/' + uid + '/' + code, B.TS).catch(quiet);
+  await B.set("rooms/" + code + "/meta", meta);
+  $("#roomName").value = "";
+  await B.set("ownerRooms/" + uid + "/" + code, B.TS).catch(quiet);
   await enterRoom(code, profile);
 }

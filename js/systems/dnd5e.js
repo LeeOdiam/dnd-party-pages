@@ -1,11 +1,26 @@
 /* D&D 5e: conditions, HP, temp HP, death saves and revival. */
-import { canEditConds, concBox, concentrationAfterDamage, condChips, condsOf, toggleReaction } from '../conditions/conditions.js';
-import { W, quiet } from '../core/db.js';
-import { closeSheet, confirmTap, h, openSheet, toast } from '../core/dom.js';
-import { R, S, deathOf, isDM, meUid, phpOf, prof } from '../core/state.js';
-import { rollDie } from '../core/util.js';
-import { openCharacter } from '../rooms/character.js';
-import { hpObj, lifeSetHP, lifeTemp, refreshLife, setLife, soak, who } from './hp.js';
+import {
+  canEditConds,
+  concBox,
+  concentrationAfterDamage,
+  condChips,
+  condsOf,
+  toggleReaction,
+} from "../conditions/conditions.js";
+import { W, quiet } from "../core/db.js";
+import { closeSheet, confirmTap, h, openSheet, toast } from "../core/dom.js";
+import { R, S, deathOf, isDM, meUid, phpOf, prof } from "../core/state.js";
+import { rollDie } from "../core/util.js";
+import { openCharacter } from "../rooms/character.js";
+import {
+  hpObj,
+  lifeSetHP,
+  lifeTemp,
+  refreshLife,
+  setLife,
+  soak,
+  who,
+} from "./hp.js";
 
 /* =========================================================
    CONDITIONS, PLAYER HP AND DEATH SAVES
@@ -19,252 +34,920 @@ import { hpObj, lifeSetHP, lifeTemp, refreshLife, setLife, soak, who } from './h
    Enemies don't make death saves: they're down at 0 HP.
    ========================================================= */
 export const CONDITIONS = [
-  { id: 'blinded', icon: '🙈', name: 'Blinded', desc: 'Can’t see. Its attacks have disadvantage; attacks against it have advantage.' },
-  { id: 'charmed', icon: '💘', name: 'Charmed', desc: 'Can’t attack the charmer. The charmer has advantage on social checks against it.' },
-  { id: 'deafened', icon: '🙉', name: 'Deafened', desc: 'Can’t hear.' },
-  { id: 'frightened', icon: '😱', name: 'Frightened', desc: 'Disadvantage on checks and attacks while it can see the source of its fear; can’t move closer to it.' },
-  { id: 'grappled', icon: '🤼', name: 'Grappled', desc: 'Speed 0. Ends if the grappler is incapacitated or it’s moved out of reach.' },
-  { id: 'incapacitated', icon: '😵', name: 'Incapacitated', desc: 'Can’t take actions or reactions.' },
-  { id: 'invisible', icon: '👻', name: 'Invisible', desc: 'Can’t be seen. Its attacks have advantage; attacks against it have disadvantage.' },
-  { id: 'paralyzed', icon: '⚡', name: 'Paralyzed', desc: 'Incapacitated, can’t move or speak. Attacks have advantage; hits from within 5 ft. are critical.' },
-  { id: 'petrified', icon: '🗿', name: 'Petrified', desc: 'Turned to stone: incapacitated and resistant to all damage.' },
-  { id: 'poisoned', icon: '🤢', name: 'Poisoned', desc: 'Disadvantage on attack rolls and ability checks.' },
-  { id: 'prone', icon: '🛌', name: 'Prone', desc: 'On the ground. Nearby attackers have advantage; ranged attackers have disadvantage.' },
-  { id: 'restrained', icon: '⛓️', name: 'Restrained', desc: 'Speed 0. Attacks against it have advantage; its attacks and Dex saves have disadvantage.' },
-  { id: 'stunned', icon: '💫', name: 'Stunned', desc: 'Incapacitated. Fails Str and Dex saves; attacks against it have advantage.' },
-  { id: 'unconscious', icon: '💤', name: 'Unconscious', desc: 'Incapacitated and prone, drops what it holds. Hits from within 5 ft. are critical.' },
+  {
+    id: "blinded",
+    icon: "🙈",
+    name: "Blinded",
+    desc: "Can’t see. Its attacks have disadvantage; attacks against it have advantage.",
+  },
+  {
+    id: "charmed",
+    icon: "💘",
+    name: "Charmed",
+    desc: "Can’t attack the charmer. The charmer has advantage on social checks against it.",
+  },
+  { id: "deafened", icon: "🙉", name: "Deafened", desc: "Can’t hear." },
+  {
+    id: "frightened",
+    icon: "😱",
+    name: "Frightened",
+    desc: "Disadvantage on checks and attacks while it can see the source of its fear; can’t move closer to it.",
+  },
+  {
+    id: "grappled",
+    icon: "🤼",
+    name: "Grappled",
+    desc: "Speed 0. Ends if the grappler is incapacitated or it’s moved out of reach.",
+  },
+  {
+    id: "incapacitated",
+    icon: "😵",
+    name: "Incapacitated",
+    desc: "Can’t take actions or reactions.",
+  },
+  {
+    id: "invisible",
+    icon: "👻",
+    name: "Invisible",
+    desc: "Can’t be seen. Its attacks have advantage; attacks against it have disadvantage.",
+  },
+  {
+    id: "paralyzed",
+    icon: "⚡",
+    name: "Paralyzed",
+    desc: "Incapacitated, can’t move or speak. Attacks have advantage; hits from within 5 ft. are critical.",
+  },
+  {
+    id: "petrified",
+    icon: "🗿",
+    name: "Petrified",
+    desc: "Turned to stone: incapacitated and resistant to all damage.",
+  },
+  {
+    id: "poisoned",
+    icon: "🤢",
+    name: "Poisoned",
+    desc: "Disadvantage on attack rolls and ability checks.",
+  },
+  {
+    id: "prone",
+    icon: "🛌",
+    name: "Prone",
+    desc: "On the ground. Nearby attackers have advantage; ranged attackers have disadvantage.",
+  },
+  {
+    id: "restrained",
+    icon: "⛓️",
+    name: "Restrained",
+    desc: "Speed 0. Attacks against it have advantage; its attacks and Dex saves have disadvantage.",
+  },
+  {
+    id: "stunned",
+    icon: "💫",
+    name: "Stunned",
+    desc: "Incapacitated. Fails Str and Dex saves; attacks against it have advantage.",
+  },
+  {
+    id: "unconscious",
+    icon: "💤",
+    name: "Unconscious",
+    desc: "Incapacitated and prone, drops what it holds. Hits from within 5 ft. are critical.",
+  },
 ];
 
-export const EXHAUSTION = { id: 'exhaustion', icon: '🥱', name: 'Exhaustion', desc: 'Levels 1–6. Penalties grow with each level (2024 rules: −2 per level to d20 tests and −5 ft. speed per level). Level 6 is death.' };
+export const EXHAUSTION = {
+  id: "exhaustion",
+  icon: "🥱",
+  name: "Exhaustion",
+  desc: "Levels 1–6. Penalties grow with each level (2024 rules: −2 per level to d20 tests and −5 ft. speed per level). Level 6 is death.",
+};
 
 export function dndState(uid) {
-  const d = deathOf(uid), hp = phpOf(uid);
-  if (d && d.dead) return 'dead';
-  if (d && d.stable) return 'stable';
-  if (d || (hp && hp.cur <= 0)) return 'dying';
-  return 'ok';
+  const d = deathOf(uid),
+    hp = phpOf(uid);
+  if (d && d.dead) return "dead";
+  if (d && d.stable) return "stable";
+  if (d || (hp && hp.cur <= 0)) return "dying";
+  return "ok";
 }
 
 /* ---------- HP + death saves (players only) ---------- */
 export function dndPhrase(prev, death) {
   if (death === undefined) return null;
-  if (death === null) return prev === 'dead' ? '✨ was brought back to life' : prev === 'ok' ? null : '💪 is back up';
-  if (death.dead) return '💀 has died';
-  if (death.stable) return '🛌 is stable';
-  if (prev === 'ok') return '💀 is down and making death saves';
-  return '🎲 death saves ✔' + (death.s || 0) + ' ✖' + (death.f || 0) + (death.last ? ' (rolled ' + death.last + ')' : '');
+  if (death === null)
+    return prev === "dead"
+      ? "✨ was brought back to life"
+      : prev === "ok"
+        ? null
+        : "💪 is back up";
+  if (death.dead) return "💀 has died";
+  if (death.stable) return "🛌 is stable";
+  if (prev === "ok") return "💀 is down and making death saves";
+  return (
+    "🎲 death saves ✔" +
+    (death.s || 0) +
+    " ✖" +
+    (death.f || 0) +
+    (death.last ? " (rolled " + death.last + ")" : "")
+  );
 }
-
 
 export function addFailures(uid, n, why, last) {
   const d = deathOf(uid) || { s: 0, f: 0 };
   const f = Math.min(3, (d.f || 0) + n);
   const L = last ? { last } : {};
-  if (f >= 3) return setLife(uid, undefined, { dead: true, ...L }, why + ': third failure. ' + who(uid) + (uid === meUid() ? ' die.' : ' dies.'));
-  return setLife(uid, undefined, { s: d.s || 0, f, stable: false, ...L }, why + ': ' + n + ' failure' + (n > 1 ? 's' : '') + '.');
+  if (f >= 3)
+    return setLife(
+      uid,
+      undefined,
+      { dead: true, ...L },
+      why +
+        ": third failure. " +
+        who(uid) +
+        (uid === meUid() ? " die." : " dies."),
+    );
+  return setLife(
+    uid,
+    undefined,
+    { s: d.s || 0, f, stable: false, ...L },
+    why + ": " + n + " failure" + (n > 1 ? "s" : "") + ".",
+  );
 }
 
 export function lifeDamage(uid, amt, crit) {
-  const hp = phpOf(uid), st = dndState(uid);
-  if (hp && st === 'ok' && amt > 0) {
+  const hp = phpOf(uid),
+    st = dndState(uid);
+  if (hp && st === "ok" && amt > 0) {
     const rest = amt - Math.min(hp.temp || 0, amt);
-    concentrationAfterDamage('p_' + uid, amt, rest >= hp.cur);
+    concentrationAfterDamage("p_" + uid, amt, rest >= hp.cur);
   }
   return lifeDamageCore(uid, amt, crit);
 }
 
 export function lifeDamageCore(uid, amt, crit) {
-  const hp = phpOf(uid), st = dndState(uid);
-  if (st === 'dead') return toast('Already dead.');
-  if (!(amt > 0)) return toast('Enter how much damage.');
+  const hp = phpOf(uid),
+    st = dndState(uid);
+  if (st === "dead") return toast("Already dead.");
+  if (!(amt > 0)) return toast("Enter how much damage.");
   if (!hp) {
-    if (st === 'ok') return toast('HP isn’t tracked here. Use “I’m down” if you dropped to 0.');
-    return addFailures(uid, crit ? 2 : 1, crit ? 'Critical hit while down' : 'Damage while down');
+    if (st === "ok")
+      return toast(
+        "HP isn’t tracked here. Use “I’m down” if you dropped to 0.",
+      );
+    return addFailures(
+      uid,
+      crit ? 2 : 1,
+      crit ? "Critical hit while down" : "Damage while down",
+    );
   }
-  const max = hp.max, sk = soak(hp, amt);
-  const tempNote = sk.used ? 'Temp HP took ' + sk.used + '. ' : '';
-  if (!sk.rest) return setLife(uid, hpObj(hp.cur, max, sk.temp), undefined, 'Temp HP absorbed all ' + amt + ' damage.');
+  const max = hp.max,
+    sk = soak(hp, amt);
+  const tempNote = sk.used ? "Temp HP took " + sk.used + ". " : "";
+  if (!sk.rest)
+    return setLife(
+      uid,
+      hpObj(hp.cur, max, sk.temp),
+      undefined,
+      "Temp HP absorbed all " + amt + " damage.",
+    );
   amt = sk.rest;
   if (hp.cur > 0) {
-    const left = amt - hp.cur, cur = Math.max(0, hp.cur - amt);
-    if (cur > 0) return setLife(uid, hpObj(cur, max, sk.temp), undefined, tempNote ? tempNote + amt + ' to HP.' : null);
-    if (left >= max) return setLife(uid, hpObj(0, max, 0), { dead: true }, tempNote + 'Massive damage: ' + who(uid) + (uid === meUid() ? ' die' : ' dies') + ' instantly.');
-    return setLife(uid, hpObj(0, max, sk.temp), { s: 0, f: 0 }, tempNote + who(uid) + ' dropped to 0 HP: unconscious and making death saves.');
+    const left = amt - hp.cur,
+      cur = Math.max(0, hp.cur - amt);
+    if (cur > 0)
+      return setLife(
+        uid,
+        hpObj(cur, max, sk.temp),
+        undefined,
+        tempNote ? tempNote + amt + " to HP." : null,
+      );
+    if (left >= max)
+      return setLife(
+        uid,
+        hpObj(0, max, 0),
+        { dead: true },
+        tempNote +
+          "Massive damage: " +
+          who(uid) +
+          (uid === meUid() ? " die" : " dies") +
+          " instantly.",
+      );
+    return setLife(
+      uid,
+      hpObj(0, max, sk.temp),
+      { s: 0, f: 0 },
+      tempNote +
+        who(uid) +
+        " dropped to 0 HP: unconscious and making death saves.",
+    );
   }
-  if (amt >= max) return setLife(uid, hpObj(0, max, 0), { dead: true }, 'Massive damage while down: instant death.');
+  if (amt >= max)
+    return setLife(
+      uid,
+      hpObj(0, max, 0),
+      { dead: true },
+      "Massive damage while down: instant death.",
+    );
   if (sk.used) setLife(uid, hpObj(0, max, sk.temp), undefined, null);
-  addFailures(uid, crit ? 2 : 1, tempNote + (crit ? 'Critical hit while down' : 'Damage while down'));
+  addFailures(
+    uid,
+    crit ? 2 : 1,
+    tempNote + (crit ? "Critical hit while down" : "Damage while down"),
+  );
 }
 
 export function lifeHeal(uid, amt) {
-  const hp = phpOf(uid), st = dndState(uid);
-  if (st === 'dead') return toast('Dead characters need revival magic. The DM can bring them back.');
-  if (!hp) return setLife(uid, undefined, null, who(uid) + (uid === meUid() ? ' are' : ' is') + ' back up.');
-  if (!(amt > 0)) return toast('Enter how much healing.');
+  const hp = phpOf(uid),
+    st = dndState(uid);
+  if (st === "dead")
+    return toast(
+      "Dead characters need revival magic. The DM can bring them back.",
+    );
+  if (!hp)
+    return setLife(
+      uid,
+      undefined,
+      null,
+      who(uid) + (uid === meUid() ? " are" : " is") + " back up.",
+    );
+  if (!(amt > 0)) return toast("Enter how much healing.");
   const cur = Math.min(hp.max, hp.cur + amt);
-  setLife(uid, hpObj(cur, hp.max, hp.temp), cur > 0 ? null : undefined, hp.cur <= 0 ? who(uid) + (uid === meUid() ? ' are' : ' is') + ' back up with ' + cur + ' HP.' : null);
+  setLife(
+    uid,
+    hpObj(cur, hp.max, hp.temp),
+    cur > 0 ? null : undefined,
+    hp.cur <= 0
+      ? who(uid) +
+          (uid === meUid() ? " are" : " is") +
+          " back up with " +
+          cur +
+          " HP."
+      : null,
+  );
 }
 
 export function lifeDown(uid) {
-  if (condsOf('p_' + uid).concentrating) concentrationAfterDamage('p_' + uid, 0, true);
+  if (condsOf("p_" + uid).concentrating)
+    concentrationAfterDamage("p_" + uid, 0, true);
   const hp = phpOf(uid);
-  setLife(uid, hp ? hpObj(0, hp.max, hp.temp) : undefined, { s: 0, f: 0 }, 'Down: unconscious and making death saves.');
+  setLife(
+    uid,
+    hp ? hpObj(0, hp.max, hp.temp) : undefined,
+    { s: 0, f: 0 },
+    "Down: unconscious and making death saves.",
+  );
 }
 
 export function lifeSave(uid, roll) {
   roll = Math.round(Number(roll));
-  if (!(roll >= 1 && roll <= 30)) return toast('Enter the d20 result.');
-  if (S.saving) return;                       // ignore a second tap until the first roll is saved
-  S.saving = true; refreshLife();
-  const done = () => setTimeout(() => { S.saving = false; refreshLife(); }, 300);
-  const d = deathOf(uid) || { s: 0, f: 0 }, hp = phpOf(uid);
+  if (!(roll >= 1 && roll <= 30)) return toast("Enter the d20 result.");
+  if (S.saving) return; // ignore a second tap until the first roll is saved
+  S.saving = true;
+  refreshLife();
+  const done = () =>
+    setTimeout(() => {
+      S.saving = false;
+      refreshLife();
+    }, 300);
+  const d = deathOf(uid) || { s: 0, f: 0 },
+    hp = phpOf(uid);
   let p;
-  if (roll === 20) p = setLife(uid, hp ? hpObj(1, hp.max, hp.temp) : undefined, null, '🎲 Natural 20! Back up with 1 HP.');
-  else if (roll === 1) p = addFailures(uid, 2, '🎲 Rolled a 1', 1);
+  if (roll === 20)
+    p = setLife(
+      uid,
+      hp ? hpObj(1, hp.max, hp.temp) : undefined,
+      null,
+      "🎲 Natural 20! Back up with 1 HP.",
+    );
+  else if (roll === 1) p = addFailures(uid, 2, "🎲 Rolled a 1", 1);
   else if (roll >= 10) {
     const s = (d.s || 0) + 1;
-    p = s >= 3 ? setLife(uid, undefined, { s: 0, f: 0, stable: true, last: roll }, '🎲 Rolled ' + roll + ': third success. Stable!')
-               : setLife(uid, undefined, { s, f: d.f || 0, stable: false, last: roll }, '🎲 Rolled ' + roll + ': success.');
-  } else p = addFailures(uid, 1, '🎲 Rolled ' + roll, roll);
+    p =
+      s >= 3
+        ? setLife(
+            uid,
+            undefined,
+            { s: 0, f: 0, stable: true, last: roll },
+            "🎲 Rolled " + roll + ": third success. Stable!",
+          )
+        : setLife(
+            uid,
+            undefined,
+            { s, f: d.f || 0, stable: false, last: roll },
+            "🎲 Rolled " + roll + ": success.",
+          );
+  } else p = addFailures(uid, 1, "🎲 Rolled " + roll, roll);
   Promise.resolve(p).finally(done);
 }
 
-
 export function lastRollText(n) {
   if (!n) return null;
-  return n === 1 ? '1: two failures' : n >= 10 ? n + ': success' : n + ': failure';
+  return n === 1
+    ? "1: two failures"
+    : n >= 10
+      ? n + ": success"
+      : n + ": failure";
 }
 
-
-export function lifeStabilize(uid) { setLife(uid, undefined, { s: 0, f: 0, stable: true }, who(uid) + (uid === meUid() ? ' are' : ' is') + ' stable.'); }
+export function lifeStabilize(uid) {
+  setLife(
+    uid,
+    undefined,
+    { s: 0, f: 0, stable: true },
+    who(uid) + (uid === meUid() ? " are" : " is") + " stable.",
+  );
+}
 
 export const REVIVALS = [
-  { name: 'Revivify', hp: 'one', desc: 'Died within the last minute. Comes back with 1 HP.' },
-  { name: 'Raise Dead', hp: 'one', desc: 'Dead no longer than 10 days. Comes back with 1 HP and a \u22124 penalty to d20 tests that drops by 1 each Long Rest.' },
-  { name: 'Resurrection', hp: 'full', desc: 'Dead no more than 100 years. Comes back with all HP (also a \u22124 penalty that wears off with Long Rests).' },
-  { name: 'True Resurrection', hp: 'full', desc: 'Dead no longer than 200 years, even without a body. Comes back with all HP.' },
+  {
+    name: "Revivify",
+    hp: "one",
+    desc: "Died within the last minute. Comes back with 1 HP.",
+  },
+  {
+    name: "Raise Dead",
+    hp: "one",
+    desc: "Dead no longer than 10 days. Comes back with 1 HP and a \u22124 penalty to d20 tests that drops by 1 each Long Rest.",
+  },
+  {
+    name: "Resurrection",
+    hp: "full",
+    desc: "Dead no more than 100 years. Comes back with all HP (also a \u22124 penalty that wears off with Long Rests).",
+  },
+  {
+    name: "True Resurrection",
+    hp: "full",
+    desc: "Dead no longer than 200 years, even without a body. Comes back with all HP.",
+  },
 ];
 
 export function lifeRevive(uid, how, label) {
   const hp = phpOf(uid);
   let cur = null;
-  if (hp) cur = how === 'full' ? hp.max : how === 'one' ? 1 : Math.max(1, Math.min(hp.max, Math.round(Number(how)) || 1));
-  const upd = { ['death/' + uid]: null };
-  if (hp) upd['php/' + uid] = hpObj(cur, hp.max, 0);       // temp HP doesn't survive death
-  const ex = condsOf('p_' + uid).exhaustion;
-  if (ex >= 6) upd['conds/p_' + uid + '/exhaustion'] = 5;  // otherwise they'd die again straight away
-  W(upd).then(() => {
-    closeSheet();
-    toast('✨ ' + (label ? label + ': ' : '') + prof(uid).name + ' is alive' + (hp ? ' with ' + cur + ' HP' : '') + '!' + (ex >= 6 ? ' Exhaustion lowered to 5.' : ''));
-  }).catch(quiet);
+  if (hp)
+    cur =
+      how === "full"
+        ? hp.max
+        : how === "one"
+          ? 1
+          : Math.max(1, Math.min(hp.max, Math.round(Number(how)) || 1));
+  const upd = { ["death/" + uid]: null };
+  if (hp) upd["php/" + uid] = hpObj(cur, hp.max, 0); // temp HP doesn't survive death
+  const ex = condsOf("p_" + uid).exhaustion;
+  if (ex >= 6) upd["conds/p_" + uid + "/exhaustion"] = 5; // otherwise they'd die again straight away
+  W(upd)
+    .then(() => {
+      closeSheet();
+      toast(
+        "✨ " +
+          (label ? label + ": " : "") +
+          prof(uid).name +
+          " is alive" +
+          (hp ? " with " + cur + " HP" : "") +
+          "!" +
+          (ex >= 6 ? " Exhaustion lowered to 5." : ""),
+      );
+    })
+    .catch(quiet);
 }
 
 export function reviveSheet(uid) {
-  const hp = phpOf(uid), wrap = h('div');
-  wrap.append(h('p', { class: 'muted', style: 'margin-top:0;font-size:13px' }, 'Pick the spell or effect that brings ' + (uid === meUid() ? 'you' : prof(uid).name) + ' back.'));
-  REVIVALS.forEach(r => wrap.append(h('button', { class: 'cond', style: 'width:100%;margin-bottom:6px', onclick: () => lifeRevive(uid, r.hp, r.name) },
-    h('b', {}, '✨ ' + r.name + (hp ? (r.hp === 'full' ? '  (' + hp.max + ' HP)' : '  (1 HP)') : '')), h('small', {}, r.desc))));
-  const other = h('input', { type: 'number', inputmode: 'numeric', placeholder: hp ? 'HP' : '', 'data-keep': 'rev-' + uid });
-  wrap.append(h('div', { class: 'cond', style: 'margin-bottom:6px' },
-    h('b', {}, '✨ Something else (Wish, Reincarnate, a DM ruling…)'),
-    hp ? h('div', { class: 'row', style: 'margin-top:6px' }, other, h('button', { class: 'btn-gold', style: 'flex:0 0 auto', onclick: () => lifeRevive(uid, other.value || 1, 'Revived') }, 'Revive'))
-       : h('div', { class: 'row', style: 'margin-top:6px' }, h('button', { class: 'btn-gold', onclick: () => lifeRevive(uid, 'one', 'Revived') }, 'Revive'))));
+  const hp = phpOf(uid),
+    wrap = h("div");
+  wrap.append(
+    h(
+      "p",
+      { class: "muted", style: "margin-top:0;font-size:13px" },
+      "Pick the spell or effect that brings " +
+        (uid === meUid() ? "you" : prof(uid).name) +
+        " back.",
+    ),
+  );
+  REVIVALS.forEach((r) =>
+    wrap.append(
+      h(
+        "button",
+        {
+          class: "cond",
+          style: "width:100%;margin-bottom:6px",
+          onclick: () => lifeRevive(uid, r.hp, r.name),
+        },
+        h(
+          "b",
+          {},
+          "✨ " +
+            r.name +
+            (hp
+              ? r.hp === "full"
+                ? "  (" + hp.max + " HP)"
+                : "  (1 HP)"
+              : ""),
+        ),
+        h("small", {}, r.desc),
+      ),
+    ),
+  );
+  const other = h("input", {
+    type: "number",
+    inputmode: "numeric",
+    placeholder: hp ? "HP" : "",
+    "data-keep": "rev-" + uid,
+  });
+  wrap.append(
+    h(
+      "div",
+      { class: "cond", style: "margin-bottom:6px" },
+      h("b", {}, "✨ Something else (Wish, Reincarnate, a DM ruling…)"),
+      hp
+        ? h(
+            "div",
+            { class: "row", style: "margin-top:6px" },
+            other,
+            h(
+              "button",
+              {
+                class: "btn-gold",
+                style: "flex:0 0 auto",
+                onclick: () => lifeRevive(uid, other.value || 1, "Revived"),
+              },
+              "Revive",
+            ),
+          )
+        : h(
+            "div",
+            { class: "row", style: "margin-top:6px" },
+            h(
+              "button",
+              {
+                class: "btn-gold",
+                onclick: () => lifeRevive(uid, "one", "Revived"),
+              },
+              "Revive",
+            ),
+          ),
+    ),
+  );
   return wrap;
 }
-
 
 // HP object with optional temp HP (temp is dropped when it reaches 0)
 
 // temp HP soaks damage first; returns what's left over for real HP
 
-export function pips(n, ch) { return ch.repeat(n) + '○'.repeat(Math.max(0, 3 - n)); }
+export function pips(n, ch) {
+  return ch.repeat(n) + "○".repeat(Math.max(0, 3 - n));
+}
 
 export function dndSummary(uid, showHP) {
-  const st = dndState(uid), d = deathOf(uid) || {}, hp = phpOf(uid);
-  if (st === 'dead') return h('span', { class: 'life bad' }, '💀 Dead');
-  const tmp = hp && hp.temp ? h('span', { class: 'temp' }, ' 🛡️+' + hp.temp) : null;
-  if (st === 'stable') return h('span', { class: 'life' }, '🛌 Stable (0 HP)', tmp);
-  if (st === 'dying' && d.last) return h('span', { class: 'life bad' }, '💀 Dying  ✔' + pips(d.s || 0, '●') + '  ✖' + pips(d.f || 0, '●') + '  (last 🎲' + d.last + ')', tmp);
-  if (st === 'dying') return h('span', { class: 'life bad' }, '💀 Dying  ✔' + pips(d.s || 0, '●') + '  ✖' + pips(d.f || 0, '●'), tmp);
+  const st = dndState(uid),
+    d = deathOf(uid) || {},
+    hp = phpOf(uid);
+  if (st === "dead") return h("span", { class: "life bad" }, "💀 Dead");
+  const tmp =
+    hp && hp.temp ? h("span", { class: "temp" }, " 🛡️+" + hp.temp) : null;
+  if (st === "stable")
+    return h("span", { class: "life" }, "🛌 Stable (0 HP)", tmp);
+  if (st === "dying" && d.last)
+    return h(
+      "span",
+      { class: "life bad" },
+      "💀 Dying  ✔" +
+        pips(d.s || 0, "●") +
+        "  ✖" +
+        pips(d.f || 0, "●") +
+        "  (last 🎲" +
+        d.last +
+        ")",
+      tmp,
+    );
+  if (st === "dying")
+    return h(
+      "span",
+      { class: "life bad" },
+      "💀 Dying  ✔" + pips(d.s || 0, "●") + "  ✖" + pips(d.f || 0, "●"),
+      tmp,
+    );
   if (showHP && hp) {
     const pct = Math.max(0, Math.min(1, hp.cur / hp.max));
-    const bar = h('i', { class: pct <= 0.25 ? 'low' : pct <= 0.5 ? 'mid' : '' }); bar.style.width = (pct * 100) + '%';
-    return h('span', { class: 'life' }, '❤️ ' + hp.cur + ' / ' + hp.max, hp.temp ? h('span', { class: 'temp' }, ' 🛡️+' + hp.temp) : null, h('span', { class: 'hpbar' }, bar));
+    const bar = h("i", {
+      class: pct <= 0.25 ? "low" : pct <= 0.5 ? "mid" : "",
+    });
+    bar.style.width = pct * 100 + "%";
+    return h(
+      "span",
+      { class: "life" },
+      "❤️ " + hp.cur + " / " + hp.max,
+      hp.temp ? h("span", { class: "temp" }, " 🛡️+" + hp.temp) : null,
+      h("span", { class: "hpbar" }, bar),
+    );
   }
   return null;
 }
 
 export function dndPanel(uid) {
-  const hp = phpOf(uid), d = deathOf(uid) || {}, st = dndState(uid), self = uid === meUid();
-  const wrap = h('div', { class: 'status-panel' });
-  const amtId = 'amt-' + uid;
-  const amt = () => Math.round(Number((wrap.querySelector('[data-keep="' + amtId + '"]') || {}).value));
-  const clearAmt = () => { const i = wrap.querySelector('[data-keep="' + amtId + '"]'); if (i) i.value = ''; };
+  const hp = phpOf(uid),
+    d = deathOf(uid) || {},
+    st = dndState(uid),
+    self = uid === meUid();
+  const wrap = h("div", { class: "status-panel" });
+  const amtId = "amt-" + uid;
+  const amt = () =>
+    Math.round(
+      Number((wrap.querySelector('[data-keep="' + amtId + '"]') || {}).value),
+    );
+  const clearAmt = () => {
+    const i = wrap.querySelector('[data-keep="' + amtId + '"]');
+    if (i) i.value = "";
+  };
   // HP line
-  const hpLine = h('div', { class: 'row', style: 'justify-content:space-between;gap:8px' },
-    h('div', { style: 'flex:1' }, hp ? (st === 'ok' ? dndSummary(uid, true) : h('span', { class: 'life' }, (st === 'dead' ? '💀 ' : '❤️ ') + hp.cur + ' / ' + hp.max, hp.temp ? h('span', { class: 'temp' }, ' 🛡️+' + hp.temp) : null)) : h('span', { class: 'muted', style: 'font-size:13px' }, 'HP not tracked in the app')),
-    h('button', { class: 'btn-small btn-ghost', style: 'flex:0 0 auto', onclick: () => lifeSetHP(uid) }, hp ? 'Edit HP' : 'Track HP'));
+  const hpLine = h(
+    "div",
+    { class: "row", style: "justify-content:space-between;gap:8px" },
+    h(
+      "div",
+      { style: "flex:1" },
+      hp
+        ? st === "ok"
+          ? dndSummary(uid, true)
+          : h(
+              "span",
+              { class: "life" },
+              (st === "dead" ? "💀 " : "❤️ ") + hp.cur + " / " + hp.max,
+              hp.temp ? h("span", { class: "temp" }, " 🛡️+" + hp.temp) : null,
+            )
+        : h(
+            "span",
+            { class: "muted", style: "font-size:13px" },
+            "HP not tracked in the app",
+          ),
+    ),
+    h(
+      "button",
+      {
+        class: "btn-small btn-ghost",
+        style: "flex:0 0 auto",
+        onclick: () => lifeSetHP(uid),
+      },
+      hp ? "Edit HP" : "Track HP",
+    ),
+  );
   wrap.append(hpLine);
 
-  if (st === 'dead') {
-    wrap.append(h('div', { class: 'deathbox dead' }, h('b', {}, '💀 ' + (self ? 'Your character has died' : prof(uid).name + ' has died')),
-      h('div', { class: 'muted', style: 'font-size:13px' }, 'Only revival magic can bring them back. When someone casts it, tap Revive.')));
-    if (isDM() || self) wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-green', onclick: () => openSheet('Bring ' + (self ? 'yourself' : prof(uid).name) + ' back', () => reviveSheet(uid)) }, '✨ Revive (Revivify, Raise Dead…)')));
-    if (self) wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-gold', onclick: () => openCharacter(true) }, '🆕 Create a new character')));
-  } else if (st === 'dying' || st === 'stable') {
-    const box = h('div', { class: 'deathbox' + (st === 'stable' ? ' stable' : '') });
-    box.append(h('b', {}, st === 'stable' ? '🛌 Stable: unconscious at 0 HP, but not dying' : '💀 Death saving throws'));
-    if (st === 'dying') {
-      box.append(h('div', { class: 'pips' }, h('span', { class: 'ok' }, 'Successes ' + pips(d.s || 0, '●')), h('span', { class: 'bad' }, 'Failures ' + pips(d.f || 0, '●'))));
-      if (d.last) box.append(h('div', { class: 'lastroll' + (d.last >= 10 ? ' ok' : ' bad') }, 'Last roll 🎲 ' + lastRollText(d.last)));
-      box.append(h('div', { class: 'muted', style: 'font-size:12px' }, 'Roll at the start of each turn: 10+ success, 9 or less failure. 1 = two failures, 20 = back up with 1 HP.'));
-      const rollIn = h('input', { type: 'number', inputmode: 'numeric', min: '1', max: '20', placeholder: 'd20', 'data-keep': 'save-' + uid });
-      box.append(h('div', { class: 'row', style: 'margin-top:8px' },
-        h('button', { class: 'btn-gold', disabled: !!S.saving, onclick: () => lifeSave(uid, rollDie(20)) }, S.saving ? 'Rolling…' : '🎲 Roll for me'),
-        rollIn,
-        h('button', { style: 'flex:0 0 auto', onclick: () => { lifeSave(uid, rollIn.value); rollIn.value = ''; } }, 'Enter')));
+  if (st === "dead") {
+    wrap.append(
+      h(
+        "div",
+        { class: "deathbox dead" },
+        h(
+          "b",
+          {},
+          "💀 " +
+            (self ? "Your character has died" : prof(uid).name + " has died"),
+        ),
+        h(
+          "div",
+          { class: "muted", style: "font-size:13px" },
+          "Only revival magic can bring them back. When someone casts it, tap Revive.",
+        ),
+      ),
+    );
+    if (isDM() || self)
+      wrap.append(
+        h(
+          "div",
+          { class: "actions" },
+          h(
+            "button",
+            {
+              class: "btn-green",
+              onclick: () =>
+                openSheet(
+                  "Bring " + (self ? "yourself" : prof(uid).name) + " back",
+                  () => reviveSheet(uid),
+                ),
+            },
+            "✨ Revive (Revivify, Raise Dead…)",
+          ),
+        ),
+      );
+    if (self)
+      wrap.append(
+        h(
+          "div",
+          { class: "actions" },
+          h(
+            "button",
+            { class: "btn-gold", onclick: () => openCharacter(true) },
+            "🆕 Create a new character",
+          ),
+        ),
+      );
+  } else if (st === "dying" || st === "stable") {
+    const box = h("div", {
+      class: "deathbox" + (st === "stable" ? " stable" : ""),
+    });
+    box.append(
+      h(
+        "b",
+        {},
+        st === "stable"
+          ? "🛌 Stable: unconscious at 0 HP, but not dying"
+          : "💀 Death saving throws",
+      ),
+    );
+    if (st === "dying") {
+      box.append(
+        h(
+          "div",
+          { class: "pips" },
+          h("span", { class: "ok" }, "Successes " + pips(d.s || 0, "●")),
+          h("span", { class: "bad" }, "Failures " + pips(d.f || 0, "●")),
+        ),
+      );
+      if (d.last)
+        box.append(
+          h(
+            "div",
+            { class: "lastroll" + (d.last >= 10 ? " ok" : " bad") },
+            "Last roll 🎲 " + lastRollText(d.last),
+          ),
+        );
+      box.append(
+        h(
+          "div",
+          { class: "muted", style: "font-size:12px" },
+          "Roll at the start of each turn: 10+ success, 9 or less failure. 1 = two failures, 20 = back up with 1 HP.",
+        ),
+      );
+      const rollIn = h("input", {
+        type: "number",
+        inputmode: "numeric",
+        min: "1",
+        max: "20",
+        placeholder: "d20",
+        "data-keep": "save-" + uid,
+      });
+      box.append(
+        h(
+          "div",
+          { class: "row", style: "margin-top:8px" },
+          h(
+            "button",
+            {
+              class: "btn-gold",
+              disabled: !!S.saving,
+              onclick: () => lifeSave(uid, rollDie(20)),
+            },
+            S.saving ? "Rolling…" : "🎲 Roll for me",
+          ),
+          rollIn,
+          h(
+            "button",
+            {
+              style: "flex:0 0 auto",
+              onclick: () => {
+                lifeSave(uid, rollIn.value);
+                rollIn.value = "";
+              },
+            },
+            "Enter",
+          ),
+        ),
+      );
     }
-    box.append(h('div', { class: 'actions' },
-      h('button', { class: 'btn-small', onclick: () => addFailures(uid, 1, 'Damage while down') }, 'Took damage (+1 ✖)'),
-      h('button', { class: 'btn-small', onclick: () => addFailures(uid, 2, 'Critical hit while down') }, 'Critical hit (+2 ✖)')));
-    box.append(h('div', { class: 'actions' },
-      st === 'dying' ? h('button', { class: 'btn-small', onclick: () => lifeStabilize(uid) }, 'Stabilized') : null,
-      hp ? null : h('button', { class: 'btn-small btn-green', onclick: () => lifeHeal(uid, 1) }, 'Healed: back up')));
+    box.append(
+      h(
+        "div",
+        { class: "actions" },
+        h(
+          "button",
+          {
+            class: "btn-small",
+            onclick: () => addFailures(uid, 1, "Damage while down"),
+          },
+          "Took damage (+1 ✖)",
+        ),
+        h(
+          "button",
+          {
+            class: "btn-small",
+            onclick: () => addFailures(uid, 2, "Critical hit while down"),
+          },
+          "Critical hit (+2 ✖)",
+        ),
+      ),
+    );
+    box.append(
+      h(
+        "div",
+        { class: "actions" },
+        st === "dying"
+          ? h(
+              "button",
+              { class: "btn-small", onclick: () => lifeStabilize(uid) },
+              "Stabilized",
+            )
+          : null,
+        hp
+          ? null
+          : h(
+              "button",
+              { class: "btn-small btn-green", onclick: () => lifeHeal(uid, 1) },
+              "Healed: back up",
+            ),
+      ),
+    );
     wrap.append(box);
-    if (hp) wrap.append(h('div', { class: 'row', style: 'margin-top:8px' },
-      h('input', { type: 'number', inputmode: 'numeric', placeholder: 'Amount', 'data-keep': amtId }),
-      h('button', { class: 'btn-green', style: 'flex:0 0 auto', onclick: () => { lifeHeal(uid, amt()); clearAmt(); } }, 'Heal'),
-      h('button', { style: 'flex:0 0 auto', onclick: () => { lifeTemp(uid, amt()); clearAmt(); } }, '🛡️ Temp')));
-    if (isDM()) wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small btn-ghost', onclick: ev => confirmTap(ev.currentTarget, 'Tap again: mark dead', () => setLife(uid, undefined, { dead: true }, prof(uid).name + ' has died.')) }, 'Mark as dead')));
+    if (hp)
+      wrap.append(
+        h(
+          "div",
+          { class: "row", style: "margin-top:8px" },
+          h("input", {
+            type: "number",
+            inputmode: "numeric",
+            placeholder: "Amount",
+            "data-keep": amtId,
+          }),
+          h(
+            "button",
+            {
+              class: "btn-green",
+              style: "flex:0 0 auto",
+              onclick: () => {
+                lifeHeal(uid, amt());
+                clearAmt();
+              },
+            },
+            "Heal",
+          ),
+          h(
+            "button",
+            {
+              style: "flex:0 0 auto",
+              onclick: () => {
+                lifeTemp(uid, amt());
+                clearAmt();
+              },
+            },
+            "🛡️ Temp",
+          ),
+        ),
+      );
+    if (isDM())
+      wrap.append(
+        h(
+          "div",
+          { class: "actions" },
+          h(
+            "button",
+            {
+              class: "btn-small btn-ghost",
+              onclick: (ev) =>
+                confirmTap(ev.currentTarget, "Tap again: mark dead", () =>
+                  setLife(
+                    uid,
+                    undefined,
+                    { dead: true },
+                    prof(uid).name + " has died.",
+                  ),
+                ),
+            },
+            "Mark as dead",
+          ),
+        ),
+      );
   } else {
-    if (hp) wrap.append(h('div', { class: 'row', style: 'margin-top:8px' },
-      h('input', { type: 'number', inputmode: 'numeric', placeholder: 'Amount', 'data-keep': amtId }),
-      h('button', { class: 'btn-red', style: 'flex:0 0 auto', onclick: () => { lifeDamage(uid, amt(), false); clearAmt(); } }, 'Damage'),
-      h('button', { class: 'btn-green', style: 'flex:0 0 auto', onclick: () => { lifeHeal(uid, amt()); clearAmt(); } }, 'Heal')));
-    if (hp) wrap.append(h('div', { class: 'actions' },
-      h('button', { class: 'btn-small', onclick: () => { lifeTemp(uid, amt()); clearAmt(); } }, '🛡️ Set temp HP'),
-      hp.temp ? h('button', { class: 'btn-small btn-ghost', onclick: () => lifeTemp(uid, 0) }, 'Remove temp HP') : null));
-    wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small btn-ghost', onclick: () => lifeDown(uid) }, self ? '💀 I’m down (0 HP)' : '💀 Down (0 HP)')));
+    if (hp)
+      wrap.append(
+        h(
+          "div",
+          { class: "row", style: "margin-top:8px" },
+          h("input", {
+            type: "number",
+            inputmode: "numeric",
+            placeholder: "Amount",
+            "data-keep": amtId,
+          }),
+          h(
+            "button",
+            {
+              class: "btn-red",
+              style: "flex:0 0 auto",
+              onclick: () => {
+                lifeDamage(uid, amt(), false);
+                clearAmt();
+              },
+            },
+            "Damage",
+          ),
+          h(
+            "button",
+            {
+              class: "btn-green",
+              style: "flex:0 0 auto",
+              onclick: () => {
+                lifeHeal(uid, amt());
+                clearAmt();
+              },
+            },
+            "Heal",
+          ),
+        ),
+      );
+    if (hp)
+      wrap.append(
+        h(
+          "div",
+          { class: "actions" },
+          h(
+            "button",
+            {
+              class: "btn-small",
+              onclick: () => {
+                lifeTemp(uid, amt());
+                clearAmt();
+              },
+            },
+            "🛡️ Set temp HP",
+          ),
+          hp.temp
+            ? h(
+                "button",
+                {
+                  class: "btn-small btn-ghost",
+                  onclick: () => lifeTemp(uid, 0),
+                },
+                "Remove temp HP",
+              )
+            : null,
+        ),
+      );
+    wrap.append(
+      h(
+        "div",
+        { class: "actions" },
+        h(
+          "button",
+          { class: "btn-small btn-ghost", onclick: () => lifeDown(uid) },
+          self ? "💀 I’m down (0 HP)" : "💀 Down (0 HP)",
+        ),
+      ),
+    );
   }
-  const cb = concBox('p_' + uid); if (cb) wrap.append(cb);
-  const chips = condChips('p_' + uid, canEditConds('p_' + uid), prof(uid).name);
-  if (chips) wrap.append(h('div', { style: 'margin-top:8px' }, chips));
-  if (st !== 'dead' && canEditConds('p_' + uid)) {
-    const used = !!(R().react || {})['p_' + uid];
-    wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small' + (used ? '' : ' btn-ghost'), onclick: () => toggleReaction('p_' + uid) }, used ? '⤾ Reaction used (tap to undo)' : '⤾ Use my reaction')));
+  const cb = concBox("p_" + uid);
+  if (cb) wrap.append(cb);
+  const chips = condChips("p_" + uid, canEditConds("p_" + uid), prof(uid).name);
+  if (chips) wrap.append(h("div", { style: "margin-top:8px" }, chips));
+  if (st !== "dead" && canEditConds("p_" + uid)) {
+    const used = !!(R().react || {})["p_" + uid];
+    wrap.append(
+      h(
+        "div",
+        { class: "actions" },
+        h(
+          "button",
+          {
+            class: "btn-small" + (used ? "" : " btn-ghost"),
+            onclick: () => toggleReaction("p_" + uid),
+          },
+          used ? "⤾ Reaction used (tap to undo)" : "⤾ Use my reaction",
+        ),
+      ),
+    );
   }
   return wrap;
 }
 
 export const dnd5e = {
-  id: 'dnd5e',
-    name: 'D&D 5e', gm: 'DM', turn: 'initiative', hpName: 'HP', initLabel: 'Initiative',
-    features: { concentration: true, legendary: true, lair: true, reaction: true, rollBonus: true },
-    conds: null, // uses the D&D list defined with the death-save rules
+  id: "dnd5e",
+  name: "D&D 5e",
+  gm: "DM",
+  turn: "initiative",
+  hpName: "HP",
+  initLabel: "Initiative",
+  features: {
+    concentration: true,
+    legendary: true,
+    lair: true,
+    reaction: true,
+    rollBonus: true,
+  },
+  conds: null, // uses the D&D list defined with the death-save rules
   conds: [...CONDITIONS, { ...EXHAUSTION, max: 6, deathAt: 6 }],
   health: {
-    state: dndState, summary: dndSummary, panel: dndPanel, phrase: dndPhrase,
-    turnBanner: st => st === 'dying' ? '💀 Your turn: roll a death saving throw' : st === 'dead' ? '💀 Your character has died' : st === 'stable' ? '🛌 Your turn: you\u2019re stable but unconscious' : '⚔️ It\u2019s your turn!',
+    state: dndState,
+    summary: dndSummary,
+    panel: dndPanel,
+    phrase: dndPhrase,
+    turnBanner: (st) =>
+      st === "dying"
+        ? "💀 Your turn: roll a death saving throw"
+        : st === "dead"
+          ? "💀 Your character has died"
+          : st === "stable"
+            ? "🛌 Your turn: you\u2019re stable but unconscious"
+            : "⚔️ It\u2019s your turn!",
     zeroDeath: () => ({ s: 0, f: 0 }),
   },
 };

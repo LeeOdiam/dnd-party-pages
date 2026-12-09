@@ -2,6 +2,15 @@
   "name": "party-queue-tools",
   "private": true,
   "description": "Developer tools (not needed to run the app)",
-  "dependencies": { "acorn": "^8.12.0" },
-  "scripts": { "imports": "node fix-imports.js" }
+  "dependencies": {
+    "acorn": "^8.12.0"
+  },
+  "scripts": {
+    "imports": "node fix-imports.js",
+    "format": "prettier --write --ignore-path ../.prettierignore ..",
+    "check": "node fix-imports.js --check && prettier --check --ignore-path ../.prettierignore .."
+  },
+  "devDependencies": {
+    "prettier": "^3.10.2"
+  }
 }

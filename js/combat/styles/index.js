@@ -29,14 +29,24 @@
                                      needRoll: message if the roll box must be filled, fixedZero: enemies don't roll
      enemyHint()                     help text under the add-enemy form (HTML), or null for the default
    } */
-import { declareStyle } from './declare.js';
-import { fastslowStyle } from './fastslow.js';
-import { initiativeStyle } from './initiative.js';
-import { spotlightStyle } from './spotlight.js';
-import { statStyle } from './stat.js';
-import { SYS } from '../../systems/index.js';
+import { declareStyle } from "./declare.js";
+import { fastslowStyle } from "./fastslow.js";
+import { initiativeStyle } from "./initiative.js";
+import { spotlightStyle } from "./spotlight.js";
+import { statStyle } from "./stat.js";
+import { SYS } from "../../systems/index.js";
 
 let ALL_STYLES = null;
-export const styles = () => ALL_STYLES || (ALL_STYLES = Object.fromEntries([initiativeStyle, statStyle, fastslowStyle, declareStyle, spotlightStyle].map(s => [s.id, s])));
+export const styles = () =>
+  ALL_STYLES ||
+  (ALL_STYLES = Object.fromEntries(
+    [
+      initiativeStyle,
+      statStyle,
+      fastslowStyle,
+      declareStyle,
+      spotlightStyle,
+    ].map((s) => [s.id, s]),
+  ));
 export const style = () => styles()[SYS().turn] || styles().initiative;
 export const rollMode = () => style().usesRolls;

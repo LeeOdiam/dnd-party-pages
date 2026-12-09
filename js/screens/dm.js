@@ -1,78 +1,140 @@
 /* The DM screen. */
-import { renderHidden } from '../combat/enemies.js';
-import { initList } from '../combat/order.js';
-import { style } from '../combat/styles/index.js';
-import { condChips } from '../conditions/conditions.js';
-import { $, $$, avatar, confirmTap, h, openSheet } from '../core/dom.js';
-import { renderLog } from '../core/log.js';
-import { R, S, inUids, isOwner, meUid, prof, queue } from '../core/state.js';
-import { renderUndo } from '../core/undo.js';
-import { kick } from '../rooms/admin.js';
-import { renderLock, renderOwnerCard, renderPendingCards } from './owner.js';
-import { renderQueueList } from './queue.js';
-import { renderConn } from './router.js';
-import { renderInitList } from './turn-list.js';
-import { feature } from '../systems/index.js';
-import { lifeState, lifeSummary, statusPanel } from '../systems/life.js';
+import { renderHidden } from "../combat/enemies.js";
+import { initList } from "../combat/order.js";
+import { style } from "../combat/styles/index.js";
+import { condChips } from "../conditions/conditions.js";
+import { $, $$, avatar, confirmTap, h, openSheet } from "../core/dom.js";
+import { renderLog } from "../core/log.js";
+import { R, S, inUids, isOwner, meUid, prof, queue } from "../core/state.js";
+import { renderUndo } from "../core/undo.js";
+import { kick } from "../rooms/admin.js";
+import { renderLock, renderOwnerCard, renderPendingCards } from "./owner.js";
+import { renderQueueList } from "./queue.js";
+import { renderConn } from "./router.js";
+import { renderInitList } from "./turn-list.js";
+import { feature } from "../systems/index.js";
+import { lifeState, lifeSummary, statusPanel } from "../systems/life.js";
 
 export function renderDM() {
   const I = R().init || {};
-  $('#dCode').textContent = S.code;
-  $('#dName').textContent = S.meta.name || '';
-  renderPendingCards($('#dPending'));
+  $("#dCode").textContent = S.code;
+  $("#dName").textContent = S.meta.name || "";
+  renderPendingCards($("#dPending"));
   const q = queue();
-  $('#dQCount').textContent = q.length + ' waiting';
-  renderQueueList($('#dQueue'));
-  const st = style(), ef = st.enemyForm || {};
-  $('#dRound').textContent = st.roundText ? st.roundText(I, true) : I.active ? 'Round ' + (I.round || 1) : (I.rollcall ? 'Waiting for ' + st.waitingText : '');
-  $('#dInitTitle').textContent = st.title;
-  $('#dReorder').classList.toggle('hide', !st.usesRolls);
-  $('#dAsk').classList.toggle('hide', !st.askLabel);
-  if (st.askLabel) $('#dAsk').textContent = st.askLabel;
-  $('#dLair').classList.toggle('hide', !feature('lair'));
+  $("#dQCount").textContent = q.length + " waiting";
+  renderQueueList($("#dQueue"));
+  const st = style(),
+    ef = st.enemyForm || {};
+  $("#dRound").textContent = st.roundText
+    ? st.roundText(I, true)
+    : I.active
+      ? "Round " + (I.round || 1)
+      : I.rollcall
+        ? "Waiting for " + st.waitingText
+        : "";
+  $("#dInitTitle").textContent = st.title;
+  $("#dReorder").classList.toggle("hide", !st.usesRolls);
+  $("#dAsk").classList.toggle("hide", !st.askLabel);
+  if (st.askLabel) $("#dAsk").textContent = st.askLabel;
+  $("#dLair").classList.toggle("hide", !feature("lair"));
   // add-enemy form: only the inputs this turn style uses
-  $('#eBossWrap').classList.toggle('hide', !ef.boss);
-  $('#eRel').classList.toggle('hide', !ef.rel);
-  $('#eBonus').classList.toggle('hide', !ef.bonus);
-  if (ef.bonus) $('#eBonus').placeholder = ef.bonus;
-  $('#eRoll').classList.toggle('hide', !ef.roll);
-  if (ef.roll) $('#eRoll').placeholder = ef.roll;
-  if (!S.eHintDefault) S.eHintDefault = $('#eHint').innerHTML;
-  $('#eHint').innerHTML = (st.enemyHint && st.enemyHint()) || S.eHintDefault;
-  renderInitList($('#dInit'), { dm: true });
+  $("#eBossWrap").classList.toggle("hide", !ef.boss);
+  $("#eRel").classList.toggle("hide", !ef.rel);
+  $("#eBonus").classList.toggle("hide", !ef.bonus);
+  if (ef.bonus) $("#eBonus").placeholder = ef.bonus;
+  $("#eRoll").classList.toggle("hide", !ef.roll);
+  if (ef.roll) $("#eRoll").placeholder = ef.roll;
+  if (!S.eHintDefault) S.eHintDefault = $("#eHint").innerHTML;
+  $("#eHint").innerHTML = (st.enemyHint && st.enemyHint()) || S.eHintDefault;
+  renderInitList($("#dInit"), { dm: true });
   renderHidden();
   const list = initList();
-  $('#dStart').classList.toggle('hide', !!I.active);
-  $('#dEnd').classList.toggle('hide', !I.active && !list.length);
+  $("#dStart").classList.toggle("hide", !!I.active);
+  $("#dEnd").classList.toggle("hide", !I.active && !list.length);
   // the turn style can change the Next / Back buttons (e.g. Cosmere waits for everyone's pick)
   const c = (st.dmControls && st.dmControls(I)) || {};
-  $('#dTurn').textContent = c.next || 'Next turn ▶';
-  $('#dTurn').disabled = !list.length || !!c.nextDisabled;
-  $('#dPrev').classList.toggle('hide', c.prev === false);
-  $('#dPrev').disabled = !I.active || !!c.prevDisabled;
-  if (c.round) $('#dRound').textContent = c.round;
-  $('#dPicking').replaceChildren(...(c.panel ? [c.panel] : []));
-  const uids = inUids().filter(u => u !== meUid());
-  $('#dPCount').textContent = uids.filter(u => prof(u).online).length + ' / ' + uids.length + ' online';
-  const pl = $('#dPlayers'); pl.replaceChildren();
-  if (!uids.length) pl.append(h('div', { class: 'empty' }, 'No players yet. Share the room code.'));
+  $("#dTurn").textContent = c.next || "Next turn ▶";
+  $("#dTurn").disabled = !list.length || !!c.nextDisabled;
+  $("#dPrev").classList.toggle("hide", c.prev === false);
+  $("#dPrev").disabled = !I.active || !!c.prevDisabled;
+  if (c.round) $("#dRound").textContent = c.round;
+  $("#dPicking").replaceChildren(...(c.panel ? [c.panel] : []));
+  const uids = inUids().filter((u) => u !== meUid());
+  $("#dPCount").textContent =
+    uids.filter((u) => prof(u).online).length + " / " + uids.length + " online";
+  const pl = $("#dPlayers");
+  pl.replaceChildren();
+  if (!uids.length)
+    pl.append(
+      h("div", { class: "empty" }, "No players yet. Share the room code."),
+    );
   const rolls = R().rolls || {};
-  uids.forEach(u => {
+  uids.forEach((u) => {
     const p = prof(u);
-    const nm = h('div', { class: 'name', style: 'cursor:pointer', onclick: () => openSheet(p.name, () => statusPanel(u)) }, p.name, S.meta.owner === u ? h('span', { class: 'tag' }, 'owner') : null, lifeSummary(u, true),
-      typeof rolls[u] === 'number' ? h('span', { class: 'life' }, '🎲 Rolled ' + rolls[u]) : (I.rollcall ? h('span', { class: 'life' }, '🎲 No roll yet') : null),
-      condChips('p_' + u, false));
-    pl.append(h('div', { class: 'item' + (p.online ? '' : ' offline') + (lifeState(u) === 'dead' ? ' dead' : '') },
-      h('span', { class: 'dot' + (p.online ? ' on' : '') }), avatar(p.av, 36),
-      nm,
-      h('button', { class: 'iconbtn', title: 'HP, death saves and conditions', onclick: () => openSheet(p.name, () => statusPanel(u)) }, '❤️'),
-      S.meta.owner === u ? null : h('button', { class: 'iconbtn', title: 'Remove player', onclick: ev => confirmTap(ev.currentTarget, 'Sure?', () => kick(u)) }, '✕')));
+    const nm = h(
+      "div",
+      {
+        class: "name",
+        style: "cursor:pointer",
+        onclick: () => openSheet(p.name, () => statusPanel(u)),
+      },
+      p.name,
+      S.meta.owner === u ? h("span", { class: "tag" }, "owner") : null,
+      lifeSummary(u, true),
+      typeof rolls[u] === "number"
+        ? h("span", { class: "life" }, "🎲 Rolled " + rolls[u])
+        : I.rollcall
+          ? h("span", { class: "life" }, "🎲 No roll yet")
+          : null,
+      condChips("p_" + u, false),
+    );
+    pl.append(
+      h(
+        "div",
+        {
+          class:
+            "item" +
+            (p.online ? "" : " offline") +
+            (lifeState(u) === "dead" ? " dead" : ""),
+        },
+        h("span", { class: "dot" + (p.online ? " on" : "") }),
+        avatar(p.av, 36),
+        nm,
+        h(
+          "button",
+          {
+            class: "iconbtn",
+            title: "HP, death saves and conditions",
+            onclick: () => openSheet(p.name, () => statusPanel(u)),
+          },
+          "❤️",
+        ),
+        S.meta.owner === u
+          ? null
+          : h(
+              "button",
+              {
+                class: "iconbtn",
+                title: "Remove player",
+                onclick: (ev) =>
+                  confirmTap(ev.currentTarget, "Sure?", () => kick(u)),
+              },
+              "✕",
+            ),
+      ),
+    );
   });
-  renderOwnerCard(); renderLock(); renderConn();
-  $$('#dm [data-log]').forEach(renderLog);
-  $$('#dm [data-leavecampaign]').forEach(x => x.classList.toggle('hide', isOwner()));
+  renderOwnerCard();
+  renderLock();
+  renderConn();
+  $$("#dm [data-log]").forEach(renderLog);
+  $$("#dm [data-leavecampaign]").forEach((x) =>
+    x.classList.toggle("hide", isOwner()),
+  );
   renderUndo();
   const ph = !!(R().settings || {}).partyHP;
-  $('#dPartyHP').textContent = ph ? '❤️ Party sees HP' : '❤️ HP hidden';
-  $('#dPartyHP').title = ph ? 'Players can see each other\u2019s HP. Tap to hide.' : 'Only you see players\u2019 HP. Tap to share it with the party.';
+  $("#dPartyHP").textContent = ph ? "❤️ Party sees HP" : "❤️ HP hidden";
+  $("#dPartyHP").title = ph
+    ? "Players can see each other\u2019s HP. Tap to hide."
+    : "Only you see players\u2019 HP. Tap to share it with the party.";
 }

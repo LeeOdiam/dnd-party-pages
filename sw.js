@@ -4,83 +4,128 @@
      so changes arrive straight away. The cached copies are used when offline.
    - If you change any other file (icons, firebase.js), bump VERSION so phones fetch the new copy.
    - If you add a new file under js/, add it to APP_FILES too (so it works offline). */
-const VERSION = 'pq-fb-v9';
+const VERSION = "pq-fb-v11";
 const APP_FILES = [
-  './js/combat/encounters.js',
-  './js/combat/enemies.js',
-  './js/combat/order.js',
-  './js/combat/styles/common.js',
-  './js/combat/styles/declare.js',
-  './js/combat/styles/fastslow.js',
-  './js/combat/styles/index.js',
-  './js/combat/styles/initiative.js',
-  './js/combat/styles/spotlight.js',
-  './js/combat/styles/stat.js',
-  './js/combat/turns.js',
-  './js/conditions/conditions.js',
-  './js/core/backend.js',
-  './js/core/constants.js',
-  './js/core/db.js',
-  './js/core/dom.js',
-  './js/core/log.js',
-  './js/core/schema.js',
-  './js/core/state.js',
-  './js/core/undo.js',
-  './js/core/util.js',
-  './js/main.js',
-  './js/rooms/accounts.js',
-  './js/rooms/admin.js',
-  './js/rooms/character.js',
-  './js/rooms/room.js',
-  './js/screens/dm.js',
-  './js/screens/home.js',
-  './js/screens/lobby.js',
-  './js/screens/owner.js',
-  './js/screens/player.js',
-  './js/screens/profile.js',
-  './js/screens/queue.js',
-  './js/screens/router.js',
-  './js/screens/turn-list.js',
-  './js/systems/coc7.js',
-  './js/systems/cosmere.js',
-  './js/systems/cpred.js',
-  './js/systems/daggerheart.js',
-  './js/systems/dnd5e.js',
-  './js/systems/hp.js',
-  './js/systems/index.js',
-  './js/systems/life.js',
-  './js/systems/pf2e.js',
-  './js/systems/stats.js',
-  './js/systems/vtm5.js',
-  './js/systems/widgets.js',
-  './js/test-hook.js',
-  './css/app.css',
+  "./js/combat/encounters.js",
+  "./js/combat/enemies.js",
+  "./js/combat/order.js",
+  "./js/combat/styles/common.js",
+  "./js/combat/styles/declare.js",
+  "./js/combat/styles/fastslow.js",
+  "./js/combat/styles/index.js",
+  "./js/combat/styles/initiative.js",
+  "./js/combat/styles/spotlight.js",
+  "./js/combat/styles/stat.js",
+  "./js/combat/turns.js",
+  "./js/conditions/conditions.js",
+  "./js/core/backend.js",
+  "./js/core/constants.js",
+  "./js/core/db.js",
+  "./js/core/dom.js",
+  "./js/core/log.js",
+  "./js/core/schema.js",
+  "./js/core/state.js",
+  "./js/core/undo.js",
+  "./js/core/util.js",
+  "./js/main.js",
+  "./js/rooms/accounts.js",
+  "./js/rooms/admin.js",
+  "./js/rooms/character.js",
+  "./js/rooms/room.js",
+  "./js/screens/dm.js",
+  "./js/screens/home.js",
+  "./js/screens/lobby.js",
+  "./js/screens/owner.js",
+  "./js/screens/player.js",
+  "./js/screens/profile.js",
+  "./js/screens/queue.js",
+  "./js/screens/router.js",
+  "./js/screens/turn-list.js",
+  "./js/systems/coc7.js",
+  "./js/systems/cosmere.js",
+  "./js/systems/cpred.js",
+  "./js/systems/daggerheart.js",
+  "./js/systems/dnd5e.js",
+  "./js/systems/hp.js",
+  "./js/systems/index.js",
+  "./js/systems/life.js",
+  "./js/systems/pf2e.js",
+  "./js/systems/stats.js",
+  "./js/systems/vtm5.js",
+  "./js/systems/widgets.js",
+  "./js/test-hook.js",
+  "./css/app.css",
 ];
-const FILES = ['./', './index.html', './config.js', './firebase.js', './manifest.json',
-  './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon.png', ...APP_FILES];
-const FRESH = ['index.html', 'config.js'];
-const FRESH_DIRS = ['/js/', '/css/'];
+const FILES = [
+  "./",
+  "./index.html",
+  "./config.js",
+  "./firebase.js",
+  "./manifest.json",
+  "./icon-192.png",
+  "./icon-512.png",
+  "./icon-maskable-512.png",
+  "./apple-touch-icon.png",
+  "./favicon.png",
+  ...APP_FILES,
+];
+const FRESH = ["index.html", "config.js"];
+const FRESH_DIRS = ["/js/", "/css/"];
 
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+self.addEventListener("install", (e) => {
+  e.waitUntil(
+    caches
+      .open(VERSION)
+      .then((c) => c.addAll(FILES))
+      .then(() => self.skipWaiting()),
+  );
 });
-self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+self.addEventListener("activate", (e) => {
+  e.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  );
 });
-self.addEventListener('fetch', e => {
-  const req = e.request, url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== self.location.origin) return; // Firebase traffic is left alone
-  const fresh = req.mode === 'navigate' || FRESH.some(f => url.pathname.endsWith('/' + f)) || FRESH_DIRS.some(d => url.pathname.includes(d));
+self.addEventListener("fetch", (e) => {
+  const req = e.request,
+    url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== self.location.origin) return; // Firebase traffic is left alone
+  const fresh =
+    req.mode === "navigate" ||
+    FRESH.some((f) => url.pathname.endsWith("/" + f)) ||
+    FRESH_DIRS.some((d) => url.pathname.includes(d));
   if (fresh) {
-    const key = req.mode === 'navigate' ? './index.html' : req;
-    e.respondWith(fetch(req).then(res => {
-      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(key, copy)); }
-      return res;
-    }).catch(() => caches.match(key, { ignoreSearch: true })));
+    const key = req.mode === "navigate" ? "./index.html" : req;
+    e.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put(key, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(key, { ignoreSearch: true })),
+    );
     return;
   }
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(res => {
-    if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
-    return res;
-  })));
+  e.respondWith(
+    caches.match(req, { ignoreSearch: true }).then(
+      (hit) =>
+        hit ||
+        fetch(req).then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put(req, copy));
+          }
+          return res;
+        }),
+    ),
+  );
 });

@@ -1,293 +1,572 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#16121f">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Party Queue">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Party Queue</title>
-<link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/png" href="favicon.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="config.js"></script>
-<script src="firebase.js"></script>
-<link rel="stylesheet" href="css/app.css">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#16121f" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Party Queue" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <title>Party Queue</title>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <script src="config.js"></script>
+    <script src="firebase.js"></script>
+    <link rel="stylesheet" href="css/app.css" />
+  </head>
+  <body>
+    <!-- HOME -->
+    <section id="home" class="screen">
+      <h1>🎲 Party Queue</h1>
+      <p class="sub" id="homeSub">
+        Question queue &amp; initiative tracker for your table
+      </p>
+      <div class="banner warn" id="homeMsg"></div>
+      <div id="myRooms"></div>
+      <button class="btn-gold btn-big" id="btnJoin">
+        Join a game with a code
+      </button>
+      <button class="btn-big" id="btnHost">Create a room (host)</button>
+      <button class="btn-ghost btn-big hide" id="btnHosts">
+        👑 Manage hosts
+      </button>
+      <p class="muted center hide" style="font-size: 13px" id="ownerLine"></p>
+      <button class="btn-ghost btn-big hide" id="btnInstall">
+        📲 Install the app
+      </button>
+      <p
+        class="muted center hide"
+        style="font-size: 13px; margin-top: 20px"
+        id="installTip"
+      ></p>
+    </section>
 
-</head>
-<body>
+    <!-- SETUP NEEDED -->
+    <section id="setup" class="screen">
+      <h1>🎲 Party Queue</h1>
+      <div class="card">
+        <h2 style="margin-bottom: 8px">Almost there</h2>
+        <p>
+          This copy of the app isn't connected to a Firebase project yet. Open
+          <b>config.js</b>, paste in your Firebase settings, and upload it
+          again. The setup guide walks through it.
+        </p>
+      </div>
+    </section>
 
-<!-- HOME -->
-<section id="home" class="screen">
-  <h1>🎲 Party Queue</h1>
-  <p class="sub" id="homeSub">Question queue &amp; initiative tracker for your table</p>
-  <div class="banner warn" id="homeMsg"></div>
-  <div id="myRooms"></div>
-  <button class="btn-gold btn-big" id="btnJoin">Join a game with a code</button>
-  <button class="btn-big" id="btnHost">Create a room (host)</button>
-  <button class="btn-ghost btn-big hide" id="btnHosts">👑 Manage hosts</button>
-  <p class="muted center hide" style="font-size:13px" id="ownerLine"></p>
-  <button class="btn-ghost btn-big hide" id="btnInstall">📲 Install the app</button>
-  <p class="muted center hide" style="font-size:13px;margin-top:20px" id="installTip"></p>
-</section>
+    <!-- OWNER SIGN-IN -->
+    <section id="login" class="screen">
+      <div class="topbar">
+        <button class="btn-ghost btn-small" data-home>← Back</button>
+      </div>
+      <h1 style="margin-top: 8px" id="loginTitle">Host sign-in</h1>
+      <p class="sub" id="loginSub">
+        Hosts can create rooms. Ask the admin for an invite code if you
+        don&rsquo;t have an account yet.
+      </p>
+      <div id="loginForm">
+        <label for="loginEmail">Email</label>
+        <input id="loginEmail" type="email" autocomplete="username" />
+        <label for="loginPw">Password</label>
+        <input id="loginPw" type="password" autocomplete="current-password" />
+        <button class="btn-gold btn-big" id="btnLogin" style="margin-top: 16px">
+          Sign in
+        </button>
+        <div
+          class="row"
+          style="justify-content: space-between; margin-top: 4px"
+        >
+          <button
+            class="btn-ghost btn-small"
+            id="btnLoginMode"
+            style="flex: 0 0 auto"
+          >
+            New here? Create an account
+          </button>
+          <button
+            class="btn-ghost btn-small"
+            id="btnForgot"
+            style="flex: 0 0 auto"
+          >
+            Forgot password
+          </button>
+        </div>
+      </div>
+      <div class="status" id="loginStatus"></div>
+      <div class="card hide" id="redeemCard">
+        <h2 style="margin-bottom: 6px">Enter your invite code</h2>
+        <p class="muted" style="margin-top: 0; font-size: 13px">
+          You&rsquo;re signed in, but this account can&rsquo;t create rooms yet.
+          Enter the code the admin sent you.
+        </p>
+        <div class="row">
+          <input
+            id="inviteCode"
+            class="code-input"
+            style="font-size: 22px; letter-spacing: 0.15em"
+            maxlength="8"
+            autocomplete="off"
+            placeholder="ABCD2345"
+          /><button class="btn-gold" id="btnRedeem" style="flex: 0 0 auto">
+            Use code
+          </button>
+        </div>
+        <details style="margin-top: 12px">
+          <summary class="muted" style="font-size: 13px">
+            Setting up the admin account?
+          </summary>
+          <p class="muted" style="font-size: 13px">
+            Add this ID under <b>admins</b> in the Firebase console (setup
+            guide, step 6), then tap Sign in again.
+          </p>
+          <div class="row">
+            <input id="myUid" readonly /><button
+              class="btn-small"
+              id="copyUid"
+              style="flex: 0 0 auto"
+            >
+              Copy
+            </button>
+          </div>
+        </details>
+        <button
+          class="btn-ghost btn-small"
+          id="btnSignOut2"
+          style="margin-top: 12px"
+        >
+          Sign out
+        </button>
+      </div>
+    </section>
 
-<!-- SETUP NEEDED -->
-<section id="setup" class="screen">
-  <h1>🎲 Party Queue</h1>
-  <div class="card">
-    <h2 style="margin-bottom:8px">Almost there</h2>
-    <p>This copy of the app isn't connected to a Firebase project yet. Open <b>config.js</b>, paste in your Firebase settings, and upload it again. The setup guide walks through it.</p>
-  </div>
-</section>
+    <!-- MANAGE HOSTS (admin only) -->
+    <section id="hosts" class="screen">
+      <div class="topbar">
+        <button class="btn-ghost btn-small" data-home>← Back</button>
+      </div>
+      <h1 style="margin-top: 8px">Manage hosts</h1>
+      <p class="sub">
+        Hosts can create rooms. Only you can invite them, and they can&rsquo;t
+        invite anyone else.
+      </p>
+      <div class="card">
+        <div class="card-head"><h2>Invite a host</h2></div>
+        <div class="row">
+          <input
+            id="invLabel"
+            maxlength="30"
+            placeholder="Who is it for? (e.g. Sam)"
+          /><button class="btn-gold" id="btnInvite" style="flex: 0 0 auto">
+            Create code
+          </button>
+        </div>
+        <div id="invNew"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>Waiting to be used</h2>
+          <span class="pill" id="invCount"></span>
+        </div>
+        <div class="list" id="invList"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>Hosts</h2>
+          <span class="pill" id="hostCount"></span>
+        </div>
+        <div class="list" id="hostList"></div>
+      </div>
+    </section>
 
-<!-- OWNER SIGN-IN -->
-<section id="login" class="screen">
-  <div class="topbar"><button class="btn-ghost btn-small" data-home>← Back</button></div>
-  <h1 style="margin-top:8px" id="loginTitle">Host sign-in</h1>
-  <p class="sub" id="loginSub">Hosts can create rooms. Ask the admin for an invite code if you don&rsquo;t have an account yet.</p>
-  <div id="loginForm">
-    <label for="loginEmail">Email</label>
-    <input id="loginEmail" type="email" autocomplete="username">
-    <label for="loginPw">Password</label>
-    <input id="loginPw" type="password" autocomplete="current-password">
-    <button class="btn-gold btn-big" id="btnLogin" style="margin-top:16px">Sign in</button>
-    <div class="row" style="justify-content:space-between;margin-top:4px">
-      <button class="btn-ghost btn-small" id="btnLoginMode" style="flex:0 0 auto">New here? Create an account</button>
-      <button class="btn-ghost btn-small" id="btnForgot" style="flex:0 0 auto">Forgot password</button>
+    <!-- PROFILE (join or host) -->
+    <section id="join" class="screen">
+      <div class="topbar">
+        <button class="btn-ghost btn-small" data-home>← Back</button>
+      </div>
+      <h1 style="margin-top: 8px" id="joinTitle">Join a game</h1>
+      <div id="roomNameWrap" class="hide">
+        <label for="roomName">Room or campaign name</label>
+        <input
+          id="roomName"
+          maxlength="40"
+          autocomplete="off"
+          placeholder="e.g. Curse of Strahd"
+        />
+        <p class="muted" style="font-size: 12px; margin: 6px 0 0">
+          Helps everyone find the right room if they’re in more than one
+          campaign.
+        </p>
+        <label for="roomSystem">Game</label>
+        <select id="roomSystem"></select>
+        <p class="muted" style="font-size: 12px; margin: 6px 0 0">
+          Sets the turn order, conditions and how characters go down. You can
+          change it in the waiting room before you start.
+        </p>
+      </div>
+      <div id="codeWrap">
+        <label for="joinCode">Room code</label>
+        <input
+          id="joinCode"
+          class="code-input"
+          inputmode="numeric"
+          maxlength="6"
+          autocomplete="off"
+          placeholder="••••••"
+        />
+      </div>
+      <label for="joinName">Your character’s name</label>
+      <input
+        id="joinName"
+        maxlength="16"
+        autocomplete="off"
+        placeholder="e.g. Thorin"
+      />
+      <label>Your picture</label>
+      <div class="picker" id="emojiPicker"></div>
+      <div class="picker" id="colorPicker" style="margin-top: 8px"></div>
+      <div class="preview">
+        <div id="avatarPreview"></div>
+        <button class="btn-ghost btn-small" id="btnPhoto">
+          📷 Use a photo
+        </button>
+        <button class="btn-ghost btn-small hide" id="btnNoPhoto">
+          Remove photo
+        </button>
+        <input type="file" id="photoInput" accept="image/*" class="hide" />
+      </div>
+      <button class="btn-gold btn-big" id="btnDoJoin" style="margin-top: 20px">
+        Join
+      </button>
+      <div class="status" id="joinStatus"></div>
+    </section>
+
+    <!-- CONNECTING -->
+    <section id="wait" class="screen">
+      <h1>🎲</h1>
+      <p class="sub" id="waitMsg">Connecting…</p>
+      <button class="btn-ghost btn-big" id="waitCancel">Cancel</button>
+    </section>
+
+    <!-- LOBBY / WAITING ROOM -->
+    <section id="lobby" class="screen">
+      <div class="topbar">
+        <span class="dot" data-conn></span>
+        <div class="grow">
+          <div class="roomtitle" id="lName"></div>
+          <div class="muted" style="font-size: 12px">ROOM CODE</div>
+          <div class="roomcode" id="lCode"></div>
+        </div>
+        <button class="btn-ghost btn-small" data-share>Share</button>
+      </div>
+      <div class="banner warn on" id="lMsg"></div>
+      <div id="lPending"></div>
+      <div class="card" id="lSystem"></div>
+      <div class="card">
+        <div class="card-head">
+          <h2>In the room</h2>
+          <span class="pill" id="lCount"></span>
+        </div>
+        <div class="list" id="lMembers"></div>
+      </div>
+      <div id="lOwner" class="hide">
+        <div class="actions">
+          <button data-lock>🔓 Open</button>
+          <button class="btn-gold" id="lStart">Start game ▶</button>
+        </div>
+        <button class="btn-ghost btn-big" data-rename style="margin-top: 20px">
+          ✎ Rename room
+        </button>
+        <button class="btn-ghost btn-big" data-close>Delete room</button>
+      </div>
+      <button class="btn-ghost btn-big" data-leave style="margin-top: 20px">
+        Exit to my rooms
+      </button>
+      <button class="btn-ghost btn-big" data-leavecampaign>
+        Leave this campaign
+      </button>
+    </section>
+
+    <!-- PLAYER -->
+    <section id="player" class="screen">
+      <div class="topbar">
+        <span class="dot" data-conn></span>
+        <div id="pMe" class="row" style="flex: 1; gap: 8px"></div>
+        <span class="pill" id="pCode"></span>
+        <button class="btn-ghost btn-small" data-leave>Exit</button>
+      </div>
+      <div class="roomtitle" id="pName" style="margin: 0 0 6px"></div>
+      <div class="banner warn" data-offline></div>
+      <div class="banner warn" data-nodm>
+        The DM has left. Waiting for the room owner to pick a new DM…
+      </div>
+      <div class="banner ask" id="pNext">⏳ You’re up next. Get ready!</div>
+      <div class="banner turn" id="pTurn">⚔️ It's your turn!</div>
+      <div class="banner alert" id="pNew">
+        ⚠️ New enemies have joined the fight!
+      </div>
+      <div class="banner ask" id="pAsk">
+        🎲 The DM wants your initiative roll
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>My character</h2>
+          <span class="row" style="flex: 0 0 auto; gap: 6px"
+            ><button class="btn-ghost btn-small" id="pEditChar">✎ Edit</button
+            ><button class="btn-ghost btn-small" id="pNewChar">
+              🆕 New
+            </button></span
+          >
+        </div>
+        <div id="pStatus"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2 id="pInitTitle">Initiative</h2>
+          <span id="pRound" class="round"></span>
+        </div>
+        <div class="list" id="pInit"></div>
+        <div id="pTurnPick"></div>
+        <div class="row" style="margin-top: 12px" id="pRollRow">
+          <input
+            id="pRollInput"
+            type="number"
+            inputmode="numeric"
+            placeholder="Your roll"
+            min="-20"
+            max="99"
+          />
+          <button class="btn-gold" id="pRollBtn" style="flex: 0 0 auto">
+            Send roll
+          </button>
+        </div>
+        <div class="row" style="margin-top: 8px" id="pBonusRow">
+          <span class="muted" style="flex: 0 0 auto; font-size: 13px"
+            >Init bonus</span
+          >
+          <input
+            id="pBonus"
+            type="number"
+            inputmode="numeric"
+            placeholder="+0"
+            style="flex: 0 0 80px"
+          />
+          <button id="pRollMe" style="flex: 1">🎲 Roll for me</button>
+        </div>
+        <div
+          class="muted"
+          id="pRollNote"
+          style="font-size: 13px; margin-top: 6px"
+        ></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Question queue</h2>
+          <span class="pill" id="pQCount"></span>
+        </div>
+        <div class="list" id="pQueue"></div>
+      </div>
+      <div data-log></div>
+      <div data-ownercard></div>
+      <button
+        class="btn-ghost btn-big"
+        data-leavecampaign
+        style="margin-top: 12px"
+      >
+        Leave this campaign
+      </button>
+    </section>
+    <div class="handbar" id="handbar">
+      <div class="inner">
+        <div class="pos" id="handPos"></div>
+        <button class="btn-gold" id="handBtn">✋ I have a question</button>
+      </div>
     </div>
-  </div>
-  <div class="status" id="loginStatus"></div>
-  <div class="card hide" id="redeemCard">
-    <h2 style="margin-bottom:6px">Enter your invite code</h2>
-    <p class="muted" style="margin-top:0;font-size:13px">You&rsquo;re signed in, but this account can&rsquo;t create rooms yet. Enter the code the admin sent you.</p>
-    <div class="row"><input id="inviteCode" class="code-input" style="font-size:22px;letter-spacing:.15em" maxlength="8" autocomplete="off" placeholder="ABCD2345"><button class="btn-gold" id="btnRedeem" style="flex:0 0 auto">Use code</button></div>
-    <details style="margin-top:12px"><summary class="muted" style="font-size:13px">Setting up the admin account?</summary>
-      <p class="muted" style="font-size:13px">Add this ID under <b>admins</b> in the Firebase console (setup guide, step 6), then tap Sign in again.</p>
-      <div class="row"><input id="myUid" readonly><button class="btn-small" id="copyUid" style="flex:0 0 auto">Copy</button></div>
-    </details>
-    <button class="btn-ghost btn-small" id="btnSignOut2" style="margin-top:12px">Sign out</button>
-  </div>
-</section>
 
-<!-- MANAGE HOSTS (admin only) -->
-<section id="hosts" class="screen">
-  <div class="topbar"><button class="btn-ghost btn-small" data-home>← Back</button></div>
-  <h1 style="margin-top:8px">Manage hosts</h1>
-  <p class="sub">Hosts can create rooms. Only you can invite them, and they can&rsquo;t invite anyone else.</p>
-  <div class="card">
-    <div class="card-head"><h2>Invite a host</h2></div>
-    <div class="row"><input id="invLabel" maxlength="30" placeholder="Who is it for? (e.g. Sam)"><button class="btn-gold" id="btnInvite" style="flex:0 0 auto">Create code</button></div>
-    <div id="invNew"></div>
-  </div>
-  <div class="card">
-    <div class="card-head"><h2>Waiting to be used</h2><span class="pill" id="invCount"></span></div>
-    <div class="list" id="invList"></div>
-  </div>
-  <div class="card">
-    <div class="card-head"><h2>Hosts</h2><span class="pill" id="hostCount"></span></div>
-    <div class="list" id="hostList"></div>
-  </div>
-</section>
+    <!-- DM -->
+    <section id="dm" class="screen">
+      <div class="topbar">
+        <span class="dot" data-conn></span>
+        <div class="grow">
+          <div class="roomtitle" id="dName"></div>
+          <div class="muted" style="font-size: 12px">
+            ROOM CODE · YOU'RE THE DM
+          </div>
+          <div class="roomcode" id="dCode"></div>
+        </div>
+        <button class="btn-small" data-lock>🔓 Open</button>
+        <button class="btn-ghost btn-small" data-share>Share</button>
+        <button class="btn-ghost btn-small" data-leave>Exit</button>
+      </div>
+      <div id="dUndo" class="hide" style="margin: 4px 0 8px">
+        <button
+          class="btn-small btn-ghost"
+          id="dUndoBtn"
+          style="width: 100%"
+        ></button>
+      </div>
+      <div class="banner warn" data-offline></div>
+      <div id="dPending"></div>
 
-<!-- PROFILE (join or host) -->
-<section id="join" class="screen">
-  <div class="topbar"><button class="btn-ghost btn-small" data-home>← Back</button></div>
-  <h1 style="margin-top:8px" id="joinTitle">Join a game</h1>
-  <div id="roomNameWrap" class="hide">
-    <label for="roomName">Room or campaign name</label>
-    <input id="roomName" maxlength="40" autocomplete="off" placeholder="e.g. Curse of Strahd">
-    <p class="muted" style="font-size:12px;margin:6px 0 0">Helps everyone find the right room if they’re in more than one campaign.</p>
-    <label for="roomSystem">Game</label>
-    <select id="roomSystem"></select>
-    <p class="muted" style="font-size:12px;margin:6px 0 0">Sets the turn order, conditions and how characters go down. You can change it in the waiting room before you start.</p>
-  </div>
-  <div id="codeWrap">
-    <label for="joinCode">Room code</label>
-    <input id="joinCode" class="code-input" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••">
-  </div>
-  <label for="joinName">Your character’s name</label>
-  <input id="joinName" maxlength="16" autocomplete="off" placeholder="e.g. Thorin">
-  <label>Your picture</label>
-  <div class="picker" id="emojiPicker"></div>
-  <div class="picker" id="colorPicker" style="margin-top:8px"></div>
-  <div class="preview">
-    <div id="avatarPreview"></div>
-    <button class="btn-ghost btn-small" id="btnPhoto">📷 Use a photo</button>
-    <button class="btn-ghost btn-small hide" id="btnNoPhoto">Remove photo</button>
-    <input type="file" id="photoInput" accept="image/*" class="hide">
-  </div>
-  <button class="btn-gold btn-big" id="btnDoJoin" style="margin-top:20px">Join</button>
-  <div class="status" id="joinStatus"></div>
-</section>
+      <div class="card">
+        <div class="card-head">
+          <h2>Question queue</h2>
+          <span class="pill" id="dQCount"></span>
+        </div>
+        <div class="list" id="dQueue"></div>
+        <div class="actions">
+          <button class="btn-green" id="dNext">✓ Done, next</button>
+          <button class="btn-red" id="dClear">Clear all</button>
+        </div>
+      </div>
 
-<!-- CONNECTING -->
-<section id="wait" class="screen">
-  <h1>🎲</h1>
-  <p class="sub" id="waitMsg">Connecting…</p>
-  <button class="btn-ghost btn-big" id="waitCancel">Cancel</button>
-</section>
+      <div class="card">
+        <div class="card-head">
+          <h2 id="dInitTitle">Initiative</h2>
+          <span class="row" style="flex: 0 0 auto; gap: 10px"
+            ><span id="dRound" class="round"></span
+            ><button
+              class="btn-ghost btn-small"
+              id="dReorder"
+              style="white-space: nowrap"
+              title="Change the order (e.g. to settle a tie)"
+            >
+              ↕ Reorder
+            </button></span
+          >
+        </div>
+        <div
+          class="muted hide"
+          id="dReorderTip"
+          style="font-size: 12px; margin: -4px 0 8px"
+        >
+          Use the arrows to swap creatures, e.g. to settle a tie. Tap
+          <b>Done</b> when finished.
+        </div>
+        <div id="dPicking"></div>
+        <div class="list" id="dInit"></div>
+        <div id="dHidden"></div>
+        <div class="actions">
+          <button id="dPrev">◀ Back</button>
+          <button class="btn-gold" id="dTurn">Next turn ▶</button>
+        </div>
+        <div class="actions">
+          <button id="dAsk">📣 Ask for rolls</button>
+          <button class="btn-green" id="dStart">Start combat</button>
+          <button class="btn-red" id="dEnd">End combat</button>
+        </div>
+        <label>Add enemies / NPCs</label>
+        <div class="row">
+          <input id="eName" maxlength="16" placeholder="Name (e.g. Goblin)" />
+          <select id="eEmoji" style="flex: 0 0 76px"></select>
+        </div>
+        <div class="row" style="margin-top: 8px">
+          <input
+            id="eBonus"
+            type="number"
+            inputmode="numeric"
+            placeholder="Bonus"
+          />
+          <input
+            id="eRel"
+            type="number"
+            inputmode="numeric"
+            min="2"
+            max="9"
+            placeholder="Relentless"
+            class="hide"
+            title="Relentless (X): can act X times in one GM turn"
+          />
+          <input
+            id="eRoll"
+            type="number"
+            inputmode="numeric"
+            placeholder="Init 🎲"
+          />
+          <input
+            id="eCount"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            max="20"
+            value="1"
+            style="flex: 0 0 70px"
+            title="How many"
+          />
+        </div>
+        <div class="row" style="margin-top: 8px">
+          <input
+            id="eHP"
+            autocomplete="off"
+            placeholder="HP (e.g. 15 or 2d6+3), optional"
+          />
+        </div>
+        <label class="check"
+          ><input type="checkbox" id="eHidden" /> 🫥 Hidden: keep them secret
+          until I reveal them</label
+        >
+        <label class="check hide" id="eBossWrap"
+          ><input type="checkbox" id="eBoss" /> 👑 Boss: takes a fast turn and a
+          slow turn</label
+        >
+        <div class="muted" id="eHint" style="font-size: 12px; margin-top: 6px">
+          Leave <b>Init</b> blank and the app rolls d20 + bonus for each enemy
+          separately. Type a number to give them all that roll. HP can be a
+          number or dice like <b>2d6+3</b> (each enemy rolls its own). Only you
+          see HP. You can add enemies at any time, including mid-combat.
+        </div>
+        <button class="btn-gold btn-big" id="eAdd">Add to initiative</button>
+        <div class="actions">
+          <button id="dEnc">📋 Encounters</button>
+          <button id="dLair">🏰 Add lair action</button>
+        </div>
+      </div>
 
-<!-- LOBBY / WAITING ROOM -->
-<section id="lobby" class="screen">
-  <div class="topbar">
-    <span class="dot" data-conn></span>
-    <div class="grow">
-      <div class="roomtitle" id="lName"></div>
-      <div class="muted" style="font-size:12px">ROOM CODE</div>
-      <div class="roomcode" id="lCode"></div>
+      <div class="card">
+        <div class="card-head">
+          <h2>Players</h2>
+          <span class="row" style="flex: 0 0 auto; gap: 8px"
+            ><button
+              class="btn-ghost btn-small"
+              id="dPartyHP"
+              style="white-space: nowrap"
+            ></button
+            ><span class="pill" id="dPCount"></span
+          ></span>
+        </div>
+        <div class="list" id="dPlayers"></div>
+      </div>
+      <div data-log></div>
+      <div data-ownercard></div>
+      <button
+        class="btn-ghost btn-big"
+        data-leavecampaign
+        style="margin-top: 12px"
+      >
+        Leave this campaign
+      </button>
+    </section>
+
+    <div id="sheet" class="sheet">
+      <div class="sheet-inner">
+        <div class="card-head">
+          <h2 id="sheetTitle"></h2>
+          <button class="btn-small btn-ghost" id="sheetClose">Done</button>
+        </div>
+        <div id="sheetBody"></div>
+      </div>
     </div>
-    <button class="btn-ghost btn-small" data-share>Share</button>
-  </div>
-  <div class="banner warn on" id="lMsg"></div>
-  <div id="lPending"></div>
-  <div class="card" id="lSystem"></div>
-  <div class="card">
-    <div class="card-head"><h2>In the room</h2><span class="pill" id="lCount"></span></div>
-    <div class="list" id="lMembers"></div>
-  </div>
-  <div id="lOwner" class="hide">
-    <div class="actions">
-      <button data-lock>🔓 Open</button>
-      <button class="btn-gold" id="lStart">Start game ▶</button>
-    </div>
-    <button class="btn-ghost btn-big" data-rename style="margin-top:20px">✎ Rename room</button>
-    <button class="btn-ghost btn-big" data-close>Delete room</button>
-  </div>
-  <button class="btn-ghost btn-big" data-leave style="margin-top:20px">Exit to my rooms</button>
-  <button class="btn-ghost btn-big" data-leavecampaign>Leave this campaign</button>
-</section>
+    <div id="toast"></div>
 
-<!-- PLAYER -->
-<section id="player" class="screen">
-  <div class="topbar">
-    <span class="dot" data-conn></span>
-    <div id="pMe" class="row" style="flex:1;gap:8px"></div>
-    <span class="pill" id="pCode"></span>
-    <button class="btn-ghost btn-small" data-leave>Exit</button>
-  </div>
-  <div class="roomtitle" id="pName" style="margin:0 0 6px"></div>
-  <div class="banner warn" data-offline></div>
-  <div class="banner warn" data-nodm>The DM has left. Waiting for the room owner to pick a new DM…</div>
-  <div class="banner ask" id="pNext">⏳ You’re up next. Get ready!</div>
-  <div class="banner turn" id="pTurn">⚔️ It's your turn!</div>
-  <div class="banner alert" id="pNew">⚠️ New enemies have joined the fight!</div>
-  <div class="banner ask" id="pAsk">🎲 The DM wants your initiative roll</div>
-
-  <div class="card">
-    <div class="card-head"><h2>My character</h2><span class="row" style="flex:0 0 auto;gap:6px"><button class="btn-ghost btn-small" id="pEditChar">✎ Edit</button><button class="btn-ghost btn-small" id="pNewChar">🆕 New</button></span></div>
-    <div id="pStatus"></div>
-  </div>
-  <div class="card">
-    <div class="card-head"><h2 id="pInitTitle">Initiative</h2><span id="pRound" class="round"></span></div>
-    <div class="list" id="pInit"></div>
-    <div id="pTurnPick"></div>
-    <div class="row" style="margin-top:12px" id="pRollRow">
-      <input id="pRollInput" type="number" inputmode="numeric" placeholder="Your roll" min="-20" max="99">
-      <button class="btn-gold" id="pRollBtn" style="flex:0 0 auto">Send roll</button>
-    </div>
-    <div class="row" style="margin-top:8px" id="pBonusRow">
-      <span class="muted" style="flex:0 0 auto;font-size:13px">Init bonus</span>
-      <input id="pBonus" type="number" inputmode="numeric" placeholder="+0" style="flex:0 0 80px">
-      <button id="pRollMe" style="flex:1">🎲 Roll for me</button>
-    </div>
-    <div class="muted" id="pRollNote" style="font-size:13px;margin-top:6px"></div>
-  </div>
-
-  <div class="card">
-    <div class="card-head"><h2>Question queue</h2><span class="pill" id="pQCount"></span></div>
-    <div class="list" id="pQueue"></div>
-  </div>
-  <div data-log></div>
-  <div data-ownercard></div>
-  <button class="btn-ghost btn-big" data-leavecampaign style="margin-top:12px">Leave this campaign</button>
-</section>
-<div class="handbar" id="handbar"><div class="inner">
-  <div class="pos" id="handPos"></div>
-  <button class="btn-gold" id="handBtn">✋ I have a question</button>
-</div></div>
-
-<!-- DM -->
-<section id="dm" class="screen">
-  <div class="topbar">
-    <span class="dot" data-conn></span>
-    <div class="grow">
-      <div class="roomtitle" id="dName"></div>
-      <div class="muted" style="font-size:12px">ROOM CODE · YOU'RE THE DM</div>
-      <div class="roomcode" id="dCode"></div>
-    </div>
-    <button class="btn-small" data-lock>🔓 Open</button>
-    <button class="btn-ghost btn-small" data-share>Share</button>
-    <button class="btn-ghost btn-small" data-leave>Exit</button>
-  </div>
-  <div id="dUndo" class="hide" style="margin:4px 0 8px"><button class="btn-small btn-ghost" id="dUndoBtn" style="width:100%"></button></div>
-  <div class="banner warn" data-offline></div>
-  <div id="dPending"></div>
-
-  <div class="card">
-    <div class="card-head"><h2>Question queue</h2><span class="pill" id="dQCount"></span></div>
-    <div class="list" id="dQueue"></div>
-    <div class="actions">
-      <button class="btn-green" id="dNext">✓ Done, next</button>
-      <button class="btn-red" id="dClear">Clear all</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="card-head"><h2 id="dInitTitle">Initiative</h2><span class="row" style="flex:0 0 auto;gap:10px"><span id="dRound" class="round"></span><button class="btn-ghost btn-small" id="dReorder" style="white-space:nowrap" title="Change the order (e.g. to settle a tie)">↕ Reorder</button></span></div>
-    <div class="muted hide" id="dReorderTip" style="font-size:12px;margin:-4px 0 8px">Use the arrows to swap creatures, e.g. to settle a tie. Tap <b>Done</b> when finished.</div>
-    <div id="dPicking"></div>
-    <div class="list" id="dInit"></div>
-    <div id="dHidden"></div>
-    <div class="actions">
-      <button id="dPrev">◀ Back</button>
-      <button class="btn-gold" id="dTurn">Next turn ▶</button>
-    </div>
-    <div class="actions">
-      <button id="dAsk">📣 Ask for rolls</button>
-      <button class="btn-green" id="dStart">Start combat</button>
-      <button class="btn-red" id="dEnd">End combat</button>
-    </div>
-    <label>Add enemies / NPCs</label>
-    <div class="row">
-      <input id="eName" maxlength="16" placeholder="Name (e.g. Goblin)">
-      <select id="eEmoji" style="flex:0 0 76px"></select>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <input id="eBonus" type="number" inputmode="numeric" placeholder="Bonus">
-      <input id="eRel" type="number" inputmode="numeric" min="2" max="9" placeholder="Relentless" class="hide" title="Relentless (X): can act X times in one GM turn">
-      <input id="eRoll" type="number" inputmode="numeric" placeholder="Init 🎲">
-      <input id="eCount" type="number" inputmode="numeric" min="1" max="20" value="1" style="flex:0 0 70px" title="How many">
-    </div>
-    <div class="row" style="margin-top:8px">
-      <input id="eHP" autocomplete="off" placeholder="HP (e.g. 15 or 2d6+3), optional">
-    </div>
-    <label class="check"><input type="checkbox" id="eHidden"> 🫥 Hidden: keep them secret until I reveal them</label>
-    <label class="check hide" id="eBossWrap"><input type="checkbox" id="eBoss"> 👑 Boss: takes a fast turn and a slow turn</label>
-    <div class="muted" id="eHint" style="font-size:12px;margin-top:6px">Leave <b>Init</b> blank and the app rolls d20 + bonus for each enemy separately. Type a number to give them all that roll. HP can be a number or dice like <b>2d6+3</b> (each enemy rolls its own). Only you see HP. You can add enemies at any time, including mid-combat.</div>
-    <button class="btn-gold btn-big" id="eAdd">Add to initiative</button>
-    <div class="actions">
-      <button id="dEnc">📋 Encounters</button>
-      <button id="dLair">🏰 Add lair action</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="card-head"><h2>Players</h2><span class="row" style="flex:0 0 auto;gap:8px"><button class="btn-ghost btn-small" id="dPartyHP" style="white-space:nowrap"></button><span class="pill" id="dPCount"></span></span></div>
-    <div class="list" id="dPlayers"></div>
-  </div>
-  <div data-log></div>
-  <div data-ownercard></div>
-  <button class="btn-ghost btn-big" data-leavecampaign style="margin-top:12px">Leave this campaign</button>
-</section>
-
-<div id="sheet" class="sheet"><div class="sheet-inner">
-  <div class="card-head"><h2 id="sheetTitle"></h2><button class="btn-small btn-ghost" id="sheetClose">Done</button></div>
-  <div id="sheetBody"></div>
-</div></div>
-<div id="toast"></div>
-
-<script type="module" src="js/main.js"></script>
-</body>
+    <script type="module" src="js/main.js"></script>
+  </body>
 </html>

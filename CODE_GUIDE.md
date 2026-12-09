@@ -78,5 +78,7 @@ The screens and the Next button ask the style what to show and do.
 
 1. `node tools/fix-imports.js` fixes every file's imports and reports any name that isn't
    defined anywhere (run `npm install` in `tools/` once first).
+   Code is formatted with [Prettier](https://prettier.io) (default settings): `cd tools && npm run format`,
+   or use your editor's Prettier extension. `npm run check` checks imports and formatting without changing anything.
 2. New file under `js/`? Add it to `APP_FILES` in `sw.js` and bump `VERSION`.
 3. `python3 tests/run_all.py` runs every check (about 10 minutes).
