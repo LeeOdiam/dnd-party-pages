@@ -1,6 +1,7 @@
 // Test-only backend with the same interface as the Firebase adapter in index.html.
 window.PQ_BACKEND_FACTORY = function () {
-  const url = "ws://127.0.0.1:9200";
+  const url = "ws://127.0.0.1:" + (window.PQ_FAKE_PORT || 9200);
+  let lastRev = -1;
   let ws,
     open = false,
     nextId = 1,
@@ -29,6 +30,10 @@ window.PQ_BACKEND_FACTORY = function () {
     };
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
+      if (m.rev != null) {
+        lastRev = m.rev;
+        return;
+      }
       if (m.sid) {
         const s = subs.get(m.sid);
         if (!s) return;
@@ -66,6 +71,12 @@ window.PQ_BACKEND_FACTORY = function () {
   connect();
   const flatten = (base, obj) =>
     Object.entries(obj).map(([k, v]) => [base + "/" + k, v]);
+  // for the tests' sync(): latest revision seen, requests still waiting for a reply, connected?
+  window.PQ_FAKE = {
+    rev: () => lastRev,
+    busy: () => pending.size + queue.length,
+    connected: () => open,
+  };
   return {
     TS: { ".sv": "timestamp" },
     onAuth(cb) {

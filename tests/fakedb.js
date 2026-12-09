@@ -235,8 +235,12 @@ function applyWrite(auth, changes) {
 }
 
 const clients = new Set();
+// Every change to the data (or to who can see it) gets a new revision number, sent to every client
+// after its updates. Tests wait until every page has seen the latest one (see harness.py: sync).
+let REV = 0;
 function pushAll() {
-  for (const c of clients)
+  REV++;
+  for (const c of clients) {
     for (const [sid, s] of c.subs) {
       if (!canRead(c.auth, s.parts)) {
         if (!s.cancelled) {
@@ -252,11 +256,25 @@ function pushAll() {
         c.send({ sid, value: JSON.parse(v) });
       }
     }
+    c.send({ rev: REV });
+  }
 }
-const wss = new WebSocketServer({
-  host: "127.0.0.1",
-  port: +(process.env.PORT || 9200),
+// One port: WebSocket for the app, plus POST /seed for test setup (writes without the rules).
+const server = require("http").createServer((req, res) => {
+  if (req.method !== "POST" || req.url !== "/seed") {
+    res.writeHead(404);
+    return res.end();
+  }
+  let body = "";
+  req.on("data", (d) => (body += d));
+  req.on("end", () => {
+    for (const [p, v] of JSON.parse(body)) ROOT = setAt(ROOT, split(p), v);
+    pushAll();
+    res.end("ok");
+  });
 });
+const wss = new WebSocketServer({ server });
+server.listen(+(process.env.PORT || 9200), "127.0.0.1");
 wss.on("connection", (ws) => {
   const c = {
     auth: null,
@@ -269,6 +287,7 @@ wss.on("connection", (ws) => {
     },
   };
   clients.add(c);
+  c.send({ rev: REV });
   ws.on("message", (raw) => {
     let m;
     try {
