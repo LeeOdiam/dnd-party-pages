@@ -1,0 +1,80 @@
+/* Cosmere RPG: health, focus, injuries. */
+import { condsOf } from '../conditions/conditions.js';
+import { W, quiet } from '../core/db.js';
+import { h, toast } from '../core/dom.js';
+import { logEvent } from '../core/log.js';
+import { deathOf, phpOf, prof } from '../core/state.js';
+import { randKey, rollDie } from '../core/util.js';
+import { hpObj, setLife } from './hp.js';
+import { deadBox, downText, genericPhrase, hpSummary, lifeLabel, standardPanel } from './life.js';
+import { C, stat } from './stats.js';
+import { addCond, amountRow, counter, hpLine, removeCond } from './widgets.js';
+
+/* ---------- Cosmere: health, focus, injuries ---------- */
+export const INJURY = r => r <= -6 ? ['Death', null] : r <= 0 ? ['Permanent injury', 'x_inj_perm'] : r <= 5 ? ['Vicious injury', 'x_inj_vic'] : r <= 15 ? ['Shallow injury', 'x_inj_sha'] : ['Flesh wound', 'x_inj_fle'];
+
+export function cosInjuryCount(uid) { return Object.keys(condsOf('p_' + uid)).filter(k => k.startsWith('x_inj')).length; }
+
+export function cosDamage(uid, amt) {
+  const hp = phpOf(uid), d = deathOf(uid) || {};
+  if (d.dead) return toast('Dead.');
+  if (!hp) return toast('Track health first.');
+  const cur = Math.max(0, hp.cur - amt);
+  if (cur === 0) { addCond(uid, 'unconscious'); return setLife(uid, hpObj(0, hp.max, 0), { down: true }, 'At 0 health: Unconscious. Roll for an injury.'); }
+  setLife(uid, hpObj(cur, hp.max, 0), undefined, null);
+}
+
+export function cosInjury(uid) {
+  const n = cosInjuryCount(uid), def = stat(uid, 'deflect', 0), d20 = rollDie(20), r = d20 + def - 5 * n;
+  const [label, id] = INJURY(r);
+  const msg = '🎲 Injury roll ' + d20 + (def ? ' + ' + def + ' deflect' : '') + (n ? ' − ' + 5 * n : '') + ' = ' + r + ': ' + label + '.';
+  if (!id) return setLife(uid, undefined, { dead: true }, msg);
+  W({ ['conds/p_' + uid + '/' + id + '_' + randKey().slice(-4)]: label }).then(() => { toast(msg); logEvent('🩹 ' + prof(uid).name + ': ' + label); }).catch(quiet);
+}
+
+export function cosPanel(uid, wrap) {
+  const hp = phpOf(uid), d = deathOf(uid) || {};
+  wrap.append(hpLine(uid));
+  if (d.dead) return deadBox(uid, wrap);
+  if (hp && hp.cur <= 0) wrap.append(h('div', { class: 'deathbox stable' }, h('b', {}, '💤 Unconscious at 0 health'),
+    h('div', { class: 'muted', style: 'font-size:12px' }, 'Each time you’re reduced to or damaged at 0 health, roll for an injury: d20 + deflect, −5 per injury you already have.'),
+    h('div', { class: 'actions' }, h('button', { class: 'btn-gold', onclick: () => cosInjury(uid) }, '🎲 Injury roll'))));
+  if (hp) wrap.append(amountRow(uid, [['Damage', 'btn-red', v => { cosDamage(uid, v); }], ['Heal', 'btn-green', v => { const c = Math.min(hp.max, hp.cur + v); if (hp.cur <= 0 && c > 0) removeCond(uid, 'unconscious'); setLife(uid, hpObj(c, hp.max, 0), c > 0 ? null : undefined, null); }]]));
+  wrap.append(counter(uid, 'focus', '🎯 Focus', { maxKey: 'focusMax' }), counter(uid, 'focusMax', 'Max focus', { max: 99 , hideMax: true }),
+    counter(uid, 'invest', '✨ Investiture', { maxKey: 'investMax' }), counter(uid, 'investMax', 'Max Investiture', { max: 99 , hideMax: true }),
+    counter(uid, 'deflect', '🛡️ Deflect', { max: 20 , hideMax: true }));
+}
+
+export const cosmere = {
+  id: 'cosmere',
+    name: 'Cosmere RPG', gm: 'GM', turn: 'fastslow', hpName: 'Health', initLabel: 'Turn',
+    features: { reaction: true },
+    conds: [
+      C('afflicted', '🧪', 'Afflicted', 'Takes damage at the end of each of its turns. Several can stack.'),
+      C('determined', '🔥', 'Determined', 'On a failed test, can add an Opportunity (then this ends).'),
+      C('disoriented', '😵‍💫', 'Disoriented', 'No reactions; senses obscured; disadvantage on Perception.'),
+      C('empowered', '✨', 'Empowered', 'Advantage on tests; Investiture refills each turn. Ends with the scene.'),
+      C('enhanced', '⬆️', 'Enhanced', 'An attribute gets a bonus.'),
+      C('exhausted', '🥱', 'Exhausted', 'Penalty to test results. Drops by 1 after each long rest.', { max: 5 }),
+      C('focused', '🎯', 'Focused', 'Abilities that cost focus cost 1 less.'),
+      C('immobilized', '⛓️', 'Immobilized', 'Movement 0 and can’t be moved.'),
+      C('prone', '🛌', 'Prone', 'Slowed; melee attacks against you have advantage.'),
+      C('restrained', '🪢', 'Restrained', 'Movement 0; disadvantage on tests except escaping.'),
+      C('slowed', '🐢', 'Slowed', 'Movement halved.'),
+      C('stunned', '💫', 'Stunned', 'No reactions and two fewer actions.'),
+      C('surprised', '❗', 'Surprised', 'No reactions, no fast turn, one fewer action. Ends after your next turn.'),
+      C('unconscious', '💤', 'Unconscious', 'Can’t move or communicate; Prone.'),
+    ],
+  health: {
+    state: uid => { const d = deathOf(uid) || {}, hp = phpOf(uid); return d.dead ? 'dead' : (hp && hp.cur <= 0) ? 'stable' : 'ok'; },
+    summary: (uid, showHP) => {
+      const st = cosmere.health.state(uid);
+      if (st === 'dead') return lifeLabel('💀 Dead', true);
+      if (st === 'stable') return lifeLabel('💤 Unconscious (0 health)');
+      return hpSummary(uid, showHP);
+    },
+    panel: uid => standardPanel(uid, cosPanel),
+    phrase: genericPhrase,
+    turnBanner: st => downText(st),
+  },
+};

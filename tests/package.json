@@ -1,0 +1,7 @@
+{
+  "name": "party-queue-tests",
+  "private": true,
+  "description": "Fake Realtime Database used by the browser tests",
+  "dependencies": { "ws": "^8.18.0" },
+  "scripts": { "test": "python3 run_all.py" }
+}

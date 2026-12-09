@@ -1,0 +1,50 @@
+/* Game systems. Each game is one file in this folder that exports a profile:
+
+   {
+     id, name,                 'pf2e', 'Pathfinder 2e'
+     gm,                       what the game calls the game master: 'GM', 'Keeper', 'Storyteller'…
+     turn,                     turn style id (see js/combat/styles/): 'initiative', 'stat', 'fastslow', 'declare', 'spotlight'
+     initDie,                  (optional) die for rolled initiative, default 20
+     hpName,                   'HP' or 'Health'
+     features: { … },          concentration, legendary, lair, reaction, rollBonus
+     conds: [ … ],             condition catalogue, built with C() from stats.js.
+                               { max } makes a condition valued (1..max); { deathAt } kills at that value;
+                               { endTurnDrop } lowers it by 1 at the end of the creature's turn; { group } heads a section.
+     health: {
+       state(uid)              'ok' | 'stable' | 'dying' | 'dead'
+       summary(uid, showHP)    short status for list rows (element or null)
+       panel(uid)              the full status panel (HP, going down, trackers, conditions)
+       phrase(prev, death)     combat-log text for a change in down/dying state (or null)
+       turnBanner(state)       the "it's your turn" banner text for that state
+       zeroDeath()             (optional) what 0 HP from the "track HP" prompt means, e.g. D&D's death saves
+       enemyHP: {              (optional) extra commands in the DM's enemy HP prompt
+         help(hp)              text added to the prompt
+         parse(t, hp)          null to fall through, or { cur, note, dmg } / { save, msg }
+       }
+     }
+   }
+
+   To add a game: write its file, add it to the list below and to SYSTEM_ORDER,
+   and add its id to meta/system in database.rules.json. */
+import { S } from '../core/state.js';
+import { coc7 } from './coc7.js';
+import { cosmere } from './cosmere.js';
+import { cpred } from './cpred.js';
+import { daggerheart } from './daggerheart.js';
+import { dnd5e } from './dnd5e.js';
+import { pf2e } from './pf2e.js';
+import { vtm5 } from './vtm5.js';
+
+// built on first use, so the game files can import from this one without a loading-order problem
+let ALL = null;
+export const systems = () => ALL || (ALL = Object.fromEntries([dnd5e, pf2e, daggerheart, cosmere, coc7, vtm5, cpred].map(p => [p.id, p])));
+
+export const SYSTEM_ORDER = ['dnd5e', 'pf2e', 'daggerheart', 'cosmere', 'coc7', 'vtm5', 'cpred'];
+
+export function SYS() { const all = systems(); return all[(S.meta && S.meta.system) || 'dnd5e'] || all.dnd5e; }
+
+export const gm = () => SYS().gm;
+
+export const sysConds = () => SYS().conds;
+
+export const feature = f => !!SYS().features[f];

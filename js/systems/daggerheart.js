@@ -1,0 +1,148 @@
+/* Daggerheart: HP slots, thresholds, armor, stress, hope, death moves. */
+import { confirmTap, h, toast } from '../core/dom.js';
+import { logEvent } from '../core/log.js';
+import { deathOf, prof } from '../core/state.js';
+import { rollDie } from '../core/util.js';
+import { setLife } from './hp.js';
+import { deadBox, downText, genericPhrase, hpSummary, lifeLabel, standardPanel } from './life.js';
+import { C, setStats, stat } from './stats.js';
+import { addCond, amountRow, boxes, counter, removeCond } from './widgets.js';
+
+/* ---------- Daggerheart: HP slots, thresholds, armor, stress, hope, death moves ---------- */
+export function dhSeverity(uid, amt) { const maj = stat(uid, 'major', 0), sev = stat(uid, 'severe', 0); return amt >= sev && sev ? 3 : amt >= maj && maj ? 2 : 1; }
+
+export function dhDamage(uid, amt, useArmor) {
+  const d = deathOf(uid) || {}; if (d.dead) return toast('Dead.');
+  const slots = stat(uid, 'hpSlots', 0); if (!slots) return toast('Set your HP slots and thresholds first.');
+  let marks = dhSeverity(uid, amt), o = {}, note = ['Damage ' + amt + ': ' + ['', 'Minor', 'Major', 'Severe'][marks] + ' (' + marks + ' HP)'];
+  if (useArmor) {
+    const a = stat(uid, 'armorMarked', 0), as = stat(uid, 'armorSlots', 0);
+    if (a >= as) return toast('No armor slots left.');
+    o.armorMarked = a + 1; marks--; note.push('armor slot marked: ' + marks + ' HP');
+  }
+  const marked = Math.min(slots, stat(uid, 'hpMarked', 0) + marks);
+  o.hpMarked = marked;
+  setStats(uid, o, note.join(', ') + (marked >= slots ? '. Last HP marked: choose a death move!' : '.'));
+  if (marked >= slots && !d.down) logEvent('💀 ' + prof(uid).name + ' marked their last Hit Point');
+}
+
+export function dhStress(uid, n) {
+  const s = stat(uid, 'stressMarked', 0), max = stat(uid, 'stressSlots', 6);
+  if (n > 0 && s >= max) {    // no stress left: mark a Hit Point instead
+    setStats(uid, { hpMarked: Math.min(stat(uid, 'hpSlots', 0), stat(uid, 'hpMarked', 0) + 1) }, 'Stress is full, so you mark 1 HP instead.');
+    return;
+  }
+  const v = Math.max(0, Math.min(max, s + n));
+  setStats(uid, { stressMarked: v });
+  if (v >= max && s < max) { addCond(uid, 'vulnerable'); toast('Last Stress marked: you’re Vulnerable.'); }
+  if (v < max && s >= max) removeCond(uid, 'vulnerable');
+}
+
+export function dhClearHP(uid, n) {
+  const m = Math.max(0, stat(uid, 'hpMarked', 0) - n), d = deathOf(uid) || {};
+  setStats(uid, { hpMarked: m });
+  if (d.down && m < stat(uid, 'hpSlots', 0)) { setLife(uid, undefined, null, 'Back on your feet.'); removeCond(uid, 'unconscious'); }
+}
+
+export function dhDeathMove(uid, move) {
+  const name = prof(uid).name;
+  if (move === 'blaze') { setLife(uid, undefined, { dead: true }, null); logEvent('🔥 ' + name + ' goes out in a Blaze of Glory'); return toast('Blaze of Glory: take one final action. It critically succeeds (with GM approval). Then they die.'); }
+  if (move === 'avoid') {
+    const die = rollDie(12), lvl = stat(uid, 'level', 1), hm = stat(uid, 'hopeMax', 6);
+    addCond(uid, 'unconscious');
+    if (die <= lvl) {
+      const nm = hm - 1;
+      if (nm <= 0) { setStats(uid, { hopeMax: 0, hope: 0 }); setLife(uid, undefined, { dead: true }, null); logEvent('🕯️ ' + name + '’s journey ends'); return toast('Hope die ' + die + ' ≤ level ' + lvl + ': a scar crosses out your last Hope slot. Your journey ends.'); }
+      setStats(uid, { hopeMax: nm, hope: Math.min(stat(uid, 'hope', 0), nm) });
+      setLife(uid, undefined, { down: true }, null);
+      logEvent('🩹 ' + name + ' avoids death but gains a scar');
+      return toast('Avoid Death: unconscious. Hope die ' + die + ' ≤ level ' + lvl + ': you gain a scar (one Hope slot crossed out).');
+    }
+    setLife(uid, undefined, { down: true }, null); logEvent('💤 ' + name + ' avoids death');
+    return toast('Avoid Death: unconscious until an ally clears a Hit Point or the party long rests. Hope die ' + die + ' > level ' + lvl + ': no scar.');
+  }
+  // Risk It All
+  const hope = rollDie(12), fear = rollDie(12);
+  if (fear > hope) { setLife(uid, undefined, { dead: true }, null); logEvent('🎲 ' + name + ' risked it all and fell'); return toast('Risk It All: Hope ' + hope + ', Fear ' + fear + '. Fear is higher: they die.'); }
+  if (hope === fear) { logEvent('🎲 ' + name + ' risked it all: still standing'); return toast('Risk It All: both ' + hope + '. They stay up but clear nothing.'); }
+  let left = hope; const hm = stat(uid, 'hpMarked', 0), sm = stat(uid, 'stressMarked', 0);
+  const clearHP = Math.min(hm, left); left -= clearHP; const clearS = Math.min(sm, left);
+  setStats(uid, { hpMarked: hm - clearHP, stressMarked: sm - clearS });
+  logEvent('🎲 ' + name + ' risked it all and stays up');
+  toast('Risk It All: Hope ' + hope + ' beats Fear ' + fear + '. Cleared ' + clearHP + ' HP' + (clearS ? ' and ' + clearS + ' Stress' : '') + '.');
+}
+
+export function dhPanel(uid, wrap) {
+  const d = deathOf(uid) || {}, slots = stat(uid, 'hpSlots', 0), hm = stat(uid, 'hpMarked', 0);
+  const ss = stat(uid, 'stressSlots', 6), sm = stat(uid, 'stressMarked', 0);
+  const as = stat(uid, 'armorSlots', 0), am = stat(uid, 'armorMarked', 0);
+  if (d.dead) return deadBox(uid, wrap);
+  wrap.append(h('div', { class: 'cond' },
+    h('div', { class: 'row' }, h('b', { style: 'flex:1' }, '❤️ HP'), boxes(slots, Array(hm).fill('m'))),
+    h('div', { class: 'row' }, h('b', { style: 'flex:1' }, '😓 Stress'), boxes(ss, Array(sm).fill('m'))),
+    h('div', { class: 'row' }, h('b', { style: 'flex:1' }, '🛡️ Armor'), boxes(as, Array(am).fill('m'))),
+    h('div', { class: 'muted', style: 'font-size:12px' }, 'Thresholds: Major ' + (stat(uid, 'major', 0) || '?') + ' · Severe ' + (stat(uid, 'severe', 0) || '?'))));
+  if (slots && hm >= slots && !d.down) wrap.append(h('div', { class: 'deathbox' }, h('b', {}, '💀 Last Hit Point marked: choose a death move'),
+    h('div', { class: 'actions' },
+      h('button', { class: 'btn-red btn-small', onclick: ev => confirmTap(ev.currentTarget, 'Sure? They die', () => dhDeathMove(uid, 'blaze')) }, '🔥 Blaze of Glory'),
+      h('button', { class: 'btn-small', onclick: () => dhDeathMove(uid, 'avoid') }, '🩹 Avoid Death'),
+      h('button', { class: 'btn-gold btn-small', onclick: () => dhDeathMove(uid, 'risk') }, '🎲 Risk It All'))));
+  if (d.down) wrap.append(h('div', { class: 'deathbox stable' }, h('b', {}, '💤 Unconscious (Avoid Death)'), h('div', { class: 'muted', style: 'font-size:12px' }, 'Wakes when an ally clears at least 1 HP, or after a long rest.')));
+  wrap.append(amountRow(uid, [['Damage', 'btn-red', v => dhDamage(uid, v, false)], ['Damage + armor', '', v => dhDamage(uid, v, true)], ['Clear HP', 'btn-green', v => dhClearHP(uid, v)]]));
+  wrap.append(h('div', { class: 'actions' },
+    h('button', { class: 'btn-small', onclick: () => dhStress(uid, 1) }, '+1 Stress'), h('button', { class: 'btn-small', onclick: () => dhStress(uid, -1) }, '−1 Stress'),
+    h('button', { class: 'btn-small', onclick: () => setStats(uid, { armorMarked: Math.max(0, am - 1) }) }, 'Repair 1 armor')));
+  wrap.append(counter(uid, 'hope', '✨ Hope', { maxKey: 'hopeMax', maxDef: 6 }));
+  const setup = h('details', { style: 'margin-top:8px' }, h('summary', { class: 'muted', style: 'font-size:13px' }, 'Character setup (slots, thresholds, level)'),
+    counter(uid, 'hpSlots', 'HP slots', { max: 12 , hideMax: true }), counter(uid, 'stressSlots', 'Stress slots', { max: 12, def: 6 , hideMax: true }), counter(uid, 'armorSlots', 'Armor slots', { max: 12 , hideMax: true }),
+    counter(uid, 'major', 'Major threshold', { max: 99 , hideMax: true }), counter(uid, 'severe', 'Severe threshold', { max: 99 , hideMax: true }),
+    counter(uid, 'level', 'Level', { max: 10, def: 1 , hideMax: true }), counter(uid, 'hopeMax', 'Hope slots', { max: 6, def: 6 , hideMax: true }));
+  if (!slots) setup.open = true;
+  wrap.append(setup);
+}
+
+export const daggerheart = {
+  id: 'daggerheart',
+    name: 'Daggerheart', gm: 'GM', turn: 'spotlight', hpName: 'HP', initLabel: 'Spotlight',
+    features: {},
+    conds: [
+      C('hidden', '🫥', 'Hidden', 'Out of sight; rolls against it have disadvantage. Ends when seen or it attacks.'),
+      C('restrained', '🪢', 'Restrained', 'Can’t move, but can act from where it is.'),
+      C('vulnerable', '🎯', 'Vulnerable', 'All rolls targeting it have advantage.'),
+      C('unconscious', '💤', 'Unconscious', 'Out of action after Avoid Death.'),
+    ],
+  health: {
+    state: uid => {
+      const d = deathOf(uid) || {};
+      if (d.dead) return 'dead'; if (d.down) return 'stable';
+      const sl = stat(uid, 'hpSlots', 0); return sl && stat(uid, 'hpMarked', 0) >= sl ? 'dying' : 'ok';
+    },
+    summary: (uid, showHP) => {
+      const st = daggerheart.health.state(uid);
+      if (st === 'dead') return lifeLabel('💀 Dead', true);
+      if (st === 'dying') return lifeLabel('💀 Death move!', true);
+      if (st === 'stable') return lifeLabel('💤 Unconscious');
+      if (showHP && stat(uid, 'hpSlots', 0)) return lifeLabel('HP ' + stat(uid, 'hpMarked', 0) + '/' + stat(uid, 'hpSlots', 0) + ' marked · Stress ' + stat(uid, 'stressMarked', 0) + ' · Hope ' + stat(uid, 'hope', 0));
+      return hpSummary(uid, showHP);
+    },
+    panel: uid => standardPanel(uid, dhPanel),
+    phrase: genericPhrase,
+    turnBanner: st => downText(st, { dying: '💀 Choose a death move' }),
+    enemyHP: {
+      help: hp => '\nThresholds: thr 7 14' + (hp && hp.major ? ' (now ' + hp.major + ' / ' + (hp.severe || '?') + ')' : ''),
+      parse(t, hp) {
+        let m = t.match(/^thr=?(\d+)[,/]?(\d+)$/) || t.match(/^thr(\d+),(\d+)$/);
+        if (m) {
+          if (!hp) return { error: 'Set HP first (e.g. =6), then the thresholds.' };
+          const o = { cur: hp.cur, max: hp.max, major: Math.min(999, +m[1]), severe: Math.min(999, +m[2]) }; if (hp.temp) o.temp = hp.temp;
+          return { save: o, msg: 'Thresholds: Major ' + m[1] + ', Severe ' + m[2] + '. Damage now marks 1, 2 or 3 HP.' };
+        }
+        if (hp && hp.major && (m = t.match(/^-?(\d+)$/))) {
+          const n = +m[1], marks = hp.severe && n >= hp.severe ? 3 : n >= hp.major ? 2 : 1;
+          return { cur: hp.cur - marks, dmg: n, note: n + ' damage: marks ' + marks + ' HP.' };
+        }
+        return null;
+      },
+    },
+  },
+};

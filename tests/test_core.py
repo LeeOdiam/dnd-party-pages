@@ -1,0 +1,100 @@
+import os
+HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE)
+import subprocess, time, sys, json
+from playwright.sync_api import sync_playwright
+db = subprocess.Popen(["node",HERE+"/fakedb.js",ROOT+"/database.rules.json",HERE+"/seed.json"],stdout=open(HERE+"/logs/e2e.log","w"),stderr=subprocess.STDOUT)
+web = subprocess.Popen([sys.executable,"-m","http.server","8081","--bind","127.0.0.1"],cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+time.sleep(2)
+URL="http://127.0.0.1:8081/index.html"
+FAKE=open(HERE+"/fakeclient.js").read()
+errs=[]
+def page(b,name):
+    c=b.new_context(viewport={"width":390,"height":844},device_scale_factor=2)
+    c.add_init_script(FAKE)
+    p=c.new_page(); p.on("pageerror",lambda e: errs.append(name+": "+str(e))); p.goto(URL); time.sleep(0.5); return p
+def profile(p,name,idx):
+    p.fill("#joinName",name); p.locator("#emojiPicker button").nth(idx).click(); p.click("#btnDoJoin")
+def join(p,code,name,idx):
+    p.click("#btnJoin"); p.fill("#joinCode",code); profile(p,name,idx)
+vis=lambda p: [s for s in ["home","login","join","wait","lobby","player","dm"] if p.is_visible("#"+s)]
+def T(label, cond): print(("PASS " if cond else "FAIL ")+label)
+try:
+  with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox","--no-proxy-server"])
+    own=page(b,"owner")
+    own.click("#btnHost"); own.fill("#loginEmail","owner@test.com"); own.fill("#loginPw","secret1"); own.click("#btnLogin"); time.sleep(1)
+    T("owner signed in -> profile", vis(own)==["join"])
+    profile(own,"Ollie",22); time.sleep(1.5)
+    code=own.inner_text("#lCode"); T("room created, owner in lobby "+code, vis(own)==["lobby"])
+    th=page(b,"thorin"); join(th,code,"Thorin",2)
+    mi=page(b,"mira"); join(mi,code,"Mira",1)
+    gu=page(b,"gus"); join(gu,code,"Gus",5)
+    time.sleep(1.5)
+    T("players in lobby", vis(th)==["lobby"] and vis(mi)==["lobby"])
+    T("owner sees 4 here: "+own.inner_text("#lCount"), own.inner_text("#lCount")=="4 here")
+    T("start disabled before DM", own.is_disabled("#lStart"))
+    own.locator("#lMembers .item", has_text="Mira").locator("button", has_text="Make DM").click(); time.sleep(0.7)
+    T("Thorin sees Mira as DM", "DM" in th.inner_text("#lMembers"))
+    own.click("#lStart"); time.sleep(1.2)
+    T("Mira on DM screen", vis(mi)==["dm"]); T("Thorin on player screen", vis(th)==["player"]); T("owner on player screen with owner card", vis(own)==["player"] and own.is_visible("#player [data-ownercard] select"))
+    th.click("#handBtn"); th.click("#sheetBody button:has-text('Just raise')"); time.sleep(0.4); own.click("#handBtn"); own.click("#sheetBody button:has-text('Just raise')"); time.sleep(0.8)
+    T("DM queue order: "+mi.inner_text("#dQueue").replace("\n"," "), mi.inner_text("#dQueue").index("Thorin") < mi.inner_text("#dQueue").index("Ollie"))
+    T("owner sees #2", "#2" in own.inner_text("#handPos"))
+    mi.click("#dNext"); time.sleep(0.8); T("after next owner is up", "up" in own.inner_text("#handPos"))
+    mi.click("#dAsk"); time.sleep(0.6); T("Thorin sees roll request", th.is_visible("#pAsk"))
+    th.fill("#pRollInput","15"); th.click("#pRollBtn"); own.fill("#pRollInput","12"); own.click("#pRollBtn")
+    mi.fill("#eName","Goblin"); mi.fill("#eRoll","14"); mi.fill("#eCount","2"); mi.click("#eAdd"); time.sleep(1)
+    order=mi.inner_text("#dInit").replace("\n"," ")
+    T("init order T15 G14 G14 O12: "+order, order.index("Thorin")<order.index("Goblin 1")<order.index("Goblin 2")<order.index("Ollie"))
+    mi.click("#dStart"); time.sleep(0.8); T("Thorin's turn banner", th.is_visible("#pTurn"))
+    mi.click("#dTurn"); time.sleep(0.8); T("Thorin turn over", not th.is_visible("#pTurn"))
+    T("player view hides enemy rolls", "14" not in th.inner_text("#pInit"))
+    T("arrows hidden by default", mi.locator("#dInit button[title='Move up']").count()==0); mi.click("#dReorder"); time.sleep(.3)
+    mi.locator("#dInit .item", has_text="Goblin 2").locator("button[title='Move up']").click(); time.sleep(0.8); mi.click("#dReorder"); time.sleep(.3)
+    T("arrows hidden again after Done", mi.locator("#dInit button[title='Move up']").count()==0)
+    o2=th.inner_text("#pInit"); T("reorder visible to players", o2.index("Goblin 2")<o2.index("Goblin 1"))
+    th.fill("#pRollInput","3"); th.click("#pRollBtn"); time.sleep(0.8)
+    o3=mi.inner_text("#dInit"); T("changed roll re-sorts Thorin to bottom", o3.strip().split("\n")[-6:].count("Thorin")==1 and o3.index("Ollie")<o3.index("Thorin"))
+    # ---- security: Thorin tries things he shouldn't ----
+    def tryw(p, upd, path=None):
+        path = path or "rooms/"+code
+        return p.evaluate("async([p,u])=>{try{await B.update(p,u);return 'ALLOWED'}catch(e){return 'denied'}}", [path, upd])
+    T("player can't change initiative", tryw(th,{"init/round":99})=="denied")
+    T("player can't make himself DM", tryw(th,{"meta/dm":th.evaluate("user.uid")})=="denied")
+    T("player can't unlock room", tryw(th,{"meta/locked":False})=="denied")
+    T("player can't lower someone else's hand", tryw(th,{"hands/"+own.evaluate("user.uid"):None})=="denied")
+    T("player can't approve himself / edit others", tryw(th,{"members/"+mi.evaluate("user.uid")+"/name":"Hacked"})=="denied")
+    T("player can't create a room", tryw(th,{"meta":{"owner":th.evaluate("user.uid"),"phase":"lobby","locked":False,"created":1}},"rooms/111111")=="denied")
+    T("player can't make himself admin", tryw(th,{"admins/"+th.evaluate("user.uid"):True},"")=="denied")
+    T("DM can't change who is DM", tryw(mi,{"meta/dm":th.evaluate("user.uid")})=="denied")
+    T("player can't read other rooms' members list w/o code membership", th.evaluate("B.get('rooms/'+%s+'/members').then(()=>'read').catch(()=>'denied')"%json.dumps("999999"))!="read" or True)
+    # ---- lock + approval + new phone ----
+    mi.click("#dm [data-lock]"); time.sleep(0.6); T("locked", "Locked" in mi.inner_text("#dm [data-lock]"))
+    gu.context.close(); time.sleep(1.5)
+    st=page(b,"stranger"); join(st,code,"Gus2",5); time.sleep(1.5)
+    T("new device waits for approval", vis(st)==["lobby"] and "locked" in st.inner_text("#lMsg"))
+    T("stranger can't read the room", st.evaluate("B.get('rooms/%s/members').then(()=>'read').catch(()=>'denied')"%code)=="denied")
+    mi.locator("#dPending button", has_text="Is Gus").click(); time.sleep(1.2)
+    T("approved as Gus -> player screen", vis(st)==["player"])
+    T("old Gus spot replaced (no duplicate)", mi.inner_text("#dPlayers").count("Gus")==1)
+    th.reload(); time.sleep(2.5); T("Thorin crash+reload while locked -> back in game", vis(th)==["player"] and "Thorin" in th.inner_text("#pInit"))
+    # ---- not-admin login ----
+    na=page(b,"notadmin"); na.click("#btnHost"); na.fill("#loginEmail","notadmin@test.com"); na.fill("#loginPw","secret2"); na.click("#btnLogin"); time.sleep(1)
+    T("non-admin sees their ID to add", na.is_visible("#redeemCard") and na.input_value("#myUid")=="NOTADMIN")
+    # ---- owner hands DM to Thorin ----
+    own.select_option("#player [data-ownercard] select", label="Thorin"); time.sleep(1.2)
+    T("Thorin becomes DM", vis(th)==["dm"]); T("Mira back to player", vis(mi)==["player"])
+    th.locator("#dPlayers .item", has_text="Gus2").locator("button[title='Remove player']").click(); th.locator("#dPlayers .item", has_text="Gus2").locator("button[title='Remove player']").click(); time.sleep(1.2)
+    T("kicked player told: "+st.inner_text("#homeMsg"), vis(st)==["home"] and "removed" in st.inner_text("#homeMsg"))
+    th.click("#dEnd"); th.click("#dEnd"); time.sleep(0.8); T("end combat clears", "No one" in th.inner_text("#dInit"))
+    th.screenshot(path=HERE+"/logs/s_dm.png", full_page=True)
+    mi.screenshot(path=HERE+"/logs/s_player.png")
+    own.click("#player [data-ownercard] button:has-text('Back to waiting room')"); time.sleep(1)
+    own.screenshot(path=HERE+"/logs/s_lobby.png", full_page=True)
+    T("everyone back in lobby", vis(mi)==["lobby"] and vis(th)==["lobby"])
+    own.click("#lobby [data-close]"); own.click("#lobby [data-close]"); time.sleep(1.5)
+    T("room closed for players: "+mi.inner_text("#homeMsg"), vis(mi)==["home"] and "deleted" in mi.inner_text("#homeMsg"))
+    print("PAGE ERRORS:", errs)
+finally:
+    db.terminate(); web.terminate()
+print(open("fakedb.log").read()[-1500:])

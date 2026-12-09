@@ -1,0 +1,145 @@
+/* Pathfinder 2e: dying, wounded, recovery checks. */
+import { initList } from '../combat/order.js';
+import { condsOf } from '../conditions/conditions.js';
+import { W, quiet } from '../core/db.js';
+import { h, toast } from '../core/dom.js';
+import { R, S, deathOf, meUid, phpOf } from '../core/state.js';
+import { rollDie } from '../core/util.js';
+import { hpObj, lifeTemp, refreshLife, setLife, soak } from './hp.js';
+import { deadBox, downText, genericPhrase, hpSummary, lifeLabel, standardPanel } from './life.js';
+import { C, setStats, stat } from './stats.js';
+import { amountRow, counter, hpLine, removeCond } from './widgets.js';
+
+/* ---------- Pathfinder 2e: dying, wounded, recovery checks ---------- */
+export function pf2DeathAt(uid) { return 4 - (condsOf('p_' + uid).doomed || 0); }
+
+export function pf2KnockOut(uid, crit) {
+  const d = deathOf(uid) || {}, wounded = d.wounded || 0;
+  const dying = (crit ? 2 : 1) + wounded;
+  const death = dying >= pf2DeathAt(uid) ? { dead: true, wounded } : { dying, wounded };
+  // initiative moves to just before the creature that knocked you out
+  const I = R().init || {};
+  if (I.active && I.currentId && I.currentId !== 'p_' + uid) {
+    const L = initList().map(e => ({ id: e.id, r: e.roll })), me = L.findIndex(e => e.id === 'p_' + uid);
+    if (me >= 0) { const [m] = L.splice(me, 1); const ci = L.findIndex(e => e.id === I.currentId); L.splice(Math.max(0, ci), 0, m); W({ 'init/order': L }).catch(quiet); }
+  }
+  return death;
+}
+
+export function pf2Damage(uid, amt, crit) {
+  const hp = phpOf(uid), d = deathOf(uid) || {};
+  if (d.dead) return toast('Already dead.');
+  if (!hp) return toast('Track HP first.');
+  const sk = soak(hp, amt);
+  if (hp.cur > 0) {
+    const cur = Math.max(0, hp.cur - sk.rest);
+    if (cur > 0) return setLife(uid, hpObj(cur, hp.max, sk.temp), undefined, null);
+    const death = pf2KnockOut(uid, crit);
+    return setLife(uid, hpObj(0, hp.max, sk.temp), death, death.dead ? 'Knocked out at dying ' + ((crit ? 2 : 1) + (d.wounded || 0)) + ': dead.' : 'Down! Dying ' + death.dying + '. Your initiative moves to just before the attacker.');
+  }
+  if (!sk.rest) return setLife(uid, hpObj(0, hp.max, sk.temp), undefined, 'Temp HP absorbed it.');
+  const dying = (d.dying || 0) + (crit ? 2 : 1);
+  if (!d.dying) { const death = pf2KnockOut(uid, crit); return setLife(uid, hpObj(0, hp.max, sk.temp), death, 'Dying ' + (death.dying || 4) + '.'); }
+  if (dying >= pf2DeathAt(uid)) return setLife(uid, undefined, { dead: true, wounded: d.wounded || 0 }, 'Dying ' + dying + ': dead.');
+  setLife(uid, hpObj(0, hp.max, sk.temp), { dying, wounded: d.wounded || 0 }, 'Dying ' + dying + '.');
+}
+
+export function pf2Heal(uid, amt) {
+  const hp = phpOf(uid), d = deathOf(uid) || {};
+  if (d.dead) return toast('Dead characters need revival magic.');
+  if (!hp) return toast('Track HP first.');
+  const cur = Math.min(hp.max, hp.cur + amt);
+  if (d.dying) return setLife(uid, hpObj(cur, hp.max, hp.temp), { wounded: (d.wounded || 0) + 1 }, 'Back up with ' + cur + ' HP. Wounded ' + ((d.wounded || 0) + 1) + '.');
+  if (hp.cur <= 0 && cur > 0) removeCond(uid, 'unconscious');
+  setLife(uid, hpObj(cur, hp.max, hp.temp), undefined, null);
+}
+
+export function pf2Recovery(uid, roll) {
+  const d = deathOf(uid) || {}; if (!d.dying) return;
+  if (S.saving) return; S.saving = true; refreshLife();
+  const dc = 10 + d.dying;
+  // degrees of success, with natural 20/1 moving it one step
+  let deg = roll >= dc + 10 ? 3 : roll >= dc ? 2 : roll <= dc - 10 ? 0 : 1;
+  if (roll === 20) deg = Math.min(3, deg + 1); if (roll === 1) deg = Math.max(0, deg - 1);
+  const change = [2, 1, -1, -2][deg], label = ['critical failure', 'failure', 'success', 'critical success'][deg];
+  const dying = d.dying + change;
+  let p;
+  if (dying >= pf2DeathAt(uid)) p = setLife(uid, undefined, { dead: true, wounded: d.wounded || 0, last: roll }, '🎲 ' + roll + ' vs DC ' + dc + ': ' + label + '. Dying ' + dying + ': dead.');
+  else if (dying <= 0) p = setLife(uid, undefined, { wounded: (d.wounded || 0) + 1, last: roll }, '🎲 ' + roll + ' vs DC ' + dc + ': ' + label + '. No longer dying (still unconscious at 0 HP). Wounded ' + ((d.wounded || 0) + 1) + '.');
+  else p = setLife(uid, undefined, { dying, wounded: d.wounded || 0, last: roll }, '🎲 ' + roll + ' vs DC ' + dc + ': ' + label + '. Dying ' + dying + '.');
+  Promise.resolve(p).finally(() => setTimeout(() => { S.saving = false; refreshLife(); }, 300));
+}
+
+export function pf2Panel(uid, wrap) {
+  const hp = phpOf(uid), d = deathOf(uid) || {}, self = uid === meUid();
+  wrap.append(hpLine(uid, d.wounded ? h('span', { class: 'life bad' }, ' 🩸 Wounded ' + d.wounded) : null));
+  if (d.dead) return deadBox(uid, wrap);
+  if (d.dying) {
+    const dc = 10 + d.dying;
+    const box = h('div', { class: 'deathbox' }, h('b', {}, '💀 Dying ' + d.dying + ' (dead at ' + pf2DeathAt(uid) + ')'),
+      d.last ? h('div', { class: 'lastroll' }, 'Last recovery check 🎲 ' + d.last) : null,
+      h('div', { class: 'muted', style: 'font-size:12px' }, 'At the start of your turn: flat check DC ' + dc + '. Success −1, critical success −2, failure +1, critical failure +2.'),
+      h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'btn-gold', disabled: !!S.saving, onclick: () => pf2Recovery(uid, rollDie(20)) }, S.saving ? 'Rolling…' : '🎲 Recovery check')),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn-small', onclick: () => pf2Damage(uid, 1, false) }, 'Took damage (+1)'),
+        h('button', { class: 'btn-small', onclick: () => pf2Damage(uid, 1, true) }, 'Critical hit (+2)'),
+        stat(uid, 'hero', 0) > 0 ? h('button', { class: 'btn-small btn-green', onclick: () => { setStats(uid, { hero: 0 }); setLife(uid, undefined, { wounded: d.wounded || 0 }, 'Heroic Recovery: all Hero Points spent. Stable at 0 HP.'); } }, '⭐ Heroic Recovery') : null));
+    wrap.append(box);
+  }
+  if (!hp && !d.dying) wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small btn-ghost', onclick: () => { const death = pf2KnockOut(uid, false); setLife(uid, undefined, death, death.dead ? 'Dead.' : 'Down: dying ' + death.dying + '.'); } }, self ? '💀 I\u2019m down' : '💀 Down')));
+  if (!hp && d.dying) wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small btn-green', onclick: () => setLife(uid, undefined, { wounded: (d.wounded || 0) + 1 }, 'Back up. Wounded ' + ((d.wounded || 0) + 1) + '.') }, 'Healed: back up')));
+  if (d.wounded && !d.dying) wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small btn-ghost', onclick: () => setLife(uid, undefined, null, 'Wounded cleared.') }, 'Clear wounded (rest or Treat Wounds)')));
+  if (hp) wrap.append(amountRow(uid, [['Damage', 'btn-red', v => pf2Damage(uid, v, false)], ['Crit', '', v => pf2Damage(uid, v, true)], ['Heal', 'btn-green', v => pf2Heal(uid, v)], ['🛡️ Temp', '', v => lifeTemp(uid, v)]]));
+  wrap.append(counter(uid, 'hero', '⭐ Hero Points', { max: 3, def: 1 }));
+}
+
+export const pf2e = {
+  id: 'pf2e',
+    name: 'Pathfinder 2e', gm: 'GM', turn: 'initiative', hpName: 'HP', initLabel: 'Initiative',
+    features: { reaction: true, rollBonus: true },
+    conds: [
+      C('blinded', '🙈', 'Blinded', 'Can’t see. All terrain is difficult terrain for you.'),
+      C('clumsy', '🫨', 'Clumsy', 'Penalty equal to the value on Dex-based checks, AC and Reflex.', { max: 4 }),
+      C('concealed', '🌫️', 'Concealed', 'Hard to target: attackers need a DC 5 flat check.'),
+      C('confused', '😵‍💫', 'Confused', 'Acts erratically and may attack the nearest creature.'),
+      C('controlled', '🎭', 'Controlled', 'Someone else decides your actions.'),
+      C('dazzled', '✨', 'Dazzled', 'Everything counts as concealed to you.'),
+      C('deafened', '🙉', 'Deafened', 'Can’t hear. Penalty to initiative when it relies on hearing.'),
+      C('doomed', '☠️', 'Doomed', 'You die at a lower dying value (4 minus doomed).', { max: 3 }),
+      C('drained', '🩸', 'Drained', 'Penalty to Con checks; lose max HP per level.', { max: 4 }),
+      C('enfeebled', '💪', 'Enfeebled', 'Penalty to Strength-based rolls and damage.', { max: 4 }),
+      C('fascinated', '😍', 'Fascinated', 'Penalty to Perception and skills; focused on one thing.'),
+      C('fatigued', '🥱', 'Fatigued', '−1 to AC and saves; no exploration activities.'),
+      C('fleeing', '🏃', 'Fleeing', 'Must spend actions moving away from the source.'),
+      C('frightened', '😱', 'Frightened', 'Penalty to all checks and DCs. Drops by 1 at the end of each of your turns.', { max: 4, endTurnDrop: true }),
+      C('grabbed', '🤼', 'Grabbed', 'Off-guard and can’t move away from the grabber.'),
+      C('hidden', '🫥', 'Hidden', 'Foes know your square but must pass a DC 11 flat check to target you.'),
+      C('immobilized', '⛓️', 'Immobilized', 'Can’t use actions that move you.'),
+      C('invisible', '👻', 'Invisible', 'Can’t be seen.'),
+      C('off_guard', '🎯', 'Off-guard', '−2 circumstance penalty to AC.'),
+      C('paralyzed', '⚡', 'Paralyzed', 'Off-guard and can’t act.'),
+      C('petrified', '🗿', 'Petrified', 'Turned to stone: can’t act or sense anything.'),
+      C('prone', '🛌', 'Prone', 'Off-guard and −2 to attacks. Standing up takes an action.'),
+      C('quickened', '⏩', 'Quickened', 'One extra action each turn (with limits).'),
+      C('restrained', '🪢', 'Restrained', 'Off-guard and immobilized; can only try to escape.'),
+      C('sickened', '🤢', 'Sickened', 'Penalty to all checks and DCs; can’t eat or drink.', { max: 4 }),
+      C('slowed', '🐢', 'Slowed', 'Lose that many actions each turn.', { max: 3 }),
+      C('stunned', '💫', 'Stunned', 'Lose that many actions, then it ends.', { max: 4 }),
+      C('stupefied', '🧠', 'Stupefied', 'Penalty to Int/Wis/Cha rolls; spells may fail.', { max: 4 }),
+      C('unconscious', '💤', 'Unconscious', 'Can’t act. Off-guard and blinded; big penalty to AC, Perception, Reflex.'),
+      C('undetected', '❔', 'Undetected', 'Foes don’t know where you are.'),
+    ],
+  health: {
+    state: uid => { const d = deathOf(uid) || {}, hp = phpOf(uid); return d.dead ? 'dead' : d.dying ? 'dying' : (hp && hp.cur <= 0) ? 'stable' : 'ok'; },
+    summary: (uid, showHP) => {
+      const d = deathOf(uid) || {}, st = pf2e.health.state(uid);
+      if (st === 'dead') return lifeLabel('💀 Dead', true);
+      if (st === 'dying') return lifeLabel('💀 Dying ' + d.dying + (d.wounded ? ' · wounded ' + d.wounded : ''), true);
+      if (st === 'stable') return lifeLabel('💤 Unconscious (0 HP)');
+      return hpSummary(uid, showHP);
+    },
+    panel: uid => standardPanel(uid, pf2Panel),
+    phrase: genericPhrase,
+    turnBanner: st => downText(st, { dying: '💀 Your turn: make a recovery check' }),
+  },
+};

@@ -57,10 +57,13 @@ If you sign in to the app before doing this step, it shows your account's ID und
 "Setting up the admin account?" so you can copy it.
 
 ## 7. Upload to GitHub Pages
-1. In your repository, **delete** the old `peerjs.min.js`. It isn't used any more.
-2. Click **Add file → Upload files** and drag in every file from this folder.
-   `database.rules.json` and `SETUP.md` are optional. Uploading them does no harm.
-3. Click **Commit changes** and wait a minute or two.
+The easiest way is to push with git (or GitHub Desktop), which keeps the folders intact.
+
+If you upload in the browser instead:
+1. Click **Add file → Upload files** and drag in every file **and the `js` and `css` folders** from this project.
+   GitHub keeps the folder structure when you drag folders in. The app won't start without them.
+   `database.rules.json`, `SETUP.md` and the `tests` folder are optional. Uploading them does no harm.
+2. Click **Commit changes** and wait a minute or two.
 
 ## 8. Optional: lock your key to your website
 Your Firebase settings are visible in the app, as they are in every Firebase web app. The security rules

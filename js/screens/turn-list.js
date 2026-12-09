@@ -1,0 +1,62 @@
+/* The turn order list shown on both screens. */
+import { addHP } from '../combat/enemies.js';
+import { initList } from '../combat/order.js';
+import { entOf } from '../combat/styles/common.js';
+import { style } from '../combat/styles/index.js';
+import { dmEditRoll, dmMove, dmRemoveEntry } from '../combat/turns.js';
+import { canEditConds, condChips } from '../conditions/conditions.js';
+import { avatar, h, openSheet } from '../core/dom.js';
+import { R, app, meUid, prof } from '../core/state.js';
+import { lifeState, lifeSummary, statusPanel } from '../systems/life.js';
+
+/* =========================================================
+   RENDERING
+   ========================================================= */
+
+export function renderInitList(container, opts) {
+  container.replaceChildren();
+  const I = R().init || {}, st = style();
+  const list = initList();
+  const top = st.listTop && st.listTop(opts.dm); if (top) container.append(top);
+  if (!list.length) { container.append(h('div', { class: 'empty' }, opts.dm ? (st.usesRolls ? 'No one in initiative yet. Ask for rolls or add enemies below.' : 'No one here yet. Players appear as they join; add enemies below.') : (st.usesRolls ? 'No initiative yet.' : 'Nobody here yet.'))); return; }
+  list.forEach(e => {
+    const current = st.isCurrent ? st.isCurrent(e, I) : !!(I.active && I.currentId === e.id);
+    const eid = entOf(e.id);
+    const enemy = e.kind === 'enemy';
+    const p = enemy ? { name: e.name, av: { type: 'emoji', emoji: e.emoji }, online: true } : prof(e.uid);
+    const mine = !enemy && e.uid === meUid();
+    const row = h('div', { class: 'item init-item' + (current ? ' current' : '') + (mine ? ' me' : '') + (p.online ? '' : ' offline') });
+    row.append(avatar(p.av, current ? (opts.dm ? 54 : 76) : 42, enemy));
+    if (opts.dm && current) row.classList.add('dm-current');
+    const nameEl = h('div', { class: 'name' }, p.name, mine ? h('span', { class: 'tag' }, 'you') : null, e.boss ? h('span', { class: 'tag' }, e.bossSlow ? '👑 slow turn' : '👑 fast turn') : null);
+    row.append(nameEl);
+    if (opts.dm && enemy && !e.lair && !e.bossSlow) addHP(row, nameEl, e.key, e.name);
+    if (!enemy) {
+      const sum = lifeSummary(e.uid, opts.dm || !!(R().settings || {}).partyHP);
+      if (sum) nameEl.append(sum);
+      if (lifeState(e.uid) === 'dead') row.classList.add('dead');
+      if (opts.dm) { nameEl.style.cursor = 'pointer'; nameEl.onclick = () => openSheet(p.name, () => statusPanel(e.uid)); }
+    }
+    const chips = e.bossSlow ? null : condChips(eid, canEditConds(eid) && !e.lair, p.name);
+    if (chips) nameEl.append(chips);
+    // the turn style's own controls (fast/slow, declared action, spotlight, readied gun…)
+    const ctl = st.row ? st.row(Object.assign({}, e, { id: eid }), { dm: !!opts.dm, mine, enemy, current, I }) : null;
+    if (ctl && ctl.name) nameEl.append(...ctl.name.filter(Boolean));
+    const removeBtn = () => h('button', { class: 'iconbtn', title: 'Remove', onclick: () => dmRemoveEntry(e) }, '✕');
+    if (!st.usesRolls) {
+      if (ctl && ctl.control) row.append(ctl.control);
+      if (opts.dm) row.append(removeBtn());
+    } else if (opts.dm) {
+      if (ctl && ctl.control) row.append(ctl.control);
+      row.append(...[
+        h('button', { class: 'roll', title: 'Edit roll', onclick: () => dmEditRoll(e) }, String(e.roll)),
+        app.reordering ? h('button', { class: 'iconbtn', title: 'Move up', onclick: () => dmMove(e.id, -1) }, '▲') : null,
+        app.reordering ? h('button', { class: 'iconbtn', title: 'Move down', onclick: () => dmMove(e.id, 1) }, '▼') : null,
+        removeBtn()].filter(Boolean));
+    } else {
+      if (ctl && ctl.control) nameEl.append(ctl.control);
+      if (!enemy) row.append(h('div', { class: 'roll' }, String(e.roll)));
+    }
+    container.append(row);
+  });
+}
