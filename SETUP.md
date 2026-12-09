@@ -18,7 +18,9 @@ Firebase's screens change from time to time. If a button has moved, look for the
 1. Open **Build → Authentication** and click **Get started**.
 2. On the **Sign-in method** tab, enable **Anonymous**. Players sign in this way automatically and never see it.
 3. On the same tab, enable **Email/Password**. Leave "Email link" off.
-4. On the **Users** tab, click **Add user** and enter your email and a password. This is your owner login.
+   Hosts you invite create their own accounts with this. Anyone could make an account, but an account
+   can't do anything without an invite code from you.
+4. On the **Users** tab, click **Add user** and enter your email and a password. This is your admin login.
 5. In the users list, copy your **User UID**, the long code next to your email. You need it in step 6.
 
 ## 4. Connect the app to your project
@@ -37,7 +39,7 @@ Firebase's screens change from time to time. If a button has moved, look for the
 2. Delete everything in the box, then paste in the whole contents of **database.rules.json**.
 3. Click **Publish**.
 
-## 6. Make yourself a room owner
+## 6. Make yourself the admin
 1. Open **Realtime Database → Data**.
 2. Hover over the top line (your database's name) and click **+**.
 3. For **Key**, type `admins`. Click **+** next to it to add a child item, then
@@ -49,8 +51,10 @@ admins
   └─ AbC123yourUserUid: true
 ```
 
-To make another person an owner, add a user for them in step 3 and add their UID under `admins` too.
-If you sign in to the app with an account that isn't an owner yet, the app shows that account's ID for you to copy.
+This is the only time you need the Firebase console for people. Everyone else who should be able to
+create rooms is invited from inside the app (see "Hosts" below).
+If you sign in to the app before doing this step, it shows your account's ID under
+"Setting up the admin account?" so you can copy it.
 
 ## 7. Upload to GitHub Pages
 1. In your repository, **delete** the old `peerjs.min.js`. It isn't used any more.
@@ -66,8 +70,18 @@ protect your data. To also stop the settings working from any other website:
 3. Under **Application restrictions**, choose **Websites** and add `https://YOUR-USERNAME.github.io/*`.
 4. Save. If you also open the app from somewhere else, such as a laptop file, add that address too.
 
+## Hosts: letting other people create rooms
+- **You (admin):** on the home screen, tap **👑 Manage hosts**, type who it's for, then tap **Create code** and **Send invite**.
+  The message explains what to do. Each code works **once** and expires after **7 days**.
+- **The new host:** opens the app, taps **Create a room (host)**, then **New here? Create an account**,
+  signs up with their email and a password, and enters the code. From then on they can create rooms.
+- **Hosts can't invite anyone.** Only you can, and the database rules enforce it.
+- **To take someone's access away,** tap **Remove** next to them in Manage hosts. Rooms they're already
+  running keep working, but they can't create new ones.
+- Forgotten passwords: **Forgot password** on the sign-in screen emails a reset link.
+
 ## Using it
-- **Owner:** tap **Create a room (owner)** and sign in once. Everyone joins the waiting room with the code.
+- **Admin or host:** tap **Create a room (host)** and sign in once. Everyone joins the waiting room with the code.
   Tap **Make DM** on whoever is running the game, then **Start game**.
 - **Players:** tap **Join a game**, enter the code, a name and a picture.
 - **Switching the DM:** the owner can change the DM at any time from the **Room owner** card, or go back

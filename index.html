@@ -152,7 +152,8 @@
   <p class="sub" id="homeSub">Question queue &amp; initiative tracker for your table</p>
   <div class="banner warn" id="homeMsg"></div>
   <button class="btn-gold btn-big" id="btnJoin">Join a game</button>
-  <button class="btn-big" id="btnHost">Create a room (owner)</button>
+  <button class="btn-big" id="btnHost">Create a room (host)</button>
+  <button class="btn-ghost btn-big hide" id="btnHosts">👑 Manage hosts</button>
   <p class="muted center hide" style="font-size:13px" id="ownerLine"></p>
   <button class="btn-ghost btn-big hide" id="btnInstall">📲 Install the app</button>
   <p class="muted center hide" style="font-size:13px;margin-top:20px" id="installTip"></p>
@@ -170,18 +171,49 @@
 <!-- OWNER SIGN-IN -->
 <section id="login" class="screen">
   <div class="topbar"><button class="btn-ghost btn-small" data-home>← Back</button></div>
-  <h1 style="margin-top:8px">Owner sign-in</h1>
-  <p class="sub">Only room owners can create rooms.</p>
-  <label for="loginEmail">Email</label>
-  <input id="loginEmail" type="email" autocomplete="username">
-  <label for="loginPw">Password</label>
-  <input id="loginPw" type="password" autocomplete="current-password">
-  <button class="btn-gold btn-big" id="btnLogin" style="margin-top:16px">Sign in</button>
+  <h1 style="margin-top:8px" id="loginTitle">Host sign-in</h1>
+  <p class="sub" id="loginSub">Hosts can create rooms. Ask the admin for an invite code if you don&rsquo;t have an account yet.</p>
+  <div id="loginForm">
+    <label for="loginEmail">Email</label>
+    <input id="loginEmail" type="email" autocomplete="username">
+    <label for="loginPw">Password</label>
+    <input id="loginPw" type="password" autocomplete="current-password">
+    <button class="btn-gold btn-big" id="btnLogin" style="margin-top:16px">Sign in</button>
+    <div class="row" style="justify-content:space-between;margin-top:4px">
+      <button class="btn-ghost btn-small" id="btnLoginMode" style="flex:0 0 auto">New here? Create an account</button>
+      <button class="btn-ghost btn-small" id="btnForgot" style="flex:0 0 auto">Forgot password</button>
+    </div>
+  </div>
   <div class="status" id="loginStatus"></div>
-  <div class="card hide" id="notAdmin">
-    <p style="margin-top:0">You're signed in, but this account isn't a room owner yet. In the Firebase console, add this ID under <b>admins</b>:</p>
-    <div class="row"><input id="myUid" readonly><button class="btn-small" id="copyUid" style="flex:0 0 auto">Copy</button></div>
-    <p class="muted" style="font-size:13px">Then tap Sign in again. (Setup guide, step 6.)</p>
+  <div class="card hide" id="redeemCard">
+    <h2 style="margin-bottom:6px">Enter your invite code</h2>
+    <p class="muted" style="margin-top:0;font-size:13px">You&rsquo;re signed in, but this account can&rsquo;t create rooms yet. Enter the code the admin sent you.</p>
+    <div class="row"><input id="inviteCode" class="code-input" style="font-size:22px;letter-spacing:.15em" maxlength="8" autocomplete="off" placeholder="ABCD2345"><button class="btn-gold" id="btnRedeem" style="flex:0 0 auto">Use code</button></div>
+    <details style="margin-top:12px"><summary class="muted" style="font-size:13px">Setting up the admin account?</summary>
+      <p class="muted" style="font-size:13px">Add this ID under <b>admins</b> in the Firebase console (setup guide, step 6), then tap Sign in again.</p>
+      <div class="row"><input id="myUid" readonly><button class="btn-small" id="copyUid" style="flex:0 0 auto">Copy</button></div>
+    </details>
+    <button class="btn-ghost btn-small" id="btnSignOut2" style="margin-top:12px">Sign out</button>
+  </div>
+</section>
+
+<!-- MANAGE HOSTS (admin only) -->
+<section id="hosts" class="screen">
+  <div class="topbar"><button class="btn-ghost btn-small" data-home>← Back</button></div>
+  <h1 style="margin-top:8px">Manage hosts</h1>
+  <p class="sub">Hosts can create rooms. Only you can invite them, and they can&rsquo;t invite anyone else.</p>
+  <div class="card">
+    <div class="card-head"><h2>Invite a host</h2></div>
+    <div class="row"><input id="invLabel" maxlength="30" placeholder="Who is it for? (e.g. Sam)"><button class="btn-gold" id="btnInvite" style="flex:0 0 auto">Create code</button></div>
+    <div id="invNew"></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Waiting to be used</h2><span class="pill" id="invCount"></span></div>
+    <div class="list" id="invList"></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Hosts</h2><span class="pill" id="hostCount"></span></div>
+    <div class="list" id="hostList"></div>
   </div>
 </section>
 
@@ -432,6 +464,9 @@ function errText(e) {
   if (/network|offline|unavailable/i.test(s)) return 'No connection. Check your internet.';
   if (/invalid-credential|wrong-password|user-not-found|invalid-email/i.test(s)) return 'Wrong email or password.';
   if (/too-many-requests/i.test(s)) return 'Too many tries. Wait a minute and try again.';
+  if (/email-already-in-use/i.test(s)) return 'That email already has an account. Tap \u201cI already have an account\u201d and sign in.';
+  if (/weak-password/i.test(s)) return 'Use a password of at least 6 characters.';
+  if (/missing-email/i.test(s)) return 'Enter your email first.';
   if (/admin-restricted|operation-not-allowed/i.test(s)) return 'This sign-in method isn’t turned on in Firebase (setup guide, step 3).';
   return 'Something went wrong. ' + s;
 }
@@ -455,6 +490,8 @@ function firebaseBackend(cfg) {
     current: () => map(auth.currentUser),
     signInAnon: () => F.signInAnonymously(auth),
     signInEmail: (e, p) => F.signInWithEmailAndPassword(auth, e, p),
+    signUpEmail: (e, p) => F.createUserWithEmailAndPassword(auth, e, p),
+    resetPassword: e => F.sendPasswordResetEmail(auth, e),
     signOut: () => F.signOut(auth),
     watch: (p, cb, err) => F.onValue(r(p), s => cb(s.val()), e => err && err(e)),
     get: p => F.get(r(p)).then(s => s.val()),
@@ -1377,8 +1414,7 @@ function currentProfile() {
 async function createRoom(profile) {
   await ensureAuth();
   const uid = meUid();
-  const admin = await B.get('admins/' + uid).catch(() => null);
-  if (!admin) { const e = new Error('notadmin'); e.notAdmin = true; throw e; }
+  if (!(await getRole())) { const e = new Error('notadmin'); e.notAdmin = true; throw e; }
   // tidy up this owner's rooms older than 2 days
   try {
     const mine = (await B.get('ownerRooms/' + uid)) || {};
@@ -1404,33 +1440,159 @@ async function createRoom(profile) {
 /* =========================================================
    OWNER SIGN-IN
    ========================================================= */
-function renderOwnerLine() {
+// 'admin' (set in the Firebase console), 'host' (invited by the admin) or null
+async function getRole() {
+  const uid = meUid();
+  if (!uid || !user || user.anon) return null;
+  if (await B.get('admins/' + uid).catch(() => null)) return 'admin';
+  if (await B.get('hosts/' + uid).catch(() => null)) return 'host';
+  return null;
+}
+let myRole = null;
+async function renderOwnerLine() {
   const line = $('#ownerLine');
   if (!line) return;
-  line.replaceChildren();
   const signedIn = user && !user.anon && user.email;
+  myRole = signedIn ? await getRole() : null;
+  line.replaceChildren();
   line.classList.toggle('hide', !signedIn);
-  if (signedIn) line.append('Signed in as owner: ' + user.email + ' · ', h('a', { href: '#', style: 'color:var(--gold2)', onclick: e => { e.preventDefault(); B.signOut(); } }, 'Sign out'));
+  $('#btnHosts').classList.toggle('hide', myRole !== 'admin');
+  if (signedIn) line.append('Signed in' + (myRole ? ' as ' + myRole : '') + ': ' + user.email + ' · ', h('a', { href: '#', style: 'color:var(--gold2)', onclick: e => { e.preventDefault(); B.signOut(); } }, 'Sign out'));
 }
 async function checkAdminAndContinue() {
   const st = $('#loginStatus');
-  const uid = meUid();
-  const admin = await B.get('admins/' + uid).catch(() => null);
-  if (admin) { st.textContent = ''; openProfile('host'); return; }
-  $('#myUid').value = uid;
-  $('#notAdmin').classList.remove('hide');
+  const role = await getRole();
+  renderOwnerLine();
+  if (role) { st.textContent = ''; openProfile('host'); return; }
+  $('#myUid').value = meUid();
+  $('#loginForm').classList.add('hide');
+  $('#redeemCard').classList.remove('hide');
   st.textContent = '';
+  setTimeout(() => $('#inviteCode').focus(), 50);
+}
+let signUpMode = false;
+function setLoginMode(up) {
+  signUpMode = up;
+  $('#loginTitle').textContent = up ? 'Create a host account' : 'Host sign-in';
+  $('#btnLogin').textContent = up ? 'Create account' : 'Sign in';
+  $('#btnLoginMode').textContent = up ? 'I already have an account' : 'New here? Create an account';
+  $('#loginPw').setAttribute('autocomplete', up ? 'new-password' : 'current-password');
+  $('#btnForgot').classList.toggle('hide', up);
+}
+function resetLoginScreen() {
+  $('#loginForm').classList.remove('hide');
+  $('#redeemCard').classList.add('hide');
+  $('#loginStatus').textContent = ''; $('#loginStatus').classList.remove('err');
+}
+async function redeemInvite() {
+  const st = $('#loginStatus'); st.classList.remove('err');
+  const code = $('#inviteCode').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!/^[A-Z2-9]{8}$/.test(code)) { st.textContent = 'Invite codes are 8 letters and numbers.'; st.classList.add('err'); return; }
+  st.textContent = 'Checking code…';
+  try {
+    // one write: become a host AND use up the invite (the rules only allow both together)
+    await B.update('', { ['hosts/' + meUid()]: { email: (user && user.email) || '', invite: code, at: B.TS }, ['invites/' + code]: null });
+    st.textContent = '';
+    toast('🎉 You’re a host now. You can create rooms.');
+    renderOwnerLine();
+    openProfile('host');
+  } catch (e) {
+    st.textContent = 'That code isn’t valid, was already used, or has expired. Ask the admin for a new one.';
+    st.classList.add('err');
+  }
+}
+
+/* ---------- manage hosts (admin) ---------- */
+const INVITE_DAYS = 7;
+const HS = { unsubs: [], invites: {}, hosts: {}, fresh: null };
+function inviteCode() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0/O or 1/I to avoid mix-ups
+  let c = ''; for (let i = 0; i < 8; i++) c += A[rollDie(A.length) - 1];
+  return c;
+}
+const fmtDate = t => { try { return new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); } catch { return ''; } };
+function openHosts() {
+  closeHosts(); HS.fresh = null;
+  HS.unsubs.push(B.watch('invites', v => { HS.invites = v || {}; tidyInvites(); renderHosts(); }, () => toast('Only the admin can manage hosts.')));
+  HS.unsubs.push(B.watch('hosts', v => { HS.hosts = v || {}; renderHosts(); }, () => {}));
+  renderHosts();
+  show('hosts');
+}
+function closeHosts() { HS.unsubs.forEach(u => { try { u(); } catch {} }); HS.unsubs = []; }
+function tidyInvites() {            // expired invites are deleted automatically
+  const old = Object.entries(HS.invites).filter(([, i]) => typeof i.created === 'number' && Date.now() - i.created > INVITE_DAYS * 86400000);
+  if (old.length) B.update('', Object.fromEntries(old.map(([c]) => ['invites/' + c, null]))).catch(() => {});
+}
+async function createInvite() {
+  const label = cleanName($('#invLabel').value).slice(0, 30);
+  let code = inviteCode();
+  for (let i = 0; i < 5 && code in HS.invites; i++) code = inviteCode();
+  try {
+    const inv = { by: meUid(), created: B.TS }; if (label) inv.label = label;
+    await B.set('invites/' + code, inv);
+    HS.fresh = { code, label };
+    $('#invLabel').value = '';
+    renderHosts();
+  } catch (e) { toast(errText(e)); }
+}
+async function shareInvite(code, label) {
+  const u = new URL(location.href); u.hash = ''; u.search = '';
+  const text = (label ? label + ', y' : 'Y') + 'ou’re invited to host games on Party Queue.\n1. Open ' + u.toString() +
+    '\n2. Tap “Create a room (host)”, then “New here? Create an account”\n3. Enter invite code: ' + code +
+    '\n(The code works once and expires in ' + INVITE_DAYS + ' days.)';
+  try { if (navigator.share) { await navigator.share({ title: 'Party Queue host invite', text }); return; } } catch { return; }
+  try { await navigator.clipboard.writeText(text); toast('Invite copied. Paste it in a message.'); } catch { toast('Code: ' + code); }
+}
+function renderHosts() {
+  const nw = $('#invNew'); nw.replaceChildren();
+  if (HS.fresh && HS.invites[HS.fresh.code]) {
+    const { code, label } = HS.fresh;
+    nw.append(h('div', { class: 'deathbox stable', style: 'text-align:center' },
+      h('div', { class: 'muted', style: 'font-size:13px' }, 'Invite code' + (label ? ' for ' + label : '')),
+      h('div', { class: 'roomcode', style: 'font-size:32px;margin:6px 0' }, code),
+      h('div', { class: 'muted', style: 'font-size:12px' }, 'Works once. Expires in ' + INVITE_DAYS + ' days.'),
+      h('div', { class: 'actions' }, h('button', { class: 'btn-gold', onclick: () => shareInvite(code, label) }, 'Send invite'))));
+  }
+  const inv = Object.entries(HS.invites).sort((a, b) => (b[1].created || 0) - (a[1].created || 0));
+  $('#invCount').textContent = String(inv.length);
+  const il = $('#invList'); il.replaceChildren();
+  if (!inv.length) il.append(h('div', { class: 'empty' }, 'No unused invites.'));
+  inv.forEach(([code, i]) => il.append(h('div', { class: 'item' },
+    h('div', { class: 'name' }, h('b', { style: 'letter-spacing:.1em' }, code), i.label ? ' · ' + i.label : '',
+      h('span', { class: 'life' }, 'Expires ' + fmtDate((i.created || 0) + INVITE_DAYS * 86400000))),
+    h('button', { class: 'btn-small', onclick: () => shareInvite(code, i.label) }, 'Send'),
+    h('button', { class: 'iconbtn', title: 'Cancel invite', onclick: ev => confirmTap(ev.currentTarget, 'Cancel?', () => B.remove('invites/' + code).catch(e => toast(errText(e)))) }, '✕'))));
+  const hs = Object.entries(HS.hosts).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
+  $('#hostCount').textContent = String(hs.length);
+  const hl = $('#hostList'); hl.replaceChildren();
+  if (!hs.length) hl.append(h('div', { class: 'empty' }, 'No hosts yet. Create an invite code above.'));
+  hs.forEach(([uid, x]) => hl.append(h('div', { class: 'item' },
+    h('div', { class: 'name' }, x.email || 'Host', h('span', { class: 'life' }, 'Host since ' + fmtDate(x.at))),
+    h('button', { class: 'btn-small btn-ghost', onclick: ev => confirmTap(ev.currentTarget, 'Tap to remove', () => B.remove('hosts/' + uid).then(() => toast((x.email || 'Host') + ' can no longer create rooms.')).catch(e => toast(errText(e)))) }, 'Remove'))));
 }
 
 /* =========================================================
    WIRING
    ========================================================= */
-$$('[data-home]').forEach(b => b.onclick = () => showHome());
+$$('[data-home]').forEach(b => b.onclick = () => { closeHosts(); showHome(); });
+$('#btnHosts').onclick = () => openHosts();
+$('#btnInvite').onclick = () => createInvite();
+$('#btnLoginMode').onclick = () => setLoginMode(!signUpMode);
+$('#btnRedeem').onclick = () => redeemInvite();
+$('#inviteCode').addEventListener('keydown', e => { if (e.key === 'Enter') redeemInvite(); });
+$('#btnSignOut2').onclick = async () => { await B.signOut(); resetLoginScreen(); setLoginMode(false); };
+$('#btnForgot').onclick = async () => {
+  const st = $('#loginStatus'); st.classList.remove('err');
+  const email = $('#loginEmail').value.trim();
+  if (!email) { st.textContent = 'Type your email above, then tap Forgot password.'; st.classList.add('err'); return; }
+  try { await B.resetPassword(email); st.textContent = 'If that email has an account, a reset link is on its way.'; }
+  catch (e) { st.textContent = errText(e); st.classList.add('err'); }
+};
 $('#btnJoin').onclick = () => openProfile('join');
 $('#btnHost').onclick = async () => {
   await authReady;
-  if (user && !user.anon) { checkAdminAndContinue(); show('login'); return; }
-  $('#notAdmin').classList.add('hide'); $('#loginStatus').textContent = '';
+  resetLoginScreen(); setLoginMode(false);
+  if (user && !user.anon) { show('login'); checkAdminAndContinue(); return; }
   show('login');
 };
 $('#btnLogin').onclick = async () => {
@@ -1438,8 +1600,12 @@ $('#btnLogin').onclick = async () => {
   const email = $('#loginEmail').value.trim(), pw = $('#loginPw').value;
   if (user && !user.anon) { st.textContent = 'Checking…'; return checkAdminAndContinue(); }
   if (!email || !pw) { st.textContent = 'Enter your email and password.'; st.classList.add('err'); return; }
-  st.textContent = 'Signing in…';
-  try { await B.signInEmail(email, pw); user = B.current() || user; $('#loginPw').value = ''; await checkAdminAndContinue(); }
+  st.textContent = signUpMode ? 'Creating your account…' : 'Signing in…';
+  try {
+    if (signUpMode) await B.signUpEmail(email, pw); else await B.signInEmail(email, pw);
+    user = B.current() || user; $('#loginPw').value = '';
+    await checkAdminAndContinue();
+  }
   catch (e) { st.textContent = errText(e); st.classList.add('err'); }
 };
 $('#copyUid').onclick = async () => { try { await navigator.clipboard.writeText($('#myUid').value); toast('Copied'); } catch { $('#myUid').select(); } };
@@ -1467,7 +1633,7 @@ $('#btnDoJoin').onclick = async () => {
     stopWatching(); S.code = null;
     $('#btnDoJoin').disabled = false;
     if (e && e.message === 'noroom') setJoinStatus('No room found with code ' + code + '. Check the code with your host.', true);
-    else if (e && e.notAdmin) setJoinStatus('This account isn’t a room owner.', true);
+    else if (e && e.notAdmin) setJoinStatus('This account can\u2019t create rooms. Ask the admin for an invite code.', true);
     else setJoinStatus(errText(e), true);
   }
 };
