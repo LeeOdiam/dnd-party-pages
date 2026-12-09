@@ -141,6 +141,53 @@
             ".validate": "false"
           }
         },
+        "conds": {
+          "$t": {
+            ".write": "auth != null && (root.child('rooms').child($code).child('meta').child('dm').val() === auth.uid || ($t === 'p_' + auth.uid && root.child('rooms').child($code).child('members').child(auth.uid).child('status').val() === 'in'))",
+            ".validate": "$t.matches(/^[pe]_[A-Za-z0-9_-]{1,80}$/)",
+            "$c": {
+              ".validate": "($c === 'exhaustion' && newData.isNumber() && newData.val() >= 1 && newData.val() <= 6) || ($c.matches(/^(blinded|charmed|deafened|frightened|grappled|incapacitated|invisible|paralyzed|petrified|poisoned|prone|restrained|stunned|unconscious)$/) && newData.val() === true)"
+            }
+          }
+        },
+        "php": {
+          "$uid": {
+            ".write": "auth != null && (root.child('rooms').child($code).child('meta').child('dm').val() === auth.uid || ($uid === auth.uid && root.child('rooms').child($code).child('members').child(auth.uid).child('status').val() === 'in'))",
+            ".validate": "newData.hasChildren(['cur', 'max'])",
+            "cur": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999"
+            },
+            "max": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99999"
+            },
+            "temp": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99999"
+            },
+            "$other": {
+              ".validate": "false"
+            }
+          }
+        },
+        "death": {
+          "$uid": {
+            ".write": "auth != null && (root.child('rooms').child($code).child('meta').child('dm').val() === auth.uid || ($uid === auth.uid && root.child('rooms').child($code).child('members').child(auth.uid).child('status').val() === 'in'))",
+            "s": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
+            },
+            "f": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
+            },
+            "stable": {
+              ".validate": "newData.isBoolean()"
+            },
+            "dead": {
+              ".validate": "newData.isBoolean()"
+            },
+            "$other": {
+              ".validate": "false"
+            }
+          }
+        },
         "$other": {
           ".validate": "false"
         }
@@ -178,6 +225,9 @@
               ".validate": "newData.isNumber() && newData.val() >= -9999 && newData.val() <= 99999"
             },
             "max": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99999"
+            },
+            "temp": {
               ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99999"
             },
             "$other": {
