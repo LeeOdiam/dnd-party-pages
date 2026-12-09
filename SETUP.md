@@ -118,6 +118,21 @@ protect your data. To also stop the settings working from any other website:
 - **📜 Combat log:** rounds, knock-outs, death saves, conditions and more. It never mentions hidden enemies
   or enemy HP.
 
+### Game systems
+When you create a room, pick the game under **Game**. The room creator can change it in the waiting room before pressing Start. Each game gets its own turn order, conditions and rules for going down. In every game, conditions that aren't in the list can be added under **Other**.
+
+| Game | Turn order | Going down |
+|---|---|---|
+| D&D 5e | d20 + bonus initiative | Death saves (as before) |
+| Pathfinder 2e | d20 + bonus initiative. Knocked-out characters move to just before the attacker. | Dying and wounded values, recovery checks (flat DC 10 + dying), Doomed lowers the death point, Heroic Recovery with Hero Points. Frightened drops by 1 at the end of each turn. |
+| Daggerheart | No initiative. The GM taps 🔦 to give someone the spotlight, or takes the GM's turn. Fear pool (0–12) shown to everyone. | HP, Stress and Armor slots with Major/Severe thresholds. Last HP marked: Blaze of Glory, Avoid Death (scar on a Hope die ≤ level) or Risk It All (Hope vs Fear die). Full Stress makes you Vulnerable. For adversaries, type `thr 7 14` in their HP box, then damage marks 1, 2 or 3 HP. |
+| Cosmere RPG | Each round, everyone picks ⚡ fast or 🐢 slow. Fast players, fast enemies, slow players, slow enemies. A 👑 boss gets both a fast and a slow turn. Picks reset each round. | 0 health: Unconscious, then injury rolls (d20 + deflect, −5 per injury). Tracks Focus and Investiture. |
+| Call of Cthulhu 7e | Highest DEX first. 🔫 readied firearm adds 50. | Major wound (half max HP in one blow), dying at 0 HP with a major wound (CON roll each round), killed outright by max HP in one blow. Tracks Sanity (with the INT-roll reminder for 5+ lost), Luck and Magic points. Says Keeper instead of DM. |
+| Vampire: The Masquerade 5e | Each round, everyone declares close combat, ranged, starting a fight or something else, in that order. Optional Dex + Wits for ties. | Health and Willpower trackers with superficial (halved) and aggravated damage, Impaired when full, torpor (or death for mortals). Hunger and Humanity. Type `s6` in an NPC's HP box for halved superficial damage. Says Storyteller. |
+| Cyberpunk RED | d10 + REF initiative | Seriously wounded below half HP, mortally wounded at 0, death saves under BODY with a rising penalty (a 10 always fails), stabilise to 1 HP. Critical injuries are in the condition list. |
+
+Concentration, legendary actions and lair actions only appear in D&D.
+
 ## If something goes wrong
 - **"This copy of the app isn't connected to a Firebase project yet"**: config.js still has the example
   values, or it wasn't uploaded.

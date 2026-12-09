@@ -116,6 +116,17 @@
   .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;white-space:normal}
   .chip{font-size:11px;font-weight:600;padding:3px 7px;border-radius:999px;background:#120e1a;color:var(--text);border:1px solid var(--line);min-height:0;line-height:1.2;white-space:nowrap}
   .chip.bad{border-color:var(--red)}
+  .counter{display:flex;align-items:center;gap:8px;margin-top:8px}
+  .counter .clabel{flex:1;font-size:14px}
+  .counter .cval{flex:0 0 auto;min-width:64px;padding:6px 10px;min-height:38px;background:#120e1a;border:1px solid var(--line);font-weight:700}
+  .counter .iconbtn{flex:0 0 auto}
+  .boxes{display:inline-flex;flex-wrap:wrap;gap:3px;vertical-align:middle}
+  .boxes i{width:16px;height:16px;border:2px solid var(--muted);border-radius:4px;display:inline-block;position:relative;box-sizing:border-box}
+  .boxes i.mark{background:var(--red);border-color:var(--red)}
+  .boxes i.sup{border-color:var(--gold);background:linear-gradient(135deg,transparent 42%,var(--gold) 42%,var(--gold) 58%,transparent 58%)}
+  .boxes i.agg{border-color:var(--red);background:var(--red)}
+  .pools{background:#120e1a;border:1px solid var(--line);border-radius:12px;padding:8px 10px;align-items:center}
+  .status-panel details summary{cursor:pointer}
   button.chip.add{color:var(--gold2);cursor:pointer}
   .life{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:2px;white-space:nowrap}
   .life.bad{color:#ff8a86}
@@ -237,6 +248,9 @@
     <label for="roomName">Room or campaign name</label>
     <input id="roomName" maxlength="40" autocomplete="off" placeholder="e.g. Curse of Strahd">
     <p class="muted" style="font-size:12px;margin:6px 0 0">Helps everyone find the right room if they’re in more than one campaign.</p>
+    <label for="roomSystem">Game</label>
+    <select id="roomSystem"></select>
+    <p class="muted" style="font-size:12px;margin:6px 0 0">Sets the turn order, conditions and how characters go down. You can change it in the waiting room before you start.</p>
   </div>
   <div id="codeWrap">
     <label for="joinCode">Room code</label>
@@ -277,6 +291,7 @@
   </div>
   <div class="banner warn on" id="lMsg"></div>
   <div id="lPending"></div>
+  <div class="card" id="lSystem"></div>
   <div class="card">
     <div class="card-head"><h2>In the room</h2><span class="pill" id="lCount"></span></div>
     <div class="list" id="lMembers"></div>
@@ -314,13 +329,14 @@
     <div id="pStatus"></div>
   </div>
   <div class="card">
-    <div class="card-head"><h2>Initiative</h2><span id="pRound" class="round"></span></div>
+    <div class="card-head"><h2 id="pInitTitle">Initiative</h2><span id="pRound" class="round"></span></div>
     <div class="list" id="pInit"></div>
-    <div class="row" style="margin-top:12px">
+    <div id="pTurnPick"></div>
+    <div class="row" style="margin-top:12px" id="pRollRow">
       <input id="pRollInput" type="number" inputmode="numeric" placeholder="Your roll" min="-20" max="99">
       <button class="btn-gold" id="pRollBtn" style="flex:0 0 auto">Send roll</button>
     </div>
-    <div class="row" style="margin-top:8px">
+    <div class="row" style="margin-top:8px" id="pBonusRow">
       <span class="muted" style="flex:0 0 auto;font-size:13px">Init bonus</span>
       <input id="pBonus" type="number" inputmode="numeric" placeholder="+0" style="flex:0 0 80px">
       <button id="pRollMe" style="flex:1">🎲 Roll for me</button>
@@ -368,7 +384,7 @@
   </div>
 
   <div class="card">
-    <div class="card-head"><h2>Initiative</h2><span class="row" style="flex:0 0 auto;gap:10px"><span id="dRound" class="round"></span><button class="btn-ghost btn-small" id="dReorder" style="white-space:nowrap" title="Change the order (e.g. to settle a tie)">↕ Reorder</button></span></div>
+    <div class="card-head"><h2 id="dInitTitle">Initiative</h2><span class="row" style="flex:0 0 auto;gap:10px"><span id="dRound" class="round"></span><button class="btn-ghost btn-small" id="dReorder" style="white-space:nowrap" title="Change the order (e.g. to settle a tie)">↕ Reorder</button></span></div>
     <div class="muted hide" id="dReorderTip" style="font-size:12px;margin:-4px 0 8px">Use the arrows to swap creatures, e.g. to settle a tie. Tap <b>Done</b> when finished.</div>
     <div class="list" id="dInit"></div>
     <div id="dHidden"></div>
@@ -395,7 +411,8 @@
       <input id="eHP" autocomplete="off" placeholder="HP (e.g. 15 or 2d6+3), optional">
     </div>
     <label class="check"><input type="checkbox" id="eHidden"> 🫥 Hidden: keep them secret until I reveal them</label>
-    <div class="muted" style="font-size:12px;margin-top:6px">Leave <b>Init</b> blank and the app rolls d20 + bonus for each enemy separately. Type a number to give them all that roll. HP can be a number or dice like <b>2d6+3</b> (each enemy rolls its own). Only you see HP. You can add enemies at any time, including mid-combat.</div>
+    <label class="check hide" id="eBossWrap"><input type="checkbox" id="eBoss"> 👑 Boss: takes a fast turn and a slow turn</label>
+    <div class="muted" id="eHint" style="font-size:12px;margin-top:6px">Leave <b>Init</b> blank and the app rolls d20 + bonus for each enemy separately. Type a number to give them all that roll. HP can be a number or dice like <b>2d6+3</b> (each enemy rolls its own). Only you see HP. You can add enemies at any time, including mid-combat.</div>
     <button class="btn-gold btn-big" id="eAdd">Add to initiative</button>
     <div class="actions">
       <button id="dEnc">📋 Encounters</button>
@@ -590,8 +607,15 @@ function normOrder(o) { if (!o) return []; return (Array.isArray(o) ? o : Object
 function initList() {
   const I = R().init || {}, ms = members(), rolls = R().rolls || {};
   const entries = {};
-  for (const [uid, roll] of Object.entries(rolls)) if (ms[uid] && ms[uid].status === 'in' && typeof roll === 'number') entries['p_' + uid] = { id: 'p_' + uid, kind: 'player', uid, roll };
-  for (const [k, e] of Object.entries(I.enemies || {})) entries['e_' + k] = { id: 'e_' + k, kind: 'enemy', key: k, name: e.name, emoji: e.emoji, roll: e.roll, lair: !!e.lair };
+  if (!rollMode()) {
+    const dm = S.meta && S.meta.dm;
+    for (const [uid, m] of Object.entries(ms)) if (m && m.status === 'in' && uid !== dm) entries['p_' + uid] = { id: 'p_' + uid, kind: 'player', uid, roll: typeof rolls[uid] === 'number' ? rolls[uid] : 0 };
+    for (const [k, e] of Object.entries(I.enemies || {})) if (!e.lair) entries['e_' + k] = { id: 'e_' + k, kind: 'enemy', key: k, name: e.name, emoji: e.emoji, roll: e.roll, boss: !!e.boss };
+    return orderBySystem(entries);
+  }
+  const gun = id => SYS().turn === 'stat' && speedOf(id) === 'gun' ? 50 : 0;   // Call of Cthulhu: readied firearm = DEX + 50
+  for (const [uid, roll] of Object.entries(rolls)) if (ms[uid] && ms[uid].status === 'in' && typeof roll === 'number') entries['p_' + uid] = { id: 'p_' + uid, kind: 'player', uid, roll: roll + gun('p_' + uid), base: roll };
+  for (const [k, e] of Object.entries(I.enemies || {})) entries['e_' + k] = { id: 'e_' + k, kind: 'enemy', key: k, name: e.name, emoji: e.emoji, roll: e.roll + gun('e_' + k), base: e.roll, lair: !!e.lair };
   const list = [], placed = new Set();
   for (const o of normOrder(I.order)) { const e = entries[o.id]; if (e && e.roll === o.r && !placed.has(o.id)) { list.push(e); placed.add(o.id); } }
   const er = e => e.lair ? e.roll - 0.5 : e.roll;          // lair actions lose initiative ties
@@ -699,7 +723,7 @@ async function leaveVoluntarily() {
   if (status === 'in') logEvent('👋 ' + prof(uid).name + ' left the campaign');
   stopWatching();
   const upd = { ['members/' + uid]: null, ['photos/' + uid]: null, ['presence/' + uid]: null };
-  if (status === 'in') { upd['hands/' + uid] = null; upd['rolls/' + uid] = null; upd['php/' + uid] = null; upd['death/' + uid] = null; upd['conds/p_' + uid] = null; upd['qtype/' + uid] = null; upd['ctimers/p_' + uid] = null; upd['react/p_' + uid] = null; }
+  if (status === 'in') { upd['hands/' + uid] = null; upd['rolls/' + uid] = null; upd['php/' + uid] = null; upd['death/' + uid] = null; upd['conds/p_' + uid] = null; upd['qtype/' + uid] = null; upd['ctimers/p_' + uid] = null; upd['react/p_' + uid] = null; upd['stats/' + uid] = null; upd['speed/p_' + uid] = null; }
   try { await B.update(b, upd); } catch {}
   leaveRoom('You left ' + roomName + '. Your character there has been removed.' + (wasDM ? ' The room creator can pick a new DM.' : ''));
 }
@@ -713,12 +737,20 @@ function route() {
     return;
   }
   if (S.meta === undefined || !S.member) { showWait('Joining room ' + S.code + '…'); return; }
-  if (S.member.status === 'pending') { renderLobby(); show('lobby'); return; }
+  if (S.member.status === 'pending') { renderLobby(); show('lobby'); gmWords($('#lobby')); return; }
   if (!S.room) { showWait('Loading the room…'); return; }
-  if (S.meta.phase !== 'game') { renderLobby(); show('lobby'); return; }
+  if (S.meta.phase !== 'game') { renderLobby(); show('lobby'); gmWords($('#lobby')); return; }
   if (isDM()) { renderDM(); show('dm'); } else { renderPlayer(); show('player'); }
   refreshSheet();
+  gmWords($('#' + (isDM() ? 'dm' : 'player'))); gmWords($('#sheet'));
   keepAwake();
+}
+function gmWords(root) {
+  const g = gm(); if (g === 'DM' || !root) return;
+  const fix = t => t.replace(/\bDM\b/g, g).replace(/\bDMs\b/g, g + 's').replace(/\bDM\u2019s\b/g, g + '\u2019s');
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) if (/\bDM/.test(n.nodeValue)) n.nodeValue = fix(n.nodeValue);
+  root.querySelectorAll('[title]').forEach(el => { if (/\bDM/.test(el.title)) el.title = fix(el.title); });
 }
 function afterRoomChange() {
   maybeWatchSecrets();
@@ -789,18 +821,21 @@ function renderInitList(container, opts) {
   container.replaceChildren();
   const I = R().init || {};
   const list = initList();
-  if (!list.length) { container.append(h('div', { class: 'empty' }, opts.dm ? 'No one in initiative yet. Ask for rolls or add enemies below.' : 'No initiative yet.')); return; }
+  const pools = poolsUI(opts.dm); if (pools) container.append(pools);
+  if (!list.length) { container.append(h('div', { class: 'empty' }, opts.dm ? (rollMode() ? 'No one in initiative yet. Ask for rolls or add enemies below.' : 'No one here yet. Players appear as they join; add enemies below.') : (rollMode() ? 'No initiative yet.' : 'Nobody here yet.'))); return; }
+  const mode = turnMode();
   list.forEach(e => {
     const current = I.active && I.currentId === e.id;
+    const eid = entOf(e.id);
     const enemy = e.kind === 'enemy';
     const p = enemy ? { name: e.name, av: { type: 'emoji', emoji: e.emoji }, online: true } : prof(e.uid);
     const mine = !enemy && e.uid === meUid();
     const row = h('div', { class: 'item init-item' + (current ? ' current' : '') + (mine ? ' me' : '') + (p.online ? '' : ' offline') });
     row.append(avatar(p.av, current ? (opts.dm ? 54 : 76) : 42, enemy));
     if (opts.dm && current) row.classList.add('dm-current');
-    const nameEl = h('div', { class: 'name' }, p.name, mine ? h('span', { class: 'tag' }, 'you') : null);
+    const nameEl = h('div', { class: 'name' }, p.name, mine ? h('span', { class: 'tag' }, 'you') : null, e.boss ? h('span', { class: 'tag' }, e.bossSlow ? '👑 slow turn' : '👑 fast turn') : null);
     row.append(nameEl);
-    if (opts.dm && enemy && !e.lair) addHP(row, nameEl, e.key, e.name);
+    if (opts.dm && enemy && !e.lair && !e.bossSlow) addHP(row, nameEl, e.key, e.name);
     if (!enemy) {
       const st = lifeState(e.uid);
       const sum = lifeSummary(e.uid, opts.dm || !!(R().settings || {}).partyHP);
@@ -808,8 +843,32 @@ function renderInitList(container, opts) {
       if (st === 'dead') row.classList.add('dead');
       if (opts.dm) { nameEl.style.cursor = 'pointer'; nameEl.onclick = () => openSheet(p.name, () => statusPanel(e.uid)); }
     }
-    const chips = condChips(e.id, canEditConds(e.id) && !e.lair, p.name);
+    const chips = e.bossSlow ? null : condChips(eid, canEditConds(eid) && !e.lair, p.name);
     if (chips) nameEl.append(chips);
+    if (!rollMode() || mode === 'stat') {
+      const sp = speedOf(eid);
+      let ctl = null;
+      if (mode === 'fastslow' && !e.boss) {
+        const cur = sp || (enemy ? 'slow' : null);
+        ctl = opts.dm || mine ? h('button', { class: 'roll', title: 'Fast or slow', onclick: () => setSpeed(eid, cur === 'fast' ? 'slow' : 'fast') }, cur ? SPEEDS[cur].icon : '❔')
+                             : h('div', { class: 'roll' }, cur ? SPEEDS[cur].icon : '❔');
+      } else if (mode === 'declare') {
+        const keys = Object.keys(INTENTS), cur = INTENTS[sp] ? sp : null;
+        ctl = opts.dm || mine ? h('button', { class: 'roll', title: (cur ? INTENTS[cur].label : 'Not chosen') + '. Tap to change.', onclick: () => setSpeed(eid, keys[(keys.indexOf(cur) + 1) % keys.length]) }, cur ? INTENTS[cur].icon : '❔')
+                             : h('div', { class: 'roll', title: cur ? INTENTS[cur].label : '' }, cur ? INTENTS[cur].icon : '❔');
+      } else if (mode === 'spotlight' && opts.dm) {
+        ctl = h('button', { class: 'roll' + (current ? ' btn-gold' : ''), title: 'Give the spotlight', onclick: () => giveSpotlight(e.id) }, '🔦');
+      } else if (mode === 'stat') {
+        ctl = opts.dm ? h('button', { class: 'iconbtn' + (sp === 'gun' ? ' btn-gold' : ''), title: 'Firearm readied (+50)', onclick: () => setSpeed(eid, sp === 'gun' ? null : 'gun') }, '🔫') : (sp === 'gun' ? h('span', { class: 'tag' }, '🔫') : null);
+      }
+      if (mode !== 'stat') {
+        if (ctl) row.append(ctl);
+        if (opts.dm) row.append(h('button', { class: 'iconbtn', title: 'Remove', onclick: () => dmRemoveEntry(e) }, '✕'));
+        container.append(row);
+        return;
+      }
+      if (ctl && opts.dm) row.append(ctl); else if (ctl) nameEl.append(ctl);
+    }
     if (opts.dm) {
       row.append(...[
         h('button', { class: 'roll', title: 'Edit roll', onclick: () => dmEditRoll(e) }, String(e.roll)),
@@ -888,9 +947,15 @@ function renderLobby() {
   const owner = isOwner();
   const msg = $('#lMsg');
   if (pending) msg.textContent = '🔒 The room is locked. Waiting for the DM or owner to let you in…';
-  else if (owner) msg.textContent = S.meta.dm ? 'Ready when you are. Press Start to begin.' : 'Choose who will be the DM, then press Start.';
+  else if (owner) msg.textContent = S.meta.dm ? 'Ready when you are. Press Start to begin.' : 'Choose who will be the ' + gm() + ', then press Start.';
   else msg.textContent = 'Waiting for the room owner to choose a DM and start…';
   renderPendingCards($('#lPending'));
+  const sysBox = $('#lSystem'); sysBox.replaceChildren();
+  if (owner && !pending) {
+    const sel = h('select', { onchange: e => W({ 'meta/system': e.target.value === 'dnd5e' ? null : e.target.value }).then(() => toast('Game: ' + SYSTEMS[e.target.value].name)).catch(() => {}) });
+    SYSTEM_ORDER.forEach(k => { const o = h('option', { value: k }, SYSTEMS[k].name); if (k === ((S.meta && S.meta.system) || 'dnd5e')) o.selected = true; sel.append(o); });
+    sysBox.append(h('label', {}, 'Game'), sel);
+  } else sysBox.append(h('div', { class: 'muted', style: 'font-size:13px' }, '🎲 Game: ' + SYS().name));
   const list = $('#lMembers'); list.replaceChildren();
   const uids = S.room ? inUids() : [];
   $('#lCount').textContent = S.room ? uids.length + ' here' : '';
@@ -899,9 +964,9 @@ function renderLobby() {
     const p = prof(u), dm = S.meta.dm === u, own = S.meta.owner === u;
     const row = h('div', { class: 'item' + (p.online ? '' : ' offline') + (u === meUid() ? ' me' : '') },
       h('span', { class: 'dot' + (p.online ? ' on' : '') }), avatar(p.av, 40),
-      h('div', { class: 'name' }, p.name, own ? h('span', { class: 'tag' }, 'owner') : null, dm ? h('span', { class: 'tag', style: 'background:var(--gold);color:#1b1408' }, '👑 DM') : null));
+      h('div', { class: 'name' }, p.name, own ? h('span', { class: 'tag' }, 'owner') : null, dm ? h('span', { class: 'tag', style: 'background:var(--gold);color:#1b1408' }, '👑 ' + gm()) : null));
     if (owner) {
-      row.append(dm ? h('button', { class: 'btn-small btn-ghost', onclick: () => setDM(null) }, 'Unset') : h('button', { class: 'btn-small btn-gold', onclick: () => setDM(u) }, 'Make DM'));
+      row.append(dm ? h('button', { class: 'btn-small btn-ghost', onclick: () => setDM(null) }, 'Unset') : h('button', { class: 'btn-small btn-gold', onclick: () => setDM(u) }, 'Make ' + gm()));
       if (u !== meUid()) row.append(h('button', { class: 'iconbtn', title: 'Remove', onclick: ev => confirmTap(ev.currentTarget, 'Sure?', () => kick(u)) }, '✕'));
     }
     list.append(row);
@@ -917,10 +982,19 @@ function renderPlayer() {
   $('#pCode').textContent = S.code;
   $('#pName').textContent = S.meta.name || '';
   $('#pMe').replaceChildren(avatar(p.av, 34), h('b', { class: 'name', style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, p.name));
-  $('#pRound').textContent = I.active ? 'Round ' + (I.round || 1) : '';
+  $('#pRound').textContent = turnMode() === 'spotlight' ? (I.currentId === 'gm' ? '🎭 ' + gm() + '\u2019s turn' : '') : I.active ? 'Round ' + (I.round || 1) : '';
   renderInitList($('#pInit'), {});
-  const myRoll = (R().rolls || {})[uid];
-  $('#pRollNote').textContent = typeof myRoll === 'number' ? 'Your roll: ' + myRoll + ' (send again to change it)' : '';
+  const myRoll = (R().rolls || {})[uid], mode = turnMode(), sp = speedOf('p_' + uid);
+  $('#pInitTitle').textContent = mode === 'initiative' ? 'Initiative' : mode === 'stat' ? 'Turn order (DEX)' : mode === 'spotlight' ? 'Spotlight' : 'Turn order';
+  $('#pRollRow').classList.toggle('hide', !(mode === 'initiative' || mode === 'stat' || mode === 'declare'));
+  $('#pBonusRow').classList.toggle('hide', mode !== 'initiative');
+  $('#pRollInput').placeholder = mode === 'stat' ? 'Your DEX' : mode === 'declare' ? 'Dex + Wits (for ties)' : 'Your roll';
+  const pick = $('#pTurnPick'); pick.replaceChildren();
+  if (mode === 'fastslow') pick.append(h('div', { class: 'muted', style: 'font-size:13px;margin-top:10px' }, 'This round, take a fast turn (2 actions, before the enemies) or a slow turn (3 actions, after them)?'), choiceButtons('p_' + uid, SPEEDS, k => setSpeed('p_' + uid, k)));
+  if (mode === 'declare') pick.append(h('div', { class: 'muted', style: 'font-size:13px;margin-top:10px' }, 'What will you do this turn? Close combat goes first, then ranged, then starting a fight, then everything else.'), choiceButtons('p_' + uid, INTENTS, k => setSpeed('p_' + uid, k)));
+  if (mode === 'stat') pick.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small' + (sp === 'gun' ? ' btn-gold' : ''), onclick: () => setSpeed('p_' + uid, sp === 'gun' ? null : 'gun') }, sp === 'gun' ? '🔫 Firearm readied (+50) ✓' : '🔫 I have a firearm readied (+50)')));
+  if (mode === 'spotlight') pick.append(h('div', { class: 'muted', style: 'font-size:13px;margin-top:10px' }, 'No initiative here: the ' + gm() + ' passes the spotlight to whoever acts next.'));
+  $('#pRollNote').textContent = typeof myRoll === 'number' && mode !== 'spotlight' && mode !== 'fastslow' ? (mode === 'stat' ? 'Your DEX: ' + myRoll : mode === 'declare' ? 'Tiebreak: ' + myRoll : 'Your roll: ' + myRoll) + ' (send again to change it)' : '';
   keepRebuild($('#pStatus'), statusPanel(uid));
   $$('#player [data-leavecampaign]').forEach(b => b.classList.toggle('hide', isOwner()));
   const noDM = !(S.meta.dm && members()[S.meta.dm]);
@@ -934,7 +1008,7 @@ function renderPlayer() {
   if (onDeck && !S.wasNext) buzz(120);
   S.wasNext = onDeck;
   if (document.activeElement !== $('#pBonus')) { const b = charStore.get().bonus; $('#pBonus').value = b ? b : ''; }
-  $('#pTurn').textContent = mySt === 'dying' ? '💀 Your turn: roll a death saving throw' : mySt === 'dead' ? '💀 Your character has died' : mySt === 'stable' ? '🛌 Your turn: you\u2019re stable but unconscious' : '⚔️ It\u2019s your turn!';
+  $('#pTurn').textContent = SYS().health !== 'dnd' ? (turnMode() === 'spotlight' && mySt === 'ok' ? '🔦 The spotlight is on you!' : downTurnText(mySt)) : mySt === 'dying' ? '💀 Your turn: roll a death saving throw' : mySt === 'dead' ? '💀 Your character has died' : mySt === 'stable' ? '🛌 Your turn: you\u2019re stable but unconscious' : '⚔️ It\u2019s your turn!';
   $('#pTurn').classList.toggle('on', myTurn);
   if (myTurn && !S.wasMyTurn) buzz([200, 100, 200]);
   S.wasMyTurn = myTurn;
@@ -944,7 +1018,8 @@ function renderPlayer() {
     clearTimeout(S.newTimer); S.newTimer = setTimeout(() => $('#pNew').classList.remove('on'), 5000);
   }
   S.knownEnemies = new Set(enemyIds);
-  const ask = !!I.rollcall && typeof myRoll !== 'number';
+  const ask = !!I.rollcall && (mode === 'fastslow' || mode === 'declare' ? !sp : mode === 'spotlight' ? false : typeof myRoll !== 'number');
+  $('#pAsk').textContent = mode === 'fastslow' ? '🎲 The ' + gm() + ' wants to know: fast or slow?' : mode === 'declare' ? '🎲 The ' + gm() + ' wants to know what you\u2019ll do' : mode === 'stat' ? '🎲 The ' + gm() + ' wants your DEX' : '🎲 The ' + gm() + ' wants your initiative roll';
   if (ask && !S.askShown) buzz(150);
   S.askShown = ask;
   $('#pAsk').classList.toggle('on', ask);
@@ -971,7 +1046,27 @@ function renderDM() {
   const q = queue();
   $('#dQCount').textContent = q.length + ' waiting';
   renderQueueList($('#dQueue'));
-  $('#dRound').textContent = I.active ? 'Round ' + (I.round || 1) : (I.rollcall ? 'Waiting for rolls…' : '');
+  const mode = turnMode();
+  $('#dRound').textContent = mode === 'spotlight' ? (I.currentId === 'gm' ? '🎭 Your turn' : '') : I.active ? 'Round ' + (I.round || 1) : (I.rollcall ? 'Waiting for ' + (mode === 'fastslow' ? 'fast/slow picks…' : mode === 'declare' ? 'actions…' : 'rolls…') : '');
+  $('#dInitTitle').textContent = mode === 'initiative' ? 'Initiative' : mode === 'stat' ? 'Turn order (DEX)' : mode === 'spotlight' ? 'Spotlight' : 'Turn order';
+  $('#dReorder').classList.toggle('hide', !rollMode());
+  $('#dAsk').classList.toggle('hide', mode === 'spotlight');
+  $('#dAsk').textContent = mode === 'fastslow' ? '📣 Ask: fast or slow?' : mode === 'declare' ? '📣 Ask what they\u2019ll do' : mode === 'stat' ? '📣 Ask for DEX' : '📣 Ask for rolls';
+  $('#dTurn').textContent = mode === 'spotlight' ? '🎭 ' + gm() + '\u2019s turn' : 'Next turn ▶';
+  $('#dPrev').classList.toggle('hide', mode === 'spotlight');
+  $('#dLair').classList.toggle('hide', !feature('lair'));
+  $('#eBossWrap').classList.toggle('hide', mode !== 'fastslow');
+  $('#eBonus').classList.toggle('hide', !(mode === 'initiative' || mode === 'declare'));
+  $('#eBonus').placeholder = mode === 'declare' ? 'Dex+Wits' : 'Bonus';
+  $('#eRoll').classList.toggle('hide', !(mode === 'initiative' || mode === 'stat'));
+  $('#eRoll').placeholder = mode === 'stat' ? 'DEX' : 'Init 🎲';
+  if (!S.eHintDnd) S.eHintDnd = $('#eHint').innerHTML;
+  $('#eHint').innerHTML = mode === 'initiative' && (SYS().initDie || 20) === 20 ? S.eHintDnd
+    : mode === 'initiative' ? 'Leave <b>Init</b> blank and the app rolls d10 + bonus (REF) for each enemy. HP can be a number or dice like <b>2d6+3</b>. Only you see HP. You can add enemies at any time.'
+    : mode === 'stat' ? 'Type each enemy\u2019s <b>DEX</b>: higher DEX acts first. Tap 🔫 on a row when it has a firearm readied (+50). Only you see HP.'
+    : mode === 'fastslow' ? 'Each round, tap ⚡/🐢 on an enemy row to choose a fast or slow turn (enemies default to slow). A <b>boss</b> takes both a fast and a slow turn. Only you see HP.'
+    : mode === 'declare' ? 'Each round, tap the icon on a row to set what it\u2019s doing: 🗡️ close combat, 🔫 ranged, 🏃 starting a fight, 💬 something else. Ties go to higher Dex+Wits. For HP, type <b>s6</b> for superficial damage (halved). Only you see HP.'
+    : 'Tap 🔦 on a row to give someone the spotlight, or take your own turn with the button above. For an adversary with thresholds, type <b>thr 7 14</b> in its HP box, then type damage and it marks 1, 2 or 3 HP. Only you see HP.';
   renderInitList($('#dInit'), { dm: true });
   renderHidden();
   const list = initList();
@@ -1021,12 +1116,27 @@ function editHP(key, name) {
 function editHPInner(key, name) {
   const hp = (S.hp || {})[key];
   const now = hp ? name + ': ' + hp.cur + ' / ' + hp.max + ' HP' + (hp.temp ? ' + ' + hp.temp + ' temp' : '') + '\n\n' : name + ' has no HP set.\n\n';
-  const v = prompt(now + 'Type damage (e.g. 7), healing (e.g. +5), or a new value (e.g. =20).\nMax HP: max 30    Temp HP: temp 8 (replaces any temp HP; temp 0 removes)', '');
+  const extra = SYS().health === 'vtm' ? '\nSuperficial damage (halved): s6' : SYS().health === 'dh' ? '\nThresholds: thr 7 14' + (hp && hp.major ? ' (now ' + hp.major + ' / ' + (hp.severe || '?') + ')' : '') : '';
+  const v = prompt(now + 'Type damage (e.g. 7), healing (e.g. +5), or a new value (e.g. =20).\nMax HP: max 30    Temp HP: temp 8 (replaces any temp HP; temp 0 removes)' + extra, '');
   if (v === null || !v.trim()) return;
   const t = v.trim().toLowerCase().replace(/\s+/g, '');
   let cur = hp ? hp.cur : null, max = hp ? hp.max : null, temp = hp ? (hp.temp || 0) : 0, m, note = null, dmgTaken = 0;
   const wasUp = hp ? hp.cur > 0 : true;
-  if ((m = t.match(/^(?:temp|t)=?(\d+)$/))) {
+  const sysH = SYS().health;
+  if ((m = t.match(/^thr=?(\d+)[,/]?(\d+)$/)) || (m = t.match(/^thr(\d+),(\d+)$/))) {
+    if (cur === null) return toast('Set HP first (e.g. =6), then the thresholds.');
+    const o = { cur, max, major: Math.min(999, +m[1]), severe: Math.min(999, +m[2]) }; if (temp) o.temp = temp;
+    return WR({ ['secrets/' + S.code + '/hp/' + key]: o }).then(() => toast('Thresholds: Major ' + m[1] + ', Severe ' + m[2] + '. Damage now marks 1, 2 or 3 HP.'));
+  }
+  if (sysH === 'vtm' && (m = t.match(/^s(\d+)$/))) {
+    if (cur === null) return toast('Set HP first (e.g. =7).');
+    const pts = Math.ceil(+m[1] / 2); dmgTaken = pts; cur = cur - pts; note = 'Superficial ' + m[1] + ' halved to ' + pts + '.';
+  }
+  else if (sysH === 'dh' && hp && hp.major && (m = t.match(/^-?(\d+)$/))) {
+    const n = +m[1], marks = hp.severe && n >= hp.severe ? 3 : n >= hp.major ? 2 : 1;
+    dmgTaken = n; cur = cur - marks; note = n + ' damage: marks ' + marks + ' HP.';
+  }
+  else if ((m = t.match(/^(?:temp|t)=?(\d+)$/))) {
     if (cur === null) return toast('Set HP first (e.g. =20), then add temp HP.');
     note = +m[1] ? (temp ? 'Temp HP replaced: ' + temp + ' \u2192 ' + m[1] + '.' : m[1] + ' temp HP added.') : 'Temp HP removed.';
     temp = +m[1];
@@ -1040,6 +1150,7 @@ function editHPInner(key, name) {
   } else return toast('Didn\u2019t understand that. Try 7, +5, =20, max 30 or temp 8.');
   cur = Math.max(-9999, Math.min(99999, cur));
   const o = { cur, max }; if (temp > 0) o.temp = Math.min(99999, temp);
+  if (hp && hp.major) { o.major = hp.major; if (hp.severe) o.severe = hp.severe; }
   WR({ ['secrets/' + S.code + '/hp/' + key]: o }).then(() => {
     if (cur <= 0) toast(name + ' is down. Tap ✕ to remove them.'); else if (note) toast(note);
     if (dmgTaken > 0 && wasUp) concentrationAfterDamage('e_' + key, dmgTaken, cur <= 0);
@@ -1083,18 +1194,641 @@ const CONDITIONS = [
   { id: 'unconscious', icon: '💤', name: 'Unconscious', desc: 'Incapacitated and prone, drops what it holds. Hits from within 5 ft. are critical.' },
 ];
 const EXHAUSTION = { id: 'exhaustion', icon: '🥱', name: 'Exhaustion', desc: 'Levels 1–6. Penalties grow with each level (2024 rules: −2 per level to d20 tests and −5 ft. speed per level). Level 6 is death.' };
-const condInfo = id => id === 'exhaustion' ? EXHAUSTION : CONDITIONS.find(c => c.id === id);
+const condInfo = (id, v) => sysConds().find(c => c.id === id) || (id.startsWith('x_') ? { id, icon: '🩹', name: typeof v === 'string' ? v : 'Note', desc: '', custom: true } : null);
 const condsOf = t => ((R().conds || {})[t]) || {};
 const canEditConds = t => isDM() || t === 'p_' + meUid();
 const phpOf = uid => ((R().php || {})[uid]) || null;
 const deathOf = uid => ((R().death || {})[uid]) || null;
 function lifeState(uid) {
+  if (SYS().health !== 'dnd') return sysLifeState(uid);
   const d = deathOf(uid), hp = phpOf(uid);
   if (d && d.dead) return 'dead';
   if (d && d.stable) return 'stable';
   if (d || (hp && hp.cur <= 0)) return 'dying';
   return 'ok';
 }
+
+/* =========================================================
+   GAME SYSTEMS
+   Each room picks one. The profile decides wording, turn order,
+   conditions, the health model and what happens at 0.
+   ========================================================= */
+const C = (id, icon, name, desc, extra) => Object.assign({ id, icon, name, desc }, extra || {});
+const SYSTEMS = {
+  dnd5e: {
+    name: 'D&D 5e', gm: 'DM', turn: 'initiative', health: 'dnd', hpName: 'HP', initLabel: 'Initiative',
+    features: { concentration: true, legendary: true, lair: true, reaction: true, rollBonus: true },
+    conds: null, // uses the D&D list defined with the death-save rules
+  },
+  pf2e: {
+    name: 'Pathfinder 2e', gm: 'GM', turn: 'initiative', health: 'pf2', hpName: 'HP', initLabel: 'Initiative',
+    features: { reaction: true, rollBonus: true },
+    conds: [
+      C('blinded', '🙈', 'Blinded', 'Can’t see. All terrain is difficult terrain for you.'),
+      C('clumsy', '🫨', 'Clumsy', 'Penalty equal to the value on Dex-based checks, AC and Reflex.', { max: 4 }),
+      C('concealed', '🌫️', 'Concealed', 'Hard to target: attackers need a DC 5 flat check.'),
+      C('confused', '😵‍💫', 'Confused', 'Acts erratically and may attack the nearest creature.'),
+      C('controlled', '🎭', 'Controlled', 'Someone else decides your actions.'),
+      C('dazzled', '✨', 'Dazzled', 'Everything counts as concealed to you.'),
+      C('deafened', '🙉', 'Deafened', 'Can’t hear. Penalty to initiative when it relies on hearing.'),
+      C('doomed', '☠️', 'Doomed', 'You die at a lower dying value (4 minus doomed).', { max: 3 }),
+      C('drained', '🩸', 'Drained', 'Penalty to Con checks; lose max HP per level.', { max: 4 }),
+      C('enfeebled', '💪', 'Enfeebled', 'Penalty to Strength-based rolls and damage.', { max: 4 }),
+      C('fascinated', '😍', 'Fascinated', 'Penalty to Perception and skills; focused on one thing.'),
+      C('fatigued', '🥱', 'Fatigued', '−1 to AC and saves; no exploration activities.'),
+      C('fleeing', '🏃', 'Fleeing', 'Must spend actions moving away from the source.'),
+      C('frightened', '😱', 'Frightened', 'Penalty to all checks and DCs. Drops by 1 at the end of each of your turns.', { max: 4, endTurnDrop: true }),
+      C('grabbed', '🤼', 'Grabbed', 'Off-guard and can’t move away from the grabber.'),
+      C('hidden', '🫥', 'Hidden', 'Foes know your square but must pass a DC 11 flat check to target you.'),
+      C('immobilized', '⛓️', 'Immobilized', 'Can’t use actions that move you.'),
+      C('invisible', '👻', 'Invisible', 'Can’t be seen.'),
+      C('off_guard', '🎯', 'Off-guard', '−2 circumstance penalty to AC.'),
+      C('paralyzed', '⚡', 'Paralyzed', 'Off-guard and can’t act.'),
+      C('petrified', '🗿', 'Petrified', 'Turned to stone: can’t act or sense anything.'),
+      C('prone', '🛌', 'Prone', 'Off-guard and −2 to attacks. Standing up takes an action.'),
+      C('quickened', '⏩', 'Quickened', 'One extra action each turn (with limits).'),
+      C('restrained', '🪢', 'Restrained', 'Off-guard and immobilized; can only try to escape.'),
+      C('sickened', '🤢', 'Sickened', 'Penalty to all checks and DCs; can’t eat or drink.', { max: 4 }),
+      C('slowed', '🐢', 'Slowed', 'Lose that many actions each turn.', { max: 3 }),
+      C('stunned', '💫', 'Stunned', 'Lose that many actions, then it ends.', { max: 4 }),
+      C('stupefied', '🧠', 'Stupefied', 'Penalty to Int/Wis/Cha rolls; spells may fail.', { max: 4 }),
+      C('unconscious', '💤', 'Unconscious', 'Can’t act. Off-guard and blinded; big penalty to AC, Perception, Reflex.'),
+      C('undetected', '❔', 'Undetected', 'Foes don’t know where you are.'),
+    ],
+  },
+  cpred: {
+    name: 'Cyberpunk RED', gm: 'GM', turn: 'initiative', initDie: 10, health: 'cpred', hpName: 'HP', initLabel: 'Initiative',
+    features: { rollBonus: true },
+    conds: [
+      C('prone', '🛌', 'Prone', 'On the ground.'), C('grappled', '🤼', 'Grappled', 'Held by someone.'),
+      C('on_fire', '🔥', 'On fire', 'Burning: takes damage each turn until put out.'), C('unconscious', '💤', 'Unconscious', 'Out of action.'),
+      C('blinded', '🙈', 'Blinded', 'Can’t see.'), C('deafened', '🙉', 'Deafened', 'Can’t hear.'),
+      ...['Dismembered Arm', 'Dismembered Hand', 'Collapsed Lung', 'Broken Ribs', 'Broken Arm', 'Foreign Object', 'Broken Leg', 'Torn Muscle', 'Spinal Injury', 'Crushed Fingers', 'Dismembered Leg']
+        .map(n => C('ci_' + n.toLowerCase().replace(/ /g, '_'), '🩸', n, 'Critical injury (body). Check the table for its effect.', { group: 'Critical injuries: body' })),
+      ...['Lost Eye', 'Brain Injury', 'Damaged Eye', 'Concussion', 'Broken Jaw', 'Head Foreign Object', 'Whiplash', 'Cracked Skull', 'Damaged Ear', 'Crushed Windpipe', 'Lost Ear']
+        .map(n => C('ch_' + n.toLowerCase().replace(/ /g, '_'), '🧠', n.replace('Head ', ''), 'Critical injury (head). Check the table for its effect.', { group: 'Critical injuries: head' })),
+    ],
+  },
+  coc7: {
+    name: 'Call of Cthulhu 7e', gm: 'Keeper', turn: 'stat', health: 'coc', hpName: 'HP', initLabel: 'DEX',
+    features: {},
+    conds: [
+      C('unconscious', '💤', 'Unconscious', 'Out of action.'), C('prone', '🛌', 'Prone', 'On the ground.'),
+      C('bout', '🌀', 'Bout of madness', 'Lasts a few rounds; the Keeper takes control of the reaction.'),
+      C('temp_insane', '😵', 'Temporary insanity', 'Lasts hours; prone to more bouts and delusions.'),
+      C('indef_insane', '🏚️', 'Indefinite insanity', 'Lasts months; needs treatment.'),
+      C('phobia', '😨', 'Phobia', 'An irrational fear picked up from an encounter.'),
+      C('mania', '🤪', 'Mania', 'A compulsion picked up from an encounter.'),
+    ],
+  },
+  cosmere: {
+    name: 'Cosmere RPG', gm: 'GM', turn: 'fastslow', health: 'cosmere', hpName: 'Health', initLabel: 'Turn',
+    features: { reaction: true },
+    conds: [
+      C('afflicted', '🧪', 'Afflicted', 'Takes damage at the end of each of its turns. Several can stack.'),
+      C('determined', '🔥', 'Determined', 'On a failed test, can add an Opportunity (then this ends).'),
+      C('disoriented', '😵‍💫', 'Disoriented', 'No reactions; senses obscured; disadvantage on Perception.'),
+      C('empowered', '✨', 'Empowered', 'Advantage on tests; Investiture refills each turn. Ends with the scene.'),
+      C('enhanced', '⬆️', 'Enhanced', 'An attribute gets a bonus.'),
+      C('exhausted', '🥱', 'Exhausted', 'Penalty to test results. Drops by 1 after each long rest.', { max: 5 }),
+      C('focused', '🎯', 'Focused', 'Abilities that cost focus cost 1 less.'),
+      C('immobilized', '⛓️', 'Immobilized', 'Movement 0 and can’t be moved.'),
+      C('prone', '🛌', 'Prone', 'Slowed; melee attacks against you have advantage.'),
+      C('restrained', '🪢', 'Restrained', 'Movement 0; disadvantage on tests except escaping.'),
+      C('slowed', '🐢', 'Slowed', 'Movement halved.'),
+      C('stunned', '💫', 'Stunned', 'No reactions and two fewer actions.'),
+      C('surprised', '❗', 'Surprised', 'No reactions, no fast turn, one fewer action. Ends after your next turn.'),
+      C('unconscious', '💤', 'Unconscious', 'Can’t move or communicate; Prone.'),
+    ],
+  },
+  vtm5: {
+    name: 'Vampire: The Masquerade 5e', gm: 'Storyteller', turn: 'declare', health: 'vtm', hpName: 'Health', initLabel: 'Action',
+    features: {},
+    conds: [
+      C('frenzy', '😡', 'Frenzy', 'The Beast takes over.'), C('terror_frenzy', '😱', 'Terror frenzy', 'Fleeing in blind panic (Rötschreck).'),
+      C('compulsion', '🌀', 'Compulsion', 'A clan compulsion is in effect.'), C('staked', '🪵', 'Staked', 'Paralysed until the stake is removed.'),
+      C('blood_bound', '🩸', 'Blood bound', 'Bound to another vampire.'),
+    ],
+  },
+  daggerheart: {
+    name: 'Daggerheart', gm: 'GM', turn: 'spotlight', health: 'dh', hpName: 'HP', initLabel: 'Spotlight',
+    features: {},
+    conds: [
+      C('hidden', '🫥', 'Hidden', 'Out of sight; rolls against it have disadvantage. Ends when seen or it attacks.'),
+      C('restrained', '🪢', 'Restrained', 'Can’t move, but can act from where it is.'),
+      C('vulnerable', '🎯', 'Vulnerable', 'All rolls targeting it have advantage.'),
+      C('unconscious', '💤', 'Unconscious', 'Out of action after Avoid Death.'),
+    ],
+  },
+};
+const SYSTEM_ORDER = ['dnd5e', 'pf2e', 'daggerheart', 'cosmere', 'coc7', 'vtm5', 'cpred'];
+function SYS() { return SYSTEMS[(S.meta && S.meta.system) || 'dnd5e'] || SYSTEMS.dnd5e; }
+const gm = () => SYS().gm;
+const sysConds = () => SYS().conds || [...CONDITIONS, Object.assign({}, EXHAUSTION, { max: 6, deathAt: 6 })];
+const feature = f => !!SYS().features[f];
+const statsOf = uid => ((R().stats || {})[uid]) || {};
+const stat = (uid, k, d) => { const v = statsOf(uid)[k]; return typeof v === 'number' ? v : d; };
+const setStats = (uid, obj, msg) => {
+  const upd = {}; for (const [k, v] of Object.entries(obj)) upd['stats/' + uid + '/' + k] = v;
+  if (isDM() && uid !== meUid() && !undoLabel) undoLabel = prof(uid).name + ': ' + SYS().hpName;
+  return W(upd).then(() => { if (msg) toast(msg); }).catch(() => {});
+};
+const fearPool = () => ((R().pools || {}).fear) || 0;
+
+/* ---------- small UI helpers ---------- */
+// "Label 3 / 6 [−][+]" counter bound to stats/<uid>/<key>
+function counter(uid, key, label, opts = {}) {
+  const v = stat(uid, key, opts.def || 0), max = opts.maxKey ? stat(uid, opts.maxKey, opts.maxDef || 0) : opts.max;
+  const set = n => {
+    n = Math.max(opts.min != null ? opts.min : 0, max != null && !opts.noCap ? Math.min(max, n) : n);
+    const o = { [key]: n }; setStats(uid, o); if (opts.onChange) opts.onChange(n, v);
+  };
+  return h('div', { class: 'counter' },
+    h('span', { class: 'clabel' }, label),
+    h('button', { class: 'cval', title: 'Set', onclick: () => { const x = prompt(label, v); if (x !== null && x.trim() !== '' && Number.isFinite(+x)) set(Math.round(+x)); } }, String(v) + (max != null && !opts.hideMax ? ' / ' + max : '')),
+    h('button', { class: 'iconbtn', onclick: () => set(v - 1) }, '−'),
+    h('button', { class: 'iconbtn', onclick: () => set(v + 1) }, '+'));
+}
+function boxes(total, marks) {   // marks: array of 'x' | '/' | ''
+  const b = h('span', { class: 'boxes' });
+  for (let i = 0; i < total; i++) b.append(h('i', { class: marks[i] === 'x' ? 'agg' : marks[i] === '/' ? 'sup' : marks[i] === 'm' ? 'mark' : '' }));
+  return b;
+}
+function amountRow(uid, buttons) {
+  const id = 'amt2-' + uid;
+  const inp = h('input', { type: 'number', inputmode: 'numeric', placeholder: 'Amount', 'data-keep': id });
+  const val = () => Math.round(Number(inp.value));
+  return h('div', { style: 'margin-top:8px' }, inp, h('div', { class: 'actions' }, ...buttons.map(([label, cls, fn]) =>
+    h('button', { class: cls, onclick: () => { const v = val(); if (!(v > 0)) return toast('Enter an amount.'); fn(v); inp.value = ''; } }, label))));
+}
+function hpLine(uid, extra) {
+  const hp = phpOf(uid);
+  return h('div', { class: 'row', style: 'justify-content:space-between;gap:8px' },
+    h('div', { style: 'flex:1' }, hp ? h('span', { class: 'life' }, '❤️ ' + hp.cur + ' / ' + hp.max + ' ' + SYS().hpName, hp.temp ? h('span', { class: 'temp' }, ' 🛡️+' + hp.temp) : null, extra || null)
+      : h('span', { class: 'muted', style: 'font-size:13px' }, SYS().hpName + ' not tracked in the app')),
+    h('button', { class: 'btn-small btn-ghost', style: 'flex:0 0 auto', onclick: () => lifeSetHP(uid) }, hp ? 'Edit ' + SYS().hpName : 'Track ' + SYS().hpName));
+}
+const setHPDeath = (uid, hp, death, msg) => setLife(uid, hp, death, msg);
+function addCond(uid, id, v) { return W({ ['conds/p_' + uid + '/' + id]: v === undefined ? true : v }).catch(() => {}); }
+
+/* ---------- Pathfinder 2e: dying, wounded, recovery checks ---------- */
+function pf2DeathAt(uid) { return 4 - (condsOf('p_' + uid).doomed || 0); }
+function pf2KnockOut(uid, crit) {
+  const d = deathOf(uid) || {}, wounded = d.wounded || 0;
+  const dying = (crit ? 2 : 1) + wounded;
+  const death = dying >= pf2DeathAt(uid) ? { dead: true, wounded } : { dying, wounded };
+  // initiative moves to just before the creature that knocked you out
+  const I = R().init || {};
+  if (I.active && I.currentId && I.currentId !== 'p_' + uid) {
+    const L = initList().map(e => ({ id: e.id, r: e.roll })), me = L.findIndex(e => e.id === 'p_' + uid);
+    if (me >= 0) { const [m] = L.splice(me, 1); const ci = L.findIndex(e => e.id === I.currentId); L.splice(Math.max(0, ci), 0, m); W({ 'init/order': L }).catch(() => {}); }
+  }
+  return death;
+}
+function pf2Damage(uid, amt, crit) {
+  const hp = phpOf(uid), d = deathOf(uid) || {};
+  if (d.dead) return toast('Already dead.');
+  if (!hp) return toast('Track HP first.');
+  const sk = soak(hp, amt);
+  if (hp.cur > 0) {
+    const cur = Math.max(0, hp.cur - sk.rest);
+    if (cur > 0) return setLife(uid, hpObj(cur, hp.max, sk.temp), undefined, null);
+    const death = pf2KnockOut(uid, crit);
+    return setLife(uid, hpObj(0, hp.max, sk.temp), death, death.dead ? 'Knocked out at dying ' + ((crit ? 2 : 1) + (d.wounded || 0)) + ': dead.' : 'Down! Dying ' + death.dying + '. Your initiative moves to just before the attacker.');
+  }
+  if (!sk.rest) return setLife(uid, hpObj(0, hp.max, sk.temp), undefined, 'Temp HP absorbed it.');
+  const dying = (d.dying || 0) + (crit ? 2 : 1);
+  if (!d.dying) { const death = pf2KnockOut(uid, crit); return setLife(uid, hpObj(0, hp.max, sk.temp), death, 'Dying ' + (death.dying || 4) + '.'); }
+  if (dying >= pf2DeathAt(uid)) return setLife(uid, undefined, { dead: true, wounded: d.wounded || 0 }, 'Dying ' + dying + ': dead.');
+  setLife(uid, hpObj(0, hp.max, sk.temp), { dying, wounded: d.wounded || 0 }, 'Dying ' + dying + '.');
+}
+function pf2Heal(uid, amt) {
+  const hp = phpOf(uid), d = deathOf(uid) || {};
+  if (d.dead) return toast('Dead characters need revival magic.');
+  if (!hp) return toast('Track HP first.');
+  const cur = Math.min(hp.max, hp.cur + amt);
+  if (d.dying) return setLife(uid, hpObj(cur, hp.max, hp.temp), { wounded: (d.wounded || 0) + 1 }, 'Back up with ' + cur + ' HP. Wounded ' + ((d.wounded || 0) + 1) + '.');
+  if (hp.cur <= 0 && cur > 0) removeCond(uid, 'unconscious');
+  setLife(uid, hpObj(cur, hp.max, hp.temp), undefined, null);
+}
+function removeCond(uid, id) { if (condsOf('p_' + uid)[id]) W({ ['conds/p_' + uid + '/' + id]: null }).catch(() => {}); }
+function pf2Recovery(uid, roll) {
+  const d = deathOf(uid) || {}; if (!d.dying) return;
+  if (S.saving) return; S.saving = true; refreshLife();
+  const dc = 10 + d.dying;
+  // degrees of success, with natural 20/1 moving it one step
+  let deg = roll >= dc + 10 ? 3 : roll >= dc ? 2 : roll <= dc - 10 ? 0 : 1;
+  if (roll === 20) deg = Math.min(3, deg + 1); if (roll === 1) deg = Math.max(0, deg - 1);
+  const change = [2, 1, -1, -2][deg], label = ['critical failure', 'failure', 'success', 'critical success'][deg];
+  const dying = d.dying + change;
+  let p;
+  if (dying >= pf2DeathAt(uid)) p = setLife(uid, undefined, { dead: true, wounded: d.wounded || 0, last: roll }, '🎲 ' + roll + ' vs DC ' + dc + ': ' + label + '. Dying ' + dying + ': dead.');
+  else if (dying <= 0) p = setLife(uid, undefined, { wounded: (d.wounded || 0) + 1, last: roll }, '🎲 ' + roll + ' vs DC ' + dc + ': ' + label + '. No longer dying (still unconscious at 0 HP). Wounded ' + ((d.wounded || 0) + 1) + '.');
+  else p = setLife(uid, undefined, { dying, wounded: d.wounded || 0, last: roll }, '🎲 ' + roll + ' vs DC ' + dc + ': ' + label + '. Dying ' + dying + '.');
+  Promise.resolve(p).finally(() => setTimeout(() => { S.saving = false; refreshLife(); }, 300));
+}
+function pf2Panel(uid, wrap) {
+  const hp = phpOf(uid), d = deathOf(uid) || {}, self = uid === meUid();
+  wrap.append(hpLine(uid, d.wounded ? h('span', { class: 'life bad' }, ' 🩸 Wounded ' + d.wounded) : null));
+  if (d.dead) return deadBox(uid, wrap);
+  if (d.dying) {
+    const dc = 10 + d.dying;
+    const box = h('div', { class: 'deathbox' }, h('b', {}, '💀 Dying ' + d.dying + ' (dead at ' + pf2DeathAt(uid) + ')'),
+      d.last ? h('div', { class: 'lastroll' }, 'Last recovery check 🎲 ' + d.last) : null,
+      h('div', { class: 'muted', style: 'font-size:12px' }, 'At the start of your turn: flat check DC ' + dc + '. Success −1, critical success −2, failure +1, critical failure +2.'),
+      h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'btn-gold', disabled: !!S.saving, onclick: () => pf2Recovery(uid, rollDie(20)) }, S.saving ? 'Rolling…' : '🎲 Recovery check')),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn-small', onclick: () => pf2Damage(uid, 1, false) }, 'Took damage (+1)'),
+        h('button', { class: 'btn-small', onclick: () => pf2Damage(uid, 1, true) }, 'Critical hit (+2)'),
+        stat(uid, 'hero', 0) > 0 ? h('button', { class: 'btn-small btn-green', onclick: () => { setStats(uid, { hero: 0 }); setLife(uid, undefined, { wounded: d.wounded || 0 }, 'Heroic Recovery: all Hero Points spent. Stable at 0 HP.'); } }, '⭐ Heroic Recovery') : null));
+    wrap.append(box);
+  }
+  if (!hp && !d.dying) wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small btn-ghost', onclick: () => { const death = pf2KnockOut(uid, false); setLife(uid, undefined, death, death.dead ? 'Dead.' : 'Down: dying ' + death.dying + '.'); } }, self ? '💀 I\u2019m down' : '💀 Down')));
+  if (!hp && d.dying) wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small btn-green', onclick: () => setLife(uid, undefined, { wounded: (d.wounded || 0) + 1 }, 'Back up. Wounded ' + ((d.wounded || 0) + 1) + '.') }, 'Healed: back up')));
+  if (d.wounded && !d.dying) wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small btn-ghost', onclick: () => setLife(uid, undefined, null, 'Wounded cleared.') }, 'Clear wounded (rest or Treat Wounds)')));
+  if (hp) wrap.append(amountRow(uid, [['Damage', 'btn-red', v => pf2Damage(uid, v, false)], ['Crit', '', v => pf2Damage(uid, v, true)], ['Heal', 'btn-green', v => pf2Heal(uid, v)], ['🛡️ Temp', '', v => lifeTemp(uid, v)]]));
+  wrap.append(counter(uid, 'hero', '⭐ Hero Points', { max: 3, def: 1 }));
+}
+
+/* ---------- Cyberpunk RED: wound states + death saves ---------- */
+function cpState(uid) {
+  const hp = phpOf(uid); if (!hp) return null;
+  if (hp.cur <= 0) return 'mortal';
+  if (hp.cur < Math.ceil(hp.max / 2)) return 'serious';
+  return hp.cur < hp.max ? 'light' : 'full';
+}
+function cpDamage(uid, amt) {
+  const hp = phpOf(uid), d = deathOf(uid) || {};
+  if (d.dead) return toast('Flatlined.');
+  if (!hp) return toast('Track HP first.');
+  const cur = hp.cur - amt, base = stat(uid, 'base', 0);
+  if (hp.cur > 0 && cur <= 0) return setLife(uid, hpObj(Math.max(0, cur), hp.max, 0), { pen: base, down: true }, 'Mortally wounded! Death save at the start of each turn.');
+  if (hp.cur <= 0) return setLife(uid, undefined, { pen: (d.pen || base) + 1, down: true }, 'Hit while mortally wounded: Critical Injury, and the death save penalty goes up by 1.');
+  setLife(uid, hpObj(cur, hp.max, 0), undefined, cur < Math.ceil(hp.max / 2) && hp.cur >= Math.ceil(hp.max / 2) ? 'Seriously wounded: −2 to all actions.' : null);
+}
+function cpDeathSave(uid) {
+  const d = deathOf(uid) || {}, body = stat(uid, 'body', 0);
+  if (!body) return toast('Set your BODY first.');
+  if (S.saving) return; S.saving = true; refreshLife();
+  const roll = rollDie(10), pen = d.pen || 0, total = roll + pen;
+  const p = (roll === 10 || total >= body)
+    ? setLife(uid, undefined, { dead: true, pen, last: roll }, '🎲 ' + roll + (pen ? ' + ' + pen : '') + ' vs BODY ' + body + (roll === 10 ? ': a 10 always fails.' : ': failed.') + ' Flatlined.')
+    : setLife(uid, undefined, { pen: pen + 1, down: true, last: roll }, '🎲 ' + roll + (pen ? ' + ' + pen : '') + ' = ' + total + ', under BODY ' + body + ': you hang on. Penalty is now +' + (pen + 1) + '.');
+  Promise.resolve(p).finally(() => setTimeout(() => { S.saving = false; refreshLife(); }, 300));
+}
+function cpPanel(uid, wrap) {
+  const hp = phpOf(uid), d = deathOf(uid) || {}, st = cpState(uid);
+  wrap.append(hpLine(uid, st === 'serious' ? h('span', { class: 'life bad' }, ' 🩸 Seriously wounded (−2)') : null));
+  if (d.dead) return deadBox(uid, wrap, true);
+  if (st === 'mortal') {
+    wrap.append(h('div', { class: 'deathbox' }, h('b', {}, '💀 Mortally wounded'),
+      d.last ? h('div', { class: 'lastroll' }, 'Last death save 🎲 ' + d.last) : null,
+      h('div', { class: 'muted', style: 'font-size:12px' }, '−4 to all actions, −6 MOVE. Death save at the start of each turn: roll under BODY (' + (stat(uid, 'body', 0) || '?') + ') with a penalty of +' + (d.pen || 0) + '. A 10 always fails.'),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn-gold', disabled: !!S.saving, onclick: () => cpDeathSave(uid) }, S.saving ? 'Rolling…' : '🎲 Death save'),
+        h('button', { class: 'btn-small btn-green', onclick: () => setLife(uid, hpObj(1, hp.max, 0), null, 'Stabilized at 1 HP.') }, 'Stabilized'))));
+  }
+  if (hp) wrap.append(amountRow(uid, [['Damage', 'btn-red', v => cpDamage(uid, v)], ['Heal', 'btn-green', v => { const c = Math.min(hp.max, Math.max(0, hp.cur) + v); setLife(uid, hpObj(c, hp.max, 0), c > 0 ? null : undefined, null); }]]));
+  wrap.append(counter(uid, 'body', '💪 BODY', { max: 10 , hideMax: true }), counter(uid, 'base', '☠️ Base death save penalty', { max: 10 , hideMax: true }));
+}
+
+/* ---------- Call of Cthulhu 7e: major wounds, dying, Sanity ---------- */
+function cocDamage(uid, amt) {
+  const hp = phpOf(uid), d = deathOf(uid) || {};
+  if (d.dead) return toast('Already dead.');
+  if (!hp) return toast('Track HP first.');
+  if (amt >= hp.max) return setLife(uid, hpObj(0, hp.max, 0), { dead: true }, 'A single wound of ' + amt + ' (max HP ' + hp.max + '): killed outright.');
+  const major = d.major || amt >= Math.ceil(hp.max / 2);
+  const cur = Math.max(0, hp.cur - amt);
+  const death = {}; if (major) death.major = true; if (cur === 0 && major) death.dying = true;
+  let msg = (!d.major && major) ? 'Major wound! Make a CON roll or fall unconscious.' : null;
+  if (cur === 0 && major) msg = 'At 0 HP with a major wound: dying. CON roll at the end of each round.';
+  else if (cur === 0) { msg = 'At 0 HP: unconscious (no major wound, so not dying).'; addCond(uid, 'unconscious'); }
+  setLife(uid, hpObj(cur, hp.max, 0), death.major ? death : undefined, msg);
+}
+function cocHeal(uid, amt) {
+  const hp = phpOf(uid), d = deathOf(uid) || {};
+  if (d.dead) return toast('Dead.');
+  const cur = Math.min(hp.max, hp.cur + amt);
+  const major = d.major && cur < Math.ceil(hp.max / 2);
+  if (hp.cur === 0 && cur > 0) removeCond(uid, 'unconscious');
+  setLife(uid, hpObj(cur, hp.max, 0), major ? { major: true } : null, d.major && !major ? 'Major wound healed.' : null);
+}
+function cocLoseSan(uid, amt) {
+  const san = stat(uid, 'san', 0), left = Math.max(0, san - amt);
+  setStats(uid, { san: left });
+  const tips = [];
+  if (amt >= 5) tips.push('5+ Sanity lost at once: make an INT roll. If it succeeds, temporary insanity (and a bout of madness).');
+  if (left === 0) tips.push('Sanity 0: permanently insane.');
+  logEvent('🌀 ' + prof(uid).name + ' lost ' + amt + ' Sanity');
+  toast(tips.join(' ') || ('Lost ' + amt + ' Sanity.'));
+}
+function cocPanel(uid, wrap) {
+  const hp = phpOf(uid), d = deathOf(uid) || {};
+  wrap.append(hpLine(uid, d.major ? h('span', { class: 'life bad' }, ' 🩸 Major wound') : null));
+  if (d.dead) return deadBox(uid, wrap, true);
+  if (d.dying) wrap.append(h('div', { class: 'deathbox' }, h('b', {}, '💀 Dying'),
+    h('div', { class: 'muted', style: 'font-size:12px' }, 'Make a CON roll at the end of each round. One failure and the investigator dies. First Aid can stabilise them.'),
+    h('div', { class: 'actions' },
+      h('button', { class: 'btn-small btn-green', onclick: () => logEvent('🎲 ' + prof(uid).name + ' passed a CON roll') }, '✔ Passed CON roll'),
+      h('button', { class: 'btn-small btn-red', onclick: () => setLife(uid, undefined, { dead: true, major: true }, 'Failed CON roll: dead.') }, '✖ Failed CON roll'),
+      h('button', { class: 'btn-small', onclick: () => setLife(uid, hpObj(1, hp.max, 0), { major: true }, 'First Aid: stabilised at 1 HP.') }, 'First Aid worked'))));
+  else if (d.major && hp && hp.cur > 0) wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small btn-ghost', onclick: () => addCond(uid, 'unconscious') }, 'Failed CON roll: unconscious')));
+  if (hp) wrap.append(amountRow(uid, [['Damage', 'btn-red', v => cocDamage(uid, v)], ['Heal', 'btn-green', v => cocHeal(uid, v)]]));
+  wrap.append(counter(uid, 'san', '🌀 Sanity', { max: 99, hideMax: true }), amountRow(uid + 's', [['Lose Sanity', '', v => cocLoseSan(uid, v)]]),
+    counter(uid, 'luck', '🍀 Luck', { max: 99, hideMax: true }), counter(uid, 'mp', '✨ Magic points', { max: 99, hideMax: true }));
+}
+
+/* ---------- Cosmere: health, focus, injuries ---------- */
+const INJURY = r => r <= -6 ? ['Death', null] : r <= 0 ? ['Permanent injury', 'x_inj_perm'] : r <= 5 ? ['Vicious injury', 'x_inj_vic'] : r <= 15 ? ['Shallow injury', 'x_inj_sha'] : ['Flesh wound', 'x_inj_fle'];
+function cosInjuryCount(uid) { return Object.keys(condsOf('p_' + uid)).filter(k => k.startsWith('x_inj')).length; }
+function cosDamage(uid, amt) {
+  const hp = phpOf(uid), d = deathOf(uid) || {};
+  if (d.dead) return toast('Dead.');
+  if (!hp) return toast('Track health first.');
+  const cur = Math.max(0, hp.cur - amt);
+  if (cur === 0) { addCond(uid, 'unconscious'); return setLife(uid, hpObj(0, hp.max, 0), { down: true }, 'At 0 health: Unconscious. Roll for an injury.'); }
+  setLife(uid, hpObj(cur, hp.max, 0), undefined, null);
+}
+function cosInjury(uid) {
+  const n = cosInjuryCount(uid), def = stat(uid, 'deflect', 0), d20 = rollDie(20), r = d20 + def - 5 * n;
+  const [label, id] = INJURY(r);
+  const msg = '🎲 Injury roll ' + d20 + (def ? ' + ' + def + ' deflect' : '') + (n ? ' − ' + 5 * n : '') + ' = ' + r + ': ' + label + '.';
+  if (!id) return setLife(uid, undefined, { dead: true }, msg);
+  W({ ['conds/p_' + uid + '/' + id + '_' + randKey().slice(-4)]: label }).then(() => { toast(msg); logEvent('🩹 ' + prof(uid).name + ': ' + label); }).catch(() => {});
+}
+function cosPanel(uid, wrap) {
+  const hp = phpOf(uid), d = deathOf(uid) || {};
+  wrap.append(hpLine(uid));
+  if (d.dead) return deadBox(uid, wrap);
+  if (hp && hp.cur <= 0) wrap.append(h('div', { class: 'deathbox stable' }, h('b', {}, '💤 Unconscious at 0 health'),
+    h('div', { class: 'muted', style: 'font-size:12px' }, 'Each time you’re reduced to or damaged at 0 health, roll for an injury: d20 + deflect, −5 per injury you already have.'),
+    h('div', { class: 'actions' }, h('button', { class: 'btn-gold', onclick: () => cosInjury(uid) }, '🎲 Injury roll'))));
+  if (hp) wrap.append(amountRow(uid, [['Damage', 'btn-red', v => { cosDamage(uid, v); }], ['Heal', 'btn-green', v => { const c = Math.min(hp.max, hp.cur + v); if (hp.cur <= 0 && c > 0) removeCond(uid, 'unconscious'); setLife(uid, hpObj(c, hp.max, 0), c > 0 ? null : undefined, null); }]]));
+  wrap.append(counter(uid, 'focus', '🎯 Focus', { maxKey: 'focusMax' }), counter(uid, 'focusMax', 'Max focus', { max: 99 , hideMax: true }),
+    counter(uid, 'invest', '✨ Investiture', { maxKey: 'investMax' }), counter(uid, 'investMax', 'Max Investiture', { max: 99 , hideMax: true }),
+    counter(uid, 'deflect', '🛡️ Deflect', { max: 20 , hideMax: true }));
+}
+
+/* ---------- Vampire: superficial / aggravated trackers ---------- */
+function vtmTrack(uid, pre) { return { max: stat(uid, pre + 'Max', 0), sup: stat(uid, pre + 'Sup', 0), agg: stat(uid, pre + 'Agg', 0) }; }
+function vtmMarks(t) { const m = []; for (let i = 0; i < t.agg; i++) m.push('x'); for (let i = 0; i < t.sup; i++) m.push('/'); return m; }
+function vtmDamage(uid, pre, amt, type) {
+  const t = vtmTrack(uid, pre); if (!t.max) return toast('Set the tracker size first.');
+  const pts = type === 'sup' ? Math.ceil(amt / 2) : amt;
+  let { sup, agg } = t;
+  for (let i = 0; i < pts; i++) {
+    if (sup + agg < t.max) { if (type === 'sup') sup++; else agg++; }
+    else if (sup > 0) { sup--; agg++; }      // impaired: each new point turns a / into an X
+    else break;
+  }
+  const o = { [pre + 'Sup']: sup, [pre + 'Agg']: agg };
+  const notes = [type === 'sup' ? 'Superficial ' + amt + ' halved to ' + pts + '.' : pts + ' aggravated.'];
+  if (sup + agg >= t.max && t.sup + t.agg < t.max) notes.push((pre === 'hp' ? 'Health' : 'Willpower') + ' full: Impaired.');
+  if (pre === 'hp' && agg >= t.max) {
+    const mortal = stat(uid, 'mortal', 0);
+    setLife(uid, undefined, mortal ? { dead: true } : { torpor: true }, null);
+    notes.push(mortal ? 'Health full of aggravated damage: dead.' : 'Health full of aggravated damage: torpor.');
+  }
+  if (pre === 'wp' && agg >= t.max) notes.push('Willpower full of aggravated damage: they break down.');
+  setStats(uid, o, notes.join(' '));
+}
+function vtmHeal(uid, pre, type) {
+  const t = vtmTrack(uid, pre);
+  if (type === 'sup' && t.sup) setStats(uid, { [pre + 'Sup']: t.sup - 1 }, pre === 'hp' ? 'Healed 1 superficial (a vampire makes a Rouse check).' : null);
+  if (type === 'agg' && t.agg) { setStats(uid, { [pre + 'Agg']: t.agg - 1 }); if (pre === 'hp' && (deathOf(uid) || {}).torpor) setLife(uid, undefined, null, null); }
+}
+function vtmTrackUI(uid, pre, label) {
+  const t = vtmTrack(uid, pre);
+  const box = h('div', { class: 'cond', style: 'margin-top:8px' },
+    h('div', { class: 'row' }, h('b', { style: 'flex:1' }, label + (t.max && t.sup + t.agg >= t.max ? '  · Impaired' : '')), boxes(t.max, vtmMarks(t))),
+    counter(uid, pre + 'Max', 'Tracker size', { max: 15, hideMax: true }),
+    amountRow(uid + pre, [['/ Superficial', '', v => vtmDamage(uid, pre, v, 'sup')], ['X Aggravated', 'btn-red', v => vtmDamage(uid, pre, v, 'agg')]]),
+    h('div', { class: 'actions' }, h('button', { class: 'btn-small', onclick: () => vtmHeal(uid, pre, 'sup') }, 'Heal 1 /'), h('button', { class: 'btn-small', onclick: () => vtmHeal(uid, pre, 'agg') }, 'Heal 1 X')));
+  return box;
+}
+function vtmPanel(uid, wrap) {
+  const d = deathOf(uid) || {};
+  if (d.dead) return deadBox(uid, wrap);
+  if (d.torpor) wrap.append(h('div', { class: 'deathbox stable' }, h('b', {}, '⚰️ Torpor'), h('div', { class: 'muted', style: 'font-size:12px' }, 'Health is full of aggravated damage. Heal aggravated damage to wake.')));
+  wrap.append(vtmTrackUI(uid, 'hp', '❤️ Health'), vtmTrackUI(uid, 'wp', '🧠 Willpower'),
+    counter(uid, 'hunger', '🩸 Hunger', { max: 5 }), counter(uid, 'humanity', '🕊️ Humanity', { max: 10, def: 7 }),
+    h('div', { class: 'actions' }, h('button', { class: 'btn-small btn-ghost', onclick: () => setStats(uid, { mortal: stat(uid, 'mortal', 0) ? 0 : 1 }) }, stat(uid, 'mortal', 0) ? '🧍 Mortal (tap for vampire)' : '🧛 Vampire (tap for mortal)')));
+}
+
+/* ---------- Daggerheart: HP slots, thresholds, armor, stress, hope, death moves ---------- */
+function dhSeverity(uid, amt) { const maj = stat(uid, 'major', 0), sev = stat(uid, 'severe', 0); return amt >= sev && sev ? 3 : amt >= maj && maj ? 2 : 1; }
+function dhDamage(uid, amt, useArmor) {
+  const d = deathOf(uid) || {}; if (d.dead) return toast('Dead.');
+  const slots = stat(uid, 'hpSlots', 0); if (!slots) return toast('Set your HP slots and thresholds first.');
+  let marks = dhSeverity(uid, amt), o = {}, note = ['Damage ' + amt + ': ' + ['', 'Minor', 'Major', 'Severe'][marks] + ' (' + marks + ' HP)'];
+  if (useArmor) {
+    const a = stat(uid, 'armorMarked', 0), as = stat(uid, 'armorSlots', 0);
+    if (a >= as) return toast('No armor slots left.');
+    o.armorMarked = a + 1; marks--; note.push('armor slot marked: ' + marks + ' HP');
+  }
+  const marked = Math.min(slots, stat(uid, 'hpMarked', 0) + marks);
+  o.hpMarked = marked;
+  setStats(uid, o, note.join(', ') + (marked >= slots ? '. Last HP marked: choose a death move!' : '.'));
+  if (marked >= slots && !d.down) logEvent('💀 ' + prof(uid).name + ' marked their last Hit Point');
+}
+function dhStress(uid, n) {
+  const s = stat(uid, 'stressMarked', 0), max = stat(uid, 'stressSlots', 6);
+  if (n > 0 && s >= max) {    // no stress left: mark a Hit Point instead
+    setStats(uid, { hpMarked: Math.min(stat(uid, 'hpSlots', 0), stat(uid, 'hpMarked', 0) + 1) }, 'Stress is full, so you mark 1 HP instead.');
+    return;
+  }
+  const v = Math.max(0, Math.min(max, s + n));
+  setStats(uid, { stressMarked: v });
+  if (v >= max && s < max) { addCond(uid, 'vulnerable'); toast('Last Stress marked: you’re Vulnerable.'); }
+  if (v < max && s >= max) removeCond(uid, 'vulnerable');
+}
+function dhClearHP(uid, n) {
+  const m = Math.max(0, stat(uid, 'hpMarked', 0) - n), d = deathOf(uid) || {};
+  setStats(uid, { hpMarked: m });
+  if (d.down && m < stat(uid, 'hpSlots', 0)) { setLife(uid, undefined, null, 'Back on your feet.'); removeCond(uid, 'unconscious'); }
+}
+function dhDeathMove(uid, move) {
+  const name = prof(uid).name;
+  if (move === 'blaze') { setLife(uid, undefined, { dead: true }, null); logEvent('🔥 ' + name + ' goes out in a Blaze of Glory'); return toast('Blaze of Glory: take one final action. It critically succeeds (with GM approval). Then they die.'); }
+  if (move === 'avoid') {
+    const die = rollDie(12), lvl = stat(uid, 'level', 1), hm = stat(uid, 'hopeMax', 6);
+    addCond(uid, 'unconscious');
+    if (die <= lvl) {
+      const nm = hm - 1;
+      if (nm <= 0) { setStats(uid, { hopeMax: 0, hope: 0 }); setLife(uid, undefined, { dead: true }, null); logEvent('🕯️ ' + name + '’s journey ends'); return toast('Hope die ' + die + ' ≤ level ' + lvl + ': a scar crosses out your last Hope slot. Your journey ends.'); }
+      setStats(uid, { hopeMax: nm, hope: Math.min(stat(uid, 'hope', 0), nm) });
+      setLife(uid, undefined, { down: true }, null);
+      logEvent('🩹 ' + name + ' avoids death but gains a scar');
+      return toast('Avoid Death: unconscious. Hope die ' + die + ' ≤ level ' + lvl + ': you gain a scar (one Hope slot crossed out).');
+    }
+    setLife(uid, undefined, { down: true }, null); logEvent('💤 ' + name + ' avoids death');
+    return toast('Avoid Death: unconscious until an ally clears a Hit Point or the party long rests. Hope die ' + die + ' > level ' + lvl + ': no scar.');
+  }
+  // Risk It All
+  const hope = rollDie(12), fear = rollDie(12);
+  if (fear > hope) { setLife(uid, undefined, { dead: true }, null); logEvent('🎲 ' + name + ' risked it all and fell'); return toast('Risk It All: Hope ' + hope + ', Fear ' + fear + '. Fear is higher: they die.'); }
+  if (hope === fear) { logEvent('🎲 ' + name + ' risked it all: still standing'); return toast('Risk It All: both ' + hope + '. They stay up but clear nothing.'); }
+  let left = hope; const hm = stat(uid, 'hpMarked', 0), sm = stat(uid, 'stressMarked', 0);
+  const clearHP = Math.min(hm, left); left -= clearHP; const clearS = Math.min(sm, left);
+  setStats(uid, { hpMarked: hm - clearHP, stressMarked: sm - clearS });
+  logEvent('🎲 ' + name + ' risked it all and stays up');
+  toast('Risk It All: Hope ' + hope + ' beats Fear ' + fear + '. Cleared ' + clearHP + ' HP' + (clearS ? ' and ' + clearS + ' Stress' : '') + '.');
+}
+function dhPanel(uid, wrap) {
+  const d = deathOf(uid) || {}, slots = stat(uid, 'hpSlots', 0), hm = stat(uid, 'hpMarked', 0);
+  const ss = stat(uid, 'stressSlots', 6), sm = stat(uid, 'stressMarked', 0);
+  const as = stat(uid, 'armorSlots', 0), am = stat(uid, 'armorMarked', 0);
+  if (d.dead) return deadBox(uid, wrap);
+  wrap.append(h('div', { class: 'cond' },
+    h('div', { class: 'row' }, h('b', { style: 'flex:1' }, '❤️ HP'), boxes(slots, Array(hm).fill('m'))),
+    h('div', { class: 'row' }, h('b', { style: 'flex:1' }, '😓 Stress'), boxes(ss, Array(sm).fill('m'))),
+    h('div', { class: 'row' }, h('b', { style: 'flex:1' }, '🛡️ Armor'), boxes(as, Array(am).fill('m'))),
+    h('div', { class: 'muted', style: 'font-size:12px' }, 'Thresholds: Major ' + (stat(uid, 'major', 0) || '?') + ' · Severe ' + (stat(uid, 'severe', 0) || '?'))));
+  if (slots && hm >= slots && !d.down) wrap.append(h('div', { class: 'deathbox' }, h('b', {}, '💀 Last Hit Point marked: choose a death move'),
+    h('div', { class: 'actions' },
+      h('button', { class: 'btn-red btn-small', onclick: ev => confirmTap(ev.currentTarget, 'Sure? They die', () => dhDeathMove(uid, 'blaze')) }, '🔥 Blaze of Glory'),
+      h('button', { class: 'btn-small', onclick: () => dhDeathMove(uid, 'avoid') }, '🩹 Avoid Death'),
+      h('button', { class: 'btn-gold btn-small', onclick: () => dhDeathMove(uid, 'risk') }, '🎲 Risk It All'))));
+  if (d.down) wrap.append(h('div', { class: 'deathbox stable' }, h('b', {}, '💤 Unconscious (Avoid Death)'), h('div', { class: 'muted', style: 'font-size:12px' }, 'Wakes when an ally clears at least 1 HP, or after a long rest.')));
+  wrap.append(amountRow(uid, [['Damage', 'btn-red', v => dhDamage(uid, v, false)], ['Damage + armor', '', v => dhDamage(uid, v, true)], ['Clear HP', 'btn-green', v => dhClearHP(uid, v)]]));
+  wrap.append(h('div', { class: 'actions' },
+    h('button', { class: 'btn-small', onclick: () => dhStress(uid, 1) }, '+1 Stress'), h('button', { class: 'btn-small', onclick: () => dhStress(uid, -1) }, '−1 Stress'),
+    h('button', { class: 'btn-small', onclick: () => setStats(uid, { armorMarked: Math.max(0, am - 1) }) }, 'Repair 1 armor')));
+  wrap.append(counter(uid, 'hope', '✨ Hope', { maxKey: 'hopeMax', maxDef: 6 }));
+  const setup = h('details', { style: 'margin-top:8px' }, h('summary', { class: 'muted', style: 'font-size:13px' }, 'Character setup (slots, thresholds, level)'),
+    counter(uid, 'hpSlots', 'HP slots', { max: 12 , hideMax: true }), counter(uid, 'stressSlots', 'Stress slots', { max: 12, def: 6 , hideMax: true }), counter(uid, 'armorSlots', 'Armor slots', { max: 12 , hideMax: true }),
+    counter(uid, 'major', 'Major threshold', { max: 99 , hideMax: true }), counter(uid, 'severe', 'Severe threshold', { max: 99 , hideMax: true }),
+    counter(uid, 'level', 'Level', { max: 10, def: 1 , hideMax: true }), counter(uid, 'hopeMax', 'Hope slots', { max: 6, def: 6 , hideMax: true }));
+  if (!slots) setup.open = true;
+  wrap.append(setup);
+}
+
+/* ---------- shared: dead box for non-D&D systems ---------- */
+function deadBox(uid, wrap, permanent) {
+  const self = uid === meUid();
+  wrap.append(h('div', { class: 'deathbox dead' }, h('b', {}, '💀 ' + (self ? 'Your character has died' : prof(uid).name + ' has died')),
+    h('div', { class: 'muted', style: 'font-size:13px' }, permanent ? 'In this game that’s usually permanent.' : 'Only something extraordinary brings them back.')));
+  if (isDM() || self) wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small btn-green', onclick: () => setLife(uid, undefined, null, prof(uid).name + ' is back.') }, '✨ Bring back')));
+  if (self) wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-gold', onclick: () => openCharacter(true) }, '🆕 Create a new character')));
+}
+
+/* ---------- life state + summary for every system ---------- */
+function sysLifeState(uid) {
+  const sys = SYS().health, d = deathOf(uid) || {}, hp = phpOf(uid);
+  if (d.dead) return 'dead';
+  if (sys === 'pf2') return d.dying ? 'dying' : (hp && hp.cur <= 0) ? 'stable' : 'ok';
+  if (sys === 'cpred') return (hp && hp.cur <= 0) ? 'dying' : 'ok';
+  if (sys === 'coc') return d.dying ? 'dying' : (hp && hp.cur <= 0) ? 'stable' : 'ok';
+  if (sys === 'cosmere') return (hp && hp.cur <= 0) ? 'stable' : 'ok';
+  if (sys === 'vtm') return d.torpor ? 'stable' : 'ok';
+  if (sys === 'dh') { if (d.down) return 'stable'; const sl = stat(uid, 'hpSlots', 0); return sl && stat(uid, 'hpMarked', 0) >= sl ? 'dying' : 'ok'; }
+  return 'ok';
+}
+function sysLifeSummary(uid, showHP) {
+  const sys = SYS().health, d = deathOf(uid) || {}, hp = phpOf(uid), st = sysLifeState(uid);
+  const L = (t, bad) => h('span', { class: 'life' + (bad ? ' bad' : '') }, t);
+  if (st === 'dead') return L('💀 Dead', true);
+  if (sys === 'pf2') { if (st === 'dying') return L('💀 Dying ' + d.dying + (d.wounded ? ' · wounded ' + d.wounded : ''), true); if (st === 'stable') return L('💤 Unconscious (0 HP)'); }
+  if (sys === 'cpred') { if (st === 'dying') return L('💀 Mortally wounded · death save +' + (d.pen || 0), true); if (cpState(uid) === 'serious') return L('🩸 Seriously wounded' + (showHP ? ' · ' + hp.cur + '/' + hp.max : ''), true); }
+  if (sys === 'coc') { if (st === 'dying') return L('💀 Dying (CON roll each round)', true); if (st === 'stable') return L('💤 Unconscious'); if (d.major) return L('🩸 Major wound' + (showHP && hp ? ' · ' + hp.cur + '/' + hp.max : ''), true); }
+  if (sys === 'cosmere' && st === 'stable') return L('💤 Unconscious (0 health)');
+  if (sys === 'vtm') {
+    if (st === 'stable') return L('⚰️ Torpor', true);
+    const t = vtmTrack(uid, 'hp'), imp = t.max && t.sup + t.agg >= t.max;
+    if (showHP && t.max) return h('span', { class: 'life' + (imp ? ' bad' : '') }, (imp ? 'Impaired ' : 'Health '), boxes(t.max, vtmMarks(t)), stat(uid, 'hunger', 0) ? ' 🩸' + stat(uid, 'hunger', 0) : '');
+    if (imp) return L('🩸 Impaired', true);
+  }
+  if (sys === 'dh') {
+    if (st === 'dying') return L('💀 Death move!', true);
+    if (st === 'stable') return L('💤 Unconscious');
+    if (showHP && stat(uid, 'hpSlots', 0)) return L('HP ' + stat(uid, 'hpMarked', 0) + '/' + stat(uid, 'hpSlots', 0) + ' marked · Stress ' + stat(uid, 'stressMarked', 0) + ' · Hope ' + stat(uid, 'hope', 0));
+  }
+  if (showHP && hp) {
+    const pct = Math.max(0, Math.min(1, hp.cur / hp.max)), bar = h('i', { class: pct <= 0.25 ? 'low' : pct <= 0.5 ? 'mid' : '' }); bar.style.width = (pct * 100) + '%';
+    return h('span', { class: 'life' }, '❤️ ' + hp.cur + ' / ' + hp.max, h('span', { class: 'hpbar' }, bar));
+  }
+  return null;
+}
+function sysPanel(uid) {
+  const wrap = h('div', { class: 'status-panel' }), sys = SYS().health;
+  ({ pf2: pf2Panel, cpred: cpPanel, coc: cocPanel, cosmere: cosPanel, vtm: vtmPanel, dh: dhPanel })[sys](uid, wrap);
+  const chips = condChips('p_' + uid, canEditConds('p_' + uid), prof(uid).name);
+  if (chips) wrap.append(h('div', { style: 'margin-top:8px' }, chips));
+  if (isDM() && sysLifeState(uid) !== 'dead') wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small btn-ghost', onclick: ev => confirmTap(ev.currentTarget, 'Tap again: mark dead', () => setLife(uid, undefined, { dead: true }, prof(uid).name + ' has died.')) }, 'Mark as dead')));
+  if (feature('reaction') && sysLifeState(uid) !== 'dead' && canEditConds('p_' + uid)) {
+    const used = !!(R().react || {})['p_' + uid];
+    wrap.append(h('div', { class: 'actions' }, h('button', { class: 'btn-small' + (used ? '' : ' btn-ghost'), onclick: () => toggleReaction('p_' + uid) }, used ? '⤾ Reaction used (tap to undo)' : '⤾ Use my reaction')));
+  }
+  return wrap;
+}
+
+/* ---------- turn order styles ---------- */
+const SPEEDS = { fast: { icon: '⚡', label: 'Fast' }, slow: { icon: '🐢', label: 'Slow' } };
+const INTENTS = { close: { icon: '🗡️', label: 'Close combat', n: 0 }, ranged: { icon: '🔫', label: 'Ranged', n: 1 }, start: { icon: '🏃', label: 'Starting a fight', n: 2 }, other: { icon: '💬', label: 'Something else', n: 3 } };
+const speedOf = id => ((R().speed || {})[id]) || null;
+const entOf = id => id.replace(/~s$/, '');
+// order for the turn styles that don't use rolled initiative
+function orderBySystem(entries) {
+  const mode = SYS().turn, all = Object.values(entries);
+  const nm = e => (e.kind === 'enemy' ? e.name : prof(e.uid).name) || '';
+  const byName = (a, b) => nm(a).localeCompare(nm(b));
+  if (mode === 'fastslow') {
+    const pc = all.filter(e => e.kind === 'player'), npc = all.filter(e => e.kind === 'enemy');
+    const pSpeed = e => speedOf(e.id) || 'fast';                     // undecided players sit with the fast group
+    const out = [
+      ...pc.filter(e => pSpeed(e) === 'fast').sort(byName),
+      ...npc.filter(e => e.boss || speedOf(e.id) === 'fast').sort(byName),
+      ...pc.filter(e => pSpeed(e) === 'slow').sort(byName),
+      ...npc.filter(e => !e.boss && speedOf(e.id) !== 'fast').sort(byName),
+      ...npc.filter(e => e.boss).sort(byName).map(e => Object.assign({}, e, { id: e.id + '~s', bossSlow: true })),
+    ];
+    return out;
+  }
+  if (mode === 'declare') {
+    const n = e => (INTENTS[speedOf(e.id)] || INTENTS.other).n;
+    return all.sort((a, b) => n(a) - n(b) || (b.roll || 0) - (a.roll || 0) || byName(a, b));
+  }
+  if (mode === 'spotlight') return all.sort((a, b) => (a.kind === b.kind ? byName(a, b) : a.kind === 'player' ? -1 : 1));
+  return null;
+}
+const rollMode = () => ['initiative', 'stat'].includes(SYS().turn);
+function choiceButtons(id, map, onPick) {
+  const cur = speedOf(id);
+  return h('div', { class: 'actions' }, ...Object.entries(map).map(([k, v]) =>
+    h('button', { class: 'btn-small' + (cur === k ? ' btn-gold' : ''), onclick: () => onPick(k) }, v.icon + ' ' + v.label)));
+}
+const setSpeed = (id, v) => W({ ['speed/' + id]: v }).catch(() => {});
+
+/* ---------- log phrases, turn banners, pools ---------- */
+function sysLifePhrase(prev, death) {
+  if (death === undefined) return null;
+  if (death === null) return prev === 'dead' ? '✨ was brought back' : prev === 'ok' ? null : '💪 is back up';
+  if (death.dead) return '💀 has died';
+  if (death.torpor) return '⚰️ has fallen into torpor';
+  if (typeof death.dying === 'number') return '💀 is dying ' + death.dying + (death.last ? ' (rolled ' + death.last + ')' : '');
+  if (death.dying === true) return '💀 is dying';
+  if (death.pen != null && death.last) return '🎲 made a death save (rolled ' + death.last + ')';
+  if (prev === 'ok' && (death.down || death.pen != null)) return '💀 is down';
+  return null;
+}
+function downTurnText(st) {
+  const s = SYS().health;
+  if (st === 'dead') return '💀 Your character has died';
+  if (st === 'dying') return s === 'pf2' ? '💀 Your turn: make a recovery check' : s === 'cpred' ? '💀 Your turn: make a death save' : s === 'coc' ? '💀 You’re dying: CON roll at the end of the round' : s === 'dh' ? '💀 Choose a death move' : '💀 You’re down';
+  if (st === 'stable') return s === 'vtm' ? '⚰️ You’re in torpor' : '💤 You’re unconscious';
+  return '⚔️ It’s your turn!';
+}
+function poolsUI(dm) {
+  if (SYS().turn !== 'spotlight') return null;
+  const f = fearPool();
+  const setF = n => W({ 'pools/fear': Math.max(0, Math.min(12, n)) || null }).catch(() => {});
+  return h('div', { class: 'row pools', style: 'gap:8px;margin-bottom:8px' },
+    h('b', { style: 'flex:1' }, '😈 Fear: ' + f + ' / 12'),
+    dm ? h('button', { class: 'iconbtn', onclick: () => setF(f - 1) }, '−') : null,
+    dm ? h('button', { class: 'iconbtn', onclick: () => setF(f + 1) }, '+') : null);
+}
+const turnMode = () => SYS().turn;
 
 /* ---------- sheet (pop-up panel) ---------- */
 function keepRebuild(container, el) {
@@ -1120,9 +1854,9 @@ function condChips(t, editable, label) {
       box.append(h('span', { class: 'chip conc' + (typeof c[id] === 'number' ? ' bad' : '') }, typeof c[id] === 'number' ? '🧠 CON save DC ' + c[id] + '!' : '🧠 Concentrating'));
       return;
     }
-    const info = condInfo(id); if (!info) return;
+    const info = condInfo(id, c[id]); if (!info) return;
     const tm = tms[id];
-    box.append(h('span', { class: 'chip' + (id === 'exhaustion' && c[id] >= 6 ? ' bad' : '') + (tm ? ' timer' : '') }, info.icon + ' ' + info.name + (id === 'exhaustion' ? ' ' + c[id] : '') + (tm ? ' ⏱' + tm.left : '')));
+    box.append(h('span', { class: 'chip' + (info.deathAt && c[id] >= info.deathAt ? ' bad' : '') + (tm ? ' timer' : '') }, info.icon + ' ' + info.name + (info.max ? ' ' + c[id] : '') + (tm ? ' ⏱' + tm.left : '')));
   });
   if ((R().react || {})[t]) box.append(h('span', { class: 'chip' }, '⤾ Reaction used'));
   if (t.startsWith('e_')) {
@@ -1136,31 +1870,45 @@ function condChips(t, editable, label) {
 function condSheet(t) {
   const c = condsOf(t), wrap = h('div');
   if (!canEditConds(t)) { wrap.append(h('div', { class: 'empty' }, 'You can’t change these conditions.')); return wrap; }
-  const grid = h('div', { class: 'condgrid' });
-  CONDITIONS.forEach(x => {
-    const on = !!c[x.id];
-    grid.append(h('button', { class: 'cond' + (on ? ' on' : ''), onclick: () => setCond(t, x.id, on ? null : true) },
-      h('b', {}, x.icon + ' ' + x.name + (on ? ' ✓' : '')), h('small', {}, x.desc)));
+  const all = sysConds(), groups = [];
+  all.filter(x => !x.max).forEach(x => { let g = groups.find(g => g.name === (x.group || '')); if (!g) groups.push(g = { name: x.group || '', list: [] }); g.list.push(x); });
+  groups.forEach(g => {
+    const grid = h('div', { class: 'condgrid' });
+    g.list.forEach(x => {
+      const on = !!c[x.id];
+      grid.append(h('button', { class: 'cond' + (on ? ' on' : ''), onclick: () => setCond(t, x.id, on ? null : true) },
+        h('b', {}, x.icon + ' ' + x.name + (on ? ' ✓' : '')), h('small', {}, x.desc)));
+    });
+    if (g.name) wrap.append(h('div', { style: 'margin:10px 0 4px;font-weight:600;font-size:13px' }, g.name));
+    wrap.append(grid);
   });
-  const lvl = c.exhaustion || 0;
-  const ex = h('div', { class: 'cond' + (lvl ? ' on' : ''), style: 'margin-top:6px' },
-    h('div', { class: 'row', style: 'justify-content:space-between' },
-      h('b', { style: 'flex:1' }, EXHAUSTION.icon + ' Exhaustion: ' + (lvl ? 'level ' + lvl : 'none')),
-      h('button', { class: 'iconbtn', style: 'flex:0 0 auto', disabled: !lvl, onclick: () => setCond(t, 'exhaustion', lvl > 1 ? lvl - 1 : null) }, '−'),
-      h('button', { class: 'iconbtn', style: 'flex:0 0 auto', disabled: lvl >= 6, onclick: () => setCond(t, 'exhaustion', lvl + 1) }, '+')),
-    h('small', {}, EXHAUSTION.desc));
-  wrap.append(grid, ex);
+  all.filter(x => x.max).forEach(x => {
+    const lvl = c[x.id] || 0;
+    wrap.append(h('div', { class: 'cond' + (lvl ? ' on' : ''), style: 'margin-top:6px' },
+      h('div', { class: 'row', style: 'justify-content:space-between' },
+        h('b', { style: 'flex:1' }, x.icon + ' ' + x.name + ': ' + (lvl ? (x.id === 'exhaustion' ? 'level ' : '') + lvl : 'none')),
+        h('button', { class: 'iconbtn', style: 'flex:0 0 auto', disabled: !lvl, onclick: () => setCond(t, x.id, lvl > 1 ? lvl - 1 : null) }, '−'),
+        h('button', { class: 'iconbtn', style: 'flex:0 0 auto', disabled: lvl >= x.max, onclick: () => setCond(t, x.id, lvl + 1) }, '+')),
+      h('small', {}, x.desc)));
+  });
+  // custom conditions (anything the game has that isn't in the list)
+  const customs = Object.keys(c).filter(k => k.startsWith('x_'));
+  const cIn = h('input', { maxlength: '30', placeholder: 'Other condition or injury', 'data-keep': 'cust-' + t });
+  wrap.append(h('div', { class: 'cond', style: 'margin-top:6px' },
+    h('b', {}, '🩹 Other'),
+    ...customs.map(k => h('div', { class: 'row', style: 'margin-top:4px' }, h('span', { style: 'flex:1' }, String(c[k])), h('button', { class: 'iconbtn', title: 'Remove', onclick: () => setCond(t, k, null) }, '✕'))),
+    h('div', { class: 'row', style: 'margin-top:6px' }, cIn, h('button', { style: 'flex:0 0 auto', onclick: () => { const v = String(cIn.value || '').replace(/\s+/g, ' ').trim().slice(0, 30); if (!v) return; cIn.value = ''; setCond(t, 'x_' + randKey().slice(-8), v); } }, 'Add'))));
   // concentration
   const conc = c.concentrating;
-  wrap.append(h('button', { class: 'cond' + (conc ? ' on' : ''), style: 'width:100%;margin-top:6px', onclick: () => setCond(t, 'concentrating', conc ? null : true) },
+  if (feature('concentration')) wrap.append(h('button', { class: 'cond' + (conc ? ' on' : ''), style: 'width:100%;margin-top:6px', onclick: () => setCond(t, 'concentrating', conc ? null : true) },
     h('b', {}, '🧠 Concentrating on a spell' + (conc ? ' ✓' : '')), h('small', {}, 'Taking damage asks for a Constitution save (DC 10 or half the damage, whichever is higher). Ends at 0 HP.')));
   const cb = concBox(t); if (cb) wrap.append(cb);
   // reaction
   const used = !!(R().react || {})[t];
-  wrap.append(h('button', { class: 'cond' + (used ? ' on' : ''), style: 'width:100%;margin-top:6px', onclick: () => toggleReaction(t) },
+  if (feature('reaction')) wrap.append(h('button', { class: 'cond' + (used ? ' on' : ''), style: 'width:100%;margin-top:6px', onclick: () => toggleReaction(t) },
     h('b', {}, '⤾ Reaction ' + (used ? 'used this round ✓' : 'available')), h('small', {}, 'Comes back automatically at the start of its turn.')));
   // legendary actions (DM, enemies)
-  if (isDM() && t.startsWith('e_')) {
+  if (isDM() && t.startsWith('e_') && feature('legendary')) {
     const k = t.slice(2), lg = (R().legend || {})[k], mx = lg ? lg.max : 0;
     wrap.append(h('div', { class: 'cond', style: 'margin-top:6px' },
       h('div', { class: 'row' }, h('b', { style: 'flex:1' }, '⚜ Legendary actions per round: ' + (mx || 'none')),
@@ -1169,13 +1917,13 @@ function condSheet(t) {
       h('small', {}, 'Tap the ⚜ badge on its row to use one. They refill at the start of its turn.')));
   }
   // timers for active conditions
-  const active = Object.keys(c).filter(id => id !== 'exhaustion' && id !== 'concentrating' && condInfo(id));
+  const active = Object.keys(c).filter(id => id !== 'concentrating' && condInfo(id, c[id]) && !condInfo(id, c[id]).max);
   if (active.length) {
     const tms = (R().ctimers || {})[t] || {};
     const box = h('div', { class: 'cond', style: 'margin-top:6px' }, h('b', {}, '⏱ How long do they last?'),
       h('small', {}, 'Timers count down as turns pass and remove the condition when they run out.'));
     active.forEach(id => {
-      const info = condInfo(id), tm = tms[id];
+      const info = condInfo(id, c[id]), tm = tms[id];
       const sel = h('select', { class: 'timer', onchange: e => setTimer(t, id, e.target.value) });
       const opts = timerOptions(t);
       if (tm && !opts.some(o => o.v && JSON.parse(o.v).left === tm.left && JSON.parse(o.v).anchor === tm.anchor && JSON.parse(o.v).at === tm.at))
@@ -1193,14 +1941,16 @@ function setCond(t, id, v) {
   const upd = { ['conds/' + t + '/' + id]: v };
   if (v == null && ((R().ctimers || {})[t] || {})[id]) upd['ctimers/' + t + '/' + id] = null;
   if (!isHiddenEnemy(t)) {
-    const info = condInfo(id), nm = entityName(t);
+    const info = condInfo(id, v || had), nm = entityName(t);
     if (id === 'concentrating') { if (v === true && !had) logEvent('🧠 ' + nm + ' is concentrating on a spell'); else if (v == null && had) logEvent('🧠 ' + nm + ' stopped concentrating'); }
-    else if (id === 'exhaustion') logEvent(EXHAUSTION.icon + ' ' + nm + ': Exhaustion ' + (v || 0));
+    else if (info && info.max) logEvent(info.icon + ' ' + nm + ': ' + info.name + ' ' + (v || 0));
+    else if (info && info.custom) { if (v) logEvent('🩹 ' + nm + ': ' + v); }
     else if (info && v && !had) logEvent(info.icon + ' ' + nm + ' is now ' + info.name);
     else if (info && v == null && had) logEvent(info.icon + ' ' + nm + ' is no longer ' + info.name);
   }
-  if (id === 'exhaustion' && v >= 6 && t.startsWith('p_')) upd['death/' + t.slice(2)] = { dead: true };
-  W(upd).then(() => { if (id === 'exhaustion' && v >= 6) toast(t.startsWith('p_') ? 'Exhaustion level 6: the character dies.' : 'Exhaustion level 6: it dies.'); }).catch(() => {});
+  const dinfo = condInfo(id), dies = dinfo && dinfo.deathAt && v >= dinfo.deathAt;
+  if (dies && t.startsWith('p_')) upd['death/' + t.slice(2)] = { dead: true };
+  W(upd).then(() => { if (dies) toast(dinfo.name + ' level ' + v + (t.startsWith('p_') ? ': the character dies.' : ': it dies.')); }).catch(() => {});
 }
 
 /* ---------- HP + death saves (players only) ---------- */
@@ -1214,7 +1964,7 @@ function lifePhrase(prev, death) {
 }
 function setLife(uid, hp, death, msg) {
   if (isDM() && uid !== meUid() && !undoLabel) undoLabel = prof(uid).name + ': HP / death saves';
-  const phrase = lifePhrase(lifeState(uid), death);
+  const phrase = (SYS().health === 'dnd' ? lifePhrase : sysLifePhrase)(lifeState(uid), death);
   if (phrase) setTimeout(() => logEvent(prof(uid).name + ' ' + phrase), 0);
   const upd = {};
   if (hp !== undefined) upd['php/' + uid] = hp;
@@ -1355,6 +2105,7 @@ function hpObj(cur, max, temp) { const o = { cur, max }; if (temp > 0) o.temp = 
 function soak(hp, amt) { const t = (hp && hp.temp) || 0, used = Math.min(t, amt); return { temp: t - used, rest: amt - used, used }; }
 function pips(n, ch) { return ch.repeat(n) + '○'.repeat(Math.max(0, 3 - n)); }
 function lifeSummary(uid, showHP) {
+  if (SYS().health !== 'dnd') return sysLifeSummary(uid, showHP);
   const st = lifeState(uid), d = deathOf(uid) || {}, hp = phpOf(uid);
   if (st === 'dead') return h('span', { class: 'life bad' }, '💀 Dead');
   const tmp = hp && hp.temp ? h('span', { class: 'temp' }, ' 🛡️+' + hp.temp) : null;
@@ -1369,6 +2120,7 @@ function lifeSummary(uid, showHP) {
   return null;
 }
 function statusPanel(uid) {
+  if (SYS().health !== 'dnd') return sysPanel(uid);
   const hp = phpOf(uid), d = deathOf(uid) || {}, st = lifeState(uid), self = uid === meUid();
   const wrap = h('div', { class: 'status-panel' });
   const amtId = 'amt-' + uid;
@@ -1528,17 +2280,27 @@ function doUndo() {
 /* ---------- turn changes: timers, reactions, legendary actions ---------- */
 // adds the bookkeeping for moving the turn from `fromId` to `toId` into `upd` (paths relative to the room)
 function turnBookkeeping(fromId, toId, wrapped, upd, notes) {
-  const ids = new Set(initList().map(e => e.id));
+  const rawFrom = fromId;
+  fromId = fromId && entOf(fromId); toId = toId && entOf(toId);
+  const ids = new Set(initList().map(e => entOf(e.id)));
   for (const [t, cs] of Object.entries(R().ctimers || {})) for (const [c, tm] of Object.entries(cs || {})) {
     let hit = (tm.at === 'end' && tm.anchor === fromId) || (tm.at === 'start' && tm.anchor === toId);
     if (!ids.has(tm.anchor) && wrapped) hit = true;           // anchor creature is gone: tick once a round
     if (!hit) continue;
     if (tm.left - 1 <= 0) {
       upd['ctimers/' + t + '/' + c] = null; upd['conds/' + t + '/' + c] = null;
-      const info = condInfo(c); if (info) notes.push('⏱ ' + entityName(t) + ' is no longer ' + info.name);
+      const info = condInfo(c, ((R().conds || {})[t] || {})[c]); if (info) notes.push('⏱ ' + entityName(t) + ' is no longer ' + info.name);
     } else upd['ctimers/' + t + '/' + c + '/left'] = tm.left - 1;
   }
   if ((R().react || {})[toId]) upd['react/' + toId] = null;  // reaction comes back at the start of your turn
+  // valued conditions that drop at the end of your turn (Pathfinder's frightened)
+  if (fromId && rawFrom === fromId || (rawFrom && rawFrom.endsWith('~s'))) for (const x of sysConds().filter(x => x.endTurnDrop)) {
+    const v = condsOf(fromId)[x.id];
+    if (typeof v === 'number' && !('conds/' + fromId + '/' + x.id in upd)) { upd['conds/' + fromId + '/' + x.id] = v > 1 ? v - 1 : null; if (v === 1) notes.push(x.icon + ' ' + entityName(fromId) + ' is no longer ' + x.name); }
+  }
+  if (wrapped && ['fastslow', 'declare'].includes(SYS().turn) && R().speed) {
+    for (const [id, v] of Object.entries(R().speed)) if (v !== 'gun') upd['speed/' + id] = null;   // choose again each round
+  }
   if (toId && toId.startsWith('e_')) { const lg = (R().legend || {})[toId.slice(2)]; if (lg && lg.left < lg.max) upd['legend/' + toId.slice(2) + '/left'] = lg.max; }
 }
 
@@ -1615,9 +2377,14 @@ function addGroup(g, upd, hidden) {
     upd['rooms/' + S.code + '/init/enemies/' + randKey() + 'L'] = { name: 'Lair action', emoji: '🏰', roll: 20, lair: true };
     return { names: ['Lair action'], rolled: [20], hps: [] };
   }
-  const count = Math.max(1, Math.min(20, g.count || 1));
-  const d20s = [...Array(20)].map((_, i) => i + 1);
-  for (let i = d20s.length - 1; i > 0; i--) { const j = rollDie(i + 1) - 1; [d20s[i], d20s[j]] = [d20s[j], d20s[i]]; }
+  const count = Math.max(1, Math.min(20, g.count || 1)), die = SYS().initDie || 20;
+  // different rolls for each enemy where the die allows it
+  const d20s = [];
+  while (d20s.length < count) {
+    const a = [...Array(die)].map((_, i) => i + 1);
+    for (let i = a.length - 1; i > 0; i--) { const j = rollDie(i + 1) - 1; [a[i], a[j]] = [a[j], a[i]]; }
+    d20s.push(...a);
+  }
   const hpRoll = rollHP(g.hp || '') || (() => null);
   const names = enemyNames(g.name, count, upd);
   const isHidden = hidden != null ? hidden : !!g.hidden;
@@ -1628,6 +2395,7 @@ function addGroup(g, upd, hidden) {
     rolled.push(roll);
     const key = randKey() + i;
     upd[where + key] = { name: names[i - 1], emoji: g.emoji || '👹', roll };
+    if (g.boss) upd[where + key].boss = true;
     const hp = hpRoll();
     if (hp !== null) { upd['secrets/' + S.code + '/hp/' + key] = { cur: hp, max: hp }; hps.push(hp); }
   }
@@ -1691,7 +2459,7 @@ function characterSheet(isNew) {
     if (!S.charDraft) S.charDraft = { emoji: m.emoji || EMOJIS[0], color: m.color || COLORS[0], photo: isNew ? null : ((R().photos || {})[uid] || null) };
     const d = S.charDraft, wrap = h('div');
     if (isNew) wrap.append(h('p', { class: 'muted', style: 'margin-top:0;font-size:13px' },
-      (m.name || 'Your character') + ' leaves the party. The new character starts fresh: no HP, conditions, death saves or initiative roll yet.'));
+      (m.name || 'Your character') + ' leaves the party. The new character starts fresh: no HP, conditions, trackers or initiative roll yet.'));
     const nameIn = h('input', { maxlength: '16', placeholder: 'Character name', 'data-keep': 'char-name-' + (isNew ? 'n' : 'e') });
     if (!isNew && !S.charNameSet) { nameIn.value = m.name || ''; S.charNameSet = true; }
     wrap.append(h('label', {}, 'Name'), nameIn, h('label', {}, 'Picture'));
@@ -1717,7 +2485,7 @@ function saveCharacter(isNew, rawName) {
   if (!name) return toast('Give your character a name.');
   const upd = { ['members/' + uid + '/name']: name, ['members/' + uid + '/emoji']: d.emoji || '🙂', ['members/' + uid + '/color']: safeColor(d.color),
     ['members/' + uid + '/photo']: !!d.photo, ['photos/' + uid]: d.photo || null };
-  if (isNew) Object.assign(upd, { ['php/' + uid]: null, ['death/' + uid]: null, ['conds/p_' + uid]: null, ['ctimers/p_' + uid]: null, ['react/p_' + uid]: null, ['rolls/' + uid]: null });
+  if (isNew) Object.assign(upd, { ['php/' + uid]: null, ['death/' + uid]: null, ['conds/p_' + uid]: null, ['ctimers/p_' + uid]: null, ['react/p_' + uid]: null, ['rolls/' + uid]: null, ['stats/' + uid]: null, ['speed/p_' + uid]: null });
   W(upd).then(() => {
     if (isNew) { charStore.set({}); logEvent('🆕 ' + (m.name || 'A character') + ' leaves the party. ' + name + ' joins!'); toast('Welcome, ' + name + '!'); }
     else if (m.name && m.name !== name) logEvent('✎ ' + m.name + ' is now ' + name);
@@ -1727,7 +2495,7 @@ function saveCharacter(isNew, rawName) {
 function rollMyInitiative() {
   const c = charStore.get(), bonus = cleanRoll($('#pBonus').value) || 0;
   charStore.set({ ...c, bonus });
-  const d = rollDie(20), total = Math.max(-20, Math.min(99, d + bonus));
+  const d = rollDie(SYS().initDie || 20), total = Math.max(-20, Math.min(99, d + bonus));
   W({ ['rolls/' + meUid()]: total }).then(() => toast('🎲 ' + d + (bonus ? (bonus > 0 ? ' + ' : ' − ') + Math.abs(bonus) : '') + ' = ' + total)).catch(() => {});
 }
 
@@ -1749,6 +2517,7 @@ function reveal(list) {
   const upd = {};
   list.forEach(e => {
     upd['rooms/' + S.code + '/init/enemies/' + e.key] = { name: e.name, emoji: e.emoji, roll: e.roll };
+    if (e.boss) upd['rooms/' + S.code + '/init/enemies/' + e.key].boss = true;
     upd['secrets/' + S.code + '/enemies/' + e.key] = null;
   });
   WR(upd).then(() => {
@@ -1790,7 +2559,7 @@ function toggleLock() { W({ 'meta/locked': !(S.meta && S.meta.locked) }); }
 function kick(uid) {
   const upd = { ['members/' + uid]: null, ['hands/' + uid]: null, ['rolls/' + uid]: null, ['photos/' + uid]: null,
     ['php/' + uid]: null, ['death/' + uid]: null, ['conds/p_' + uid]: null,
-    ['qtype/' + uid]: null, ['ctimers/p_' + uid]: null, ['react/p_' + uid]: null };
+    ['qtype/' + uid]: null, ['ctimers/p_' + uid]: null, ['react/p_' + uid]: null, ['stats/' + uid]: null, ['speed/p_' + uid]: null };
   W(upd);
 }
 function approve(uid, replaceUid) {
@@ -1807,6 +2576,7 @@ function approve(uid, replaceUid) {
       const dd = deathOf(replaceUid); if (dd) { upd['death/' + uid] = dd; upd['death/' + replaceUid] = null; }
       const cc = (R().conds || {})['p_' + replaceUid]; if (cc) { upd['conds/p_' + uid] = cc; upd['conds/p_' + replaceUid] = null; }
       const qt = (R().qtype || {})[replaceUid]; if (qt) { upd['qtype/' + uid] = qt; upd['qtype/' + replaceUid] = null; }
+      const sx = (R().stats || {})[replaceUid]; if (sx) { upd['stats/' + uid] = sx; upd['stats/' + replaceUid] = null; }
       if (isDM()) {
         if (I.currentId === 'p_' + replaceUid) upd['init/currentId'] = 'p_' + uid;
         const ord = normOrder(I.order);
@@ -1821,14 +2591,22 @@ function deny(uid) { W({ ['members/' + uid]: null, ['photos/' + uid]: null }); }
 
 // DM
 function syncOrder() {
+  if (!rollMode()) return;
   const want = initList().map(e => ({ id: e.id, r: e.roll }));
   const have = normOrder((R().init || {}).order).map(o => ({ id: o.id, r: o.r }));
   if (JSON.stringify(want) === JSON.stringify(have) || S.orderWriting) return;
   S.orderWriting = true;
   W({ 'init/order': want.length ? want : null }).catch(() => {}).finally(() => { S.orderWriting = false; });
 }
+function giveSpotlight(id) {
+  const I = R().init || {}, upd = { 'init/currentId': id, 'init/active': true }, notes = [];
+  if (!I.round) upd['init/round'] = 1;
+  turnBookkeeping(I.currentId, id, false, upd, notes);
+  W(upd).then(() => { notes.forEach(n => logEvent(n)); if (id !== 'gm') logEvent('🔦 ' + entityName(id)); }).catch(() => {});
+}
 const dmNext = U('Next turn', () => {
   const I = R().init || {}, L = initList();
+  if (turnMode() === 'spotlight') return giveSpotlight('gm');
   if (!L.length) return;
   if (!I.active) { undoLabel = 'Start combat'; return dmStartInner(); }
   let i = L.findIndex(e => e.id === I.currentId) + 1, round = I.round || 1, wrapped = false;
@@ -1853,7 +2631,7 @@ const dmStart = U('Start combat', () => dmStartInner());
 function dmStartInner() {
   const L = initList();
   if (!L.length) { toast('Add some rolls first.'); return; }
-  const upd = { 'init/active': true, 'init/round': 1, 'init/currentId': L[0].id, 'init/rollcall': false };
+  const upd = { 'init/active': true, 'init/round': 1, 'init/currentId': turnMode() === 'spotlight' ? 'gm' : L[0].id, 'init/rollcall': false };
   if (R().react) upd.react = null;
   for (const [k, lg] of Object.entries(R().legend || {})) if (lg.left < lg.max) upd['legend/' + k + '/left'] = lg.max;
   W(upd).then(() => logEvent('⚔️ Combat started: ' + L.filter(e => !e.lair).length + ' in the fight')).catch(() => {});
@@ -1867,6 +2645,7 @@ const dmEnd = U('End combat', () => {
   if (R().ctimers) rel.ctimers = null;
   if (R().react) rel.react = null;
   if (R().legend) rel.legend = null;
+  if (R().speed) rel.speed = null;
   const upd = { ['secrets/' + S.code]: null };
   for (const [k, v] of Object.entries(rel)) upd['rooms/' + S.code + '/' + k] = v;
   WR(upd).then(() => logEvent('🏁 Combat ended')).catch(() => {});
@@ -1888,6 +2667,7 @@ function dmRemoveEntryInner(e) {
   if (e.kind === 'enemy' && (R().ctimers || {})[e.id]) full['rooms/' + S.code + '/ctimers/' + e.id] = null;
   if (e.kind === 'enemy' && (R().legend || {})[e.key]) full['rooms/' + S.code + '/legend/' + e.key] = null;
   if ((R().react || {})[e.id]) full['rooms/' + S.code + '/react/' + e.id] = null;
+  if (e.kind === 'enemy' && (R().speed || {})[e.id]) full['rooms/' + S.code + '/speed/' + e.id] = null;
   WR(full).then(() => { if (e.kind === 'enemy') logEvent('✕ ' + e.name + ' removed from the fight'); }).catch(() => {});
 }
 const dmMove = U('Reorder', (id, dir) => dmMoveInner(id, dir));
@@ -1901,10 +2681,11 @@ function dmMoveInner(id, dir) {
 const dmEditRoll = U('Change a roll', e => dmEditRollInner(e));
 function dmEditRollInner(e) {
   const name = e.kind === 'enemy' ? e.name : prof(e.uid).name;
-  const v = prompt('Initiative for ' + name, e.roll);
+  const v = prompt((turnMode() === 'stat' ? 'DEX for ' : 'Initiative for ') + name, e.base != null ? e.base : e.roll);
   if (v === null) return;
   const roll = cleanRoll(v);
   if (roll === null) return;
+  if (!rollMode()) return;
   W(e.kind === 'enemy' ? { ['init/enemies/' + e.key + '/roll']: roll } : { ['rolls/' + e.uid]: roll });
 }
 
@@ -1946,6 +2727,7 @@ function openProfile(mode, code) {
   $('#btnDoJoin').textContent = mode === 'host' ? 'Create room' : 'Join';
   $('#codeWrap').classList.toggle('hide', mode === 'host');
   $('#roomNameWrap').classList.toggle('hide', mode !== 'host');
+  if (mode === 'host') $('#roomSystem').value = store.get('pq.lastSystem', 'dnd5e') || 'dnd5e';
   if (code) $('#joinCode').value = code;
   const last = store.get('pq.lastProfile', {});
   if (!$('#joinName').value && last.name) $('#joinName').value = last.name;
@@ -1973,6 +2755,9 @@ async function createRoom(profile) {
   }
   if (!code) throw new Error('Could not find a free room code, try again.');
   const meta = { owner: uid, phase: 'lobby', locked: false, created: B.TS };
+  const sysPick = $('#roomSystem').value;
+  if (sysPick && SYSTEMS[sysPick] && sysPick !== 'dnd5e') meta.system = sysPick;
+  store.set('pq.lastSystem', sysPick);
   const rn = ($('#roomName').value || '').replace(/\s+/g, ' ').trim().slice(0, 40);
   if (rn) meta.name = rn;
   await B.set('rooms/' + code + '/meta', meta);
@@ -2212,6 +2997,7 @@ $('#dLair').onclick = U('Add lair action', () => {
 $('#dPartyHP').onclick = () => W({ 'settings/partyHP': (R().settings || {}).partyHP ? null : true }).then(() => toast((R().settings || {}).partyHP ? 'Players can now see each other\u2019s HP' : 'Player HP is hidden from the party')).catch(() => {});
 $('#pRollBtn').onclick = () => {
   const v = cleanRoll($('#pRollInput').value);
+  if (v !== null && turnMode() === 'stat' && v < 1) { $('#pRollNote').textContent = 'Enter your DEX (1 to 99).'; return; }
   if (v === null) { $('#pRollNote').textContent = 'Enter a number from -20 to 99.'; return; }
   $('#pRollInput').value = '';
   W({ ['rolls/' + meUid()]: v }).catch(() => {});
@@ -2238,6 +3024,7 @@ $('#dStart').onclick = dmStart;
 $('#dEnd').onclick = e => confirmTap(e.currentTarget, 'Tap again to end', dmEnd);
 $('#dAsk').onclick = () => W({ 'init/rollcall': true });
 ENEMY_EMOJIS.forEach(e => $('#eEmoji').append(h('option', { value: e }, e)));
+SYSTEM_ORDER.forEach(k => $('#roomSystem').append(h('option', { value: k }, SYSTEMS[k].name)));
 $('#eAdd').onclick = U('Add enemies', () => {
   const g = {
     name: cleanName($('#eName').value) || 'Enemy', emoji: $('#eEmoji').value,
@@ -2245,11 +3032,14 @@ $('#eAdd').onclick = U('Add enemies', () => {
     bonus: cleanRoll($('#eBonus').value) || 0, fixed: cleanRoll($('#eRoll').value),
     hp: $('#eHP').value.trim(), hidden: $('#eHidden').checked,
   };
+  if ($('#eBoss').checked && turnMode() === 'fastslow') g.boss = true;
+  if (turnMode() === 'stat' && g.fixed === null) { toast('Type the enemy\u2019s DEX.'); return; }
+  if (!rollMode() && turnMode() !== 'declare') g.fixed = 0;
   if (!rollHP(g.hp)) { toast('HP should be a number like 15 or dice like 2d6+3.'); return; }
   const upd = {}, r = addGroup(g, upd);
   (S.fightGroups = S.fightGroups || []).push(g);
   toast((r.hidden ? 'Hidden: ' : '') + (g.fixed === null ? 'rolled ' + r.rolled.join(', ') : r.names.length + ' added at ' + g.fixed) + (r.hps.length ? ' · HP ' + r.hps.join(', ') : ''));
-  $('#eHP').value = ''; $('#eName').value = ''; $('#eRoll').value = ''; $('#eCount').value = 1; $('#eHidden').checked = false;
+  $('#eHP').value = ''; $('#eName').value = ''; $('#eRoll').value = ''; $('#eCount').value = 1; $('#eHidden').checked = false; $('#eBoss').checked = false;
   const pr = WR(upd);                                   // records the undo step
   const lastU = UNDO[UNDO.length - 1];
   if (lastU && lastU.label === 'Add enemies' && !lastU.after) lastU.after = () => { const i = S.fightGroups.indexOf(g); if (i >= 0) S.fightGroups.splice(i, 1); };

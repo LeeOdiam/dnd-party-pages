@@ -45,6 +45,9 @@
           },
           "$other": {
             ".validate": "false"
+          },
+          "system": {
+            ".validate": "newData.val() === 'dnd5e' || newData.val() === 'pf2e' || newData.val() === 'daggerheart' || newData.val() === 'cosmere' || newData.val() === 'coc7' || newData.val() === 'vtm5' || newData.val() === 'cpred'"
           }
         },
         "members": {
@@ -144,6 +147,9 @@
               },
               "$other": {
                 ".validate": "false"
+              },
+              "boss": {
+                ".validate": "newData.isBoolean()"
               }
             }
           },
@@ -156,7 +162,7 @@
             ".write": "auth != null && (root.child('rooms').child($code).child('meta').child('dm').val() === auth.uid || ($t === 'p_' + auth.uid && root.child('rooms').child($code).child('members').child(auth.uid).child('status').val() === 'in'))",
             ".validate": "$t.matches(/^[pe]_[A-Za-z0-9_-]{1,80}$/)",
             "$c": {
-              ".validate": "($c === 'exhaustion' && newData.isNumber() && newData.val() >= 1 && newData.val() <= 6) || ($c.matches(/^(blinded|charmed|deafened|frightened|grappled|incapacitated|invisible|paralyzed|petrified|poisoned|prone|restrained|stunned|unconscious)$/) && newData.val() === true) || ($c === 'concentrating' && (newData.val() === true || (newData.isNumber() && newData.val() >= 10 && newData.val() <= 99)))"
+              ".validate": "((!root.child('rooms').child($code).child('meta').child('system').exists() || root.child('rooms').child($code).child('meta').child('system').val() === 'dnd5e') && (($c === 'exhaustion' && newData.isNumber() && newData.val() >= 1 && newData.val() <= 6) || ($c.matches(/^(blinded|charmed|deafened|frightened|grappled|incapacitated|invisible|paralyzed|petrified|poisoned|prone|restrained|stunned|unconscious)$/) && newData.val() === true) || ($c === 'concentrating' && (newData.val() === true || (newData.isNumber() && newData.val() >= 10 && newData.val() <= 99))))) || (!(!root.child('rooms').child($code).child('meta').child('system').exists() || root.child('rooms').child($code).child('meta').child('system').val() === 'dnd5e') && ($c.matches(/^[a-z_]{1,24}$/) && (newData.val() === true || (newData.isNumber() && newData.val() >= 1 && newData.val() <= 99)))) || ($c.matches(/^x_[A-Za-z0-9_-]{1,40}$/) && newData.isString() && newData.val().length > 0 && newData.val().length <= 30)"
             }
           }
         },
@@ -198,6 +204,24 @@
             },
             "$other": {
               ".validate": "false"
+            },
+            "dying": {
+              ".validate": "newData.val() === true || (newData.isNumber() && newData.val() >= 1 && newData.val() <= 9)"
+            },
+            "wounded": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9"
+            },
+            "pen": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30"
+            },
+            "major": {
+              ".validate": "newData.isBoolean()"
+            },
+            "torpor": {
+              ".validate": "newData.isBoolean()"
+            },
+            "down": {
+              ".validate": "newData.isBoolean()"
             }
           }
         },
@@ -278,6 +302,31 @@
             }
           }
         },
+        "stats": {
+          ".write": "auth != null && root.child('rooms').child($code).child('meta').child('dm').val() === auth.uid",
+          "$uid": {
+            ".write": "auth != null && (root.child('rooms').child($code).child('meta').child('dm').val() === auth.uid || ($uid === auth.uid && root.child('rooms').child($code).child('members').child(auth.uid).child('status').val() === 'in'))",
+            "$k": {
+              ".validate": "$k.matches(/^[A-Za-z]{1,16}$/) && newData.isNumber() && newData.val() >= -999 && newData.val() <= 999"
+            }
+          }
+        },
+        "speed": {
+          ".write": "auth != null && root.child('rooms').child($code).child('meta').child('dm').val() === auth.uid",
+          "$id": {
+            ".write": "auth != null && (root.child('rooms').child($code).child('meta').child('dm').val() === auth.uid || ($id === 'p_' + auth.uid && root.child('rooms').child($code).child('members').child(auth.uid).child('status').val() === 'in'))",
+            ".validate": "$id.matches(/^[pe]_[A-Za-z0-9_-]{1,80}$/) && (newData.val() === 'fast' || newData.val() === 'slow' || newData.val() === 'close' || newData.val() === 'ranged' || newData.val() === 'start' || newData.val() === 'other' || newData.val() === 'gun')"
+          }
+        },
+        "pools": {
+          ".write": "auth != null && root.child('rooms').child($code).child('meta').child('dm').val() === auth.uid",
+          "fear": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 12"
+          },
+          "$other": {
+            ".validate": "false"
+          }
+        },
         "$other": {
           ".validate": "false"
         }
@@ -305,6 +354,9 @@
             },
             "$other": {
               ".validate": "false"
+            },
+            "boss": {
+              ".validate": "newData.isBoolean()"
             }
           }
         },
@@ -325,6 +377,12 @@
             },
             "$other": {
               ".validate": "false"
+            },
+            "major": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999"
+            },
+            "severe": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999"
             }
           }
         }
