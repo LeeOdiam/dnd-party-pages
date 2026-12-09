@@ -145,6 +145,33 @@
           ".validate": "false"
         }
       }
+    },
+    "secrets": {
+      "$code": {
+        ".read": "auth != null && root.child('rooms').child($code).child('meta').child('dm').val() === auth.uid",
+        ".write": "auth != null && (root.child('rooms').child($code).child('meta').child('dm').val() === auth.uid || root.child('rooms').child($code).child('meta').child('owner').val() === auth.uid)",
+        ".validate": "$code.matches(/^[0-9]{6}$/)",
+        "enemies": {
+          "$id": {
+            ".validate": "newData.hasChildren(['name', 'emoji', 'roll'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 16"
+            },
+            "emoji": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 16"
+            },
+            "roll": {
+              ".validate": "newData.isNumber() && newData.val() >= -20 && newData.val() <= 99"
+            },
+            "$other": {
+              ".validate": "false"
+            }
+          }
+        },
+        "$other": {
+          ".validate": "false"
+        }
+      }
     }
   }
 }

@@ -107,6 +107,10 @@
   .iconbtn{min-height:36px;min-width:36px;padding:4px 8px;font-size:15px;border-radius:10px;background:#120e1a}
   .hide{display:none!important}
   .linkbox{word-break:break-all;font-size:13px;color:var(--muted);margin-top:6px}
+  .banner.alert{background:var(--red);color:#fff;animation:pulse 1s ease-in-out 3}
+  .hiddenrow{border:1px dashed var(--line);background:transparent;opacity:.85}
+  label.check{display:flex;align-items:center;gap:10px;color:var(--text);font-size:15px;margin:12px 0 0}
+  label.check input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--gold)}
   #toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%) translateY(20px);background:#000c;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:all .25s;max-width:90vw;text-align:center;z-index:10}
   #toast.on{opacity:1;transform:translateX(-50%)}
   .item .tag{white-space:nowrap}
@@ -220,6 +224,7 @@
   </div>
   <div class="banner warn" data-offline></div>
   <div class="banner turn" id="pTurn">⚔️ It's your turn!</div>
+  <div class="banner alert" id="pNew">⚠️ New enemies have joined the fight!</div>
   <div class="banner ask" id="pAsk">🎲 The DM wants your initiative roll</div>
 
   <div class="card">
@@ -269,6 +274,7 @@
   <div class="card">
     <div class="card-head"><h2>Initiative</h2><span id="dRound" class="round"></span></div>
     <div class="list" id="dInit"></div>
+    <div id="dHidden"></div>
     <div class="actions">
       <button id="dPrev">◀ Back</button>
       <button class="btn-gold" id="dTurn">Next turn ▶</button>
@@ -288,7 +294,8 @@
       <input id="eRoll" type="number" inputmode="numeric" placeholder="Init 🎲">
       <input id="eCount" type="number" inputmode="numeric" min="1" max="20" value="1" style="flex:0 0 70px" title="How many">
     </div>
-    <div class="muted" style="font-size:12px;margin-top:6px">Leave <b>Init</b> blank and the app rolls d20 + bonus for each enemy separately. Type a number to give them all that roll.</div>
+    <label class="check"><input type="checkbox" id="eHidden"> 🫥 Hidden: keep them secret until I reveal them</label>
+    <div class="muted" style="font-size:12px;margin-top:6px">Leave <b>Init</b> blank and the app rolls d20 + bonus for each enemy separately. Type a number to give them all that roll. You can add enemies at any time, including mid-combat.</div>
     <button class="btn-gold btn-big" id="eAdd">Add to initiative</button>
   </div>
 
@@ -433,7 +440,7 @@ async function ensureAuth() {
 const S = {
   code: null, profile: null, meta: undefined, member: undefined, room: null,
   seenMeta: false, seenMember: false, lastStatus: null, unsubs: [], roomUnsub: null,
-  connected: false, orderWriting: false, wasMyTurn: false, wasTop: false, askShown: false,
+  connected: false, orderWriting: false, secrets: null, secretUnsub: null, knownEnemies: null, newTimer: null, wasMyTurn: false, wasTop: false, askShown: false,
 };
 const base = () => 'rooms/' + S.code;
 const R = () => S.room || {};
@@ -496,7 +503,7 @@ function startWatching() {
   const b = base(), uid = meUid();
   S.unsubs.push(B.watch(b + '/meta', v => {
     S.meta = v; if (v) S.seenMeta = true;
-    maybeWatchRoom(); route();
+    maybeWatchRoom(); maybeWatchSecrets(); route();
   }, e => console.warn('meta', e)));
   S.unsubs.push(B.watch(b + '/members/' + uid, v => {
     if (v) { S.seenMember = true; S.lastStatus = v.status; }
@@ -517,9 +524,18 @@ function maybeWatchRoom() {
     S.roomUnsub = B.watch(base(), v => { S.room = v; afterRoomChange(); }, () => { S.roomUnsub = null; S.room = null; route(); });
   } else if (!can && S.roomUnsub) { S.roomUnsub(); S.roomUnsub = null; S.room = null; }
 }
+function maybeWatchSecrets() {
+  const can = isDM() && S.code;
+  if (can && !S.secretUnsub) {
+    S.secretUnsub = B.watch('secrets/' + S.code + '/enemies', v => { S.secrets = v || {}; if (isDM()) route(); },
+      () => { S.secretUnsub = null; S.secrets = null; });
+  } else if (!can && S.secretUnsub) { try { S.secretUnsub(); } catch {} S.secretUnsub = null; S.secrets = null; }
+}
 function stopWatching() {
   S.unsubs.forEach(u => { try { u(); } catch {} });
   S.unsubs = [];
+  if (S.secretUnsub) { try { S.secretUnsub(); } catch {} S.secretUnsub = null; S.secrets = null; }
+  S.knownEnemies = null;
   if (S.roomUnsub) { try { S.roomUnsub(); } catch {} S.roomUnsub = null; }
 }
 function leaveRoom(msg) {
@@ -553,6 +569,7 @@ function route() {
   keepAwake();
 }
 function afterRoomChange() {
+  maybeWatchSecrets();
   if (isDM() && S.meta.phase === 'game') syncOrder();
   route();
 }
@@ -691,6 +708,12 @@ function renderPlayer() {
   $('#pTurn').classList.toggle('on', myTurn);
   if (myTurn && !S.wasMyTurn) buzz([200, 100, 200]);
   S.wasMyTurn = myTurn;
+  const enemyIds = Object.keys(I.enemies || {});
+  if (S.knownEnemies && I.active && enemyIds.some(id => !S.knownEnemies.has(id))) {
+    $('#pNew').classList.add('on'); buzz([80, 60, 80, 60, 200]);
+    clearTimeout(S.newTimer); S.newTimer = setTimeout(() => $('#pNew').classList.remove('on'), 5000);
+  }
+  S.knownEnemies = new Set(enemyIds);
   const ask = !!I.rollcall && typeof myRoll !== 'number';
   if (ask && !S.askShown) buzz(150);
   S.askShown = ask;
@@ -718,6 +741,7 @@ function renderDM() {
   renderQueueList($('#dQueue'));
   $('#dRound').textContent = I.active ? 'Round ' + (I.round || 1) : (I.rollcall ? 'Waiting for rolls…' : '');
   renderInitList($('#dInit'), { dm: true });
+  renderHidden();
   const list = initList();
   $('#dStart').classList.toggle('hide', !!I.active);
   $('#dEnd').classList.toggle('hide', !I.active && !list.length);
@@ -739,15 +763,56 @@ function renderDM() {
   renderOwnerCard(); renderLock(); renderConn();
 }
 
+function hiddenList() { return Object.entries(S.secrets || {}).map(([key, e]) => ({ key, ...e })).sort((a, b) => b.roll - a.roll); }
+function renderHidden() {
+  const box = $('#dHidden'); box.replaceChildren();
+  const list = hiddenList();
+  if (!list.length) return;
+  box.append(h('div', { class: 'card-head', style: 'margin:16px 0 6px' },
+    h('h2', {}, '🫥 Hidden (' + list.length + ')'),
+    h('button', { class: 'btn-small btn-gold', onclick: () => reveal(list) }, 'Reveal all')));
+  box.append(h('div', { class: 'muted', style: 'font-size:12px;margin-bottom:6px' }, 'Players can\u2019t see these, and they don\u2019t take turns until you reveal them.'));
+  const l = h('div', { class: 'list' });
+  list.forEach(e => l.append(h('div', { class: 'item hiddenrow' },
+    avatar({ type: 'emoji', emoji: e.emoji }, 36, true), h('div', { class: 'name' }, e.name),
+    h('div', { class: 'roll' }, String(e.roll)),
+    h('button', { class: 'btn-small btn-gold', onclick: () => reveal([e]) }, 'Reveal'),
+    h('button', { class: 'iconbtn', title: 'Remove', onclick: () => WR({ ['secrets/' + S.code + '/enemies/' + e.key]: null }) }, '✕'))));
+  box.append(l);
+}
+
 /* =========================================================
    ACTIONS
    ========================================================= */
+const WR = upd => B.update('', upd).catch(e => { toast(errText(e)); throw e; });
+function reveal(list) {
+  if (!list.length) return;
+  const upd = {};
+  list.forEach(e => {
+    upd['rooms/' + S.code + '/init/enemies/' + e.key] = { name: e.name, emoji: e.emoji, roll: e.roll };
+    upd['secrets/' + S.code + '/enemies/' + e.key] = null;
+  });
+  WR(upd).then(() => toast(list.length === 1 ? list[0].name + ' joins at initiative ' + list[0].roll : list.length + ' enemies join the fight'));
+}
+// "Goblin" x2 when Goblin 1-2 already exist -> Goblin 3, Goblin 4
+function enemyNames(name, count) {
+  const all = [...Object.values((R().init || {}).enemies || {}), ...Object.values(S.secrets || {})].map(e => e.name);
+  const stem = name.slice(0, 13);
+  let max = 0;
+  for (const n of all) {
+    if (n === name || n === stem) max = Math.max(max, 1);
+    const m = n.match(/^(.*) (\d+)$/);
+    if (m && m[1] === stem) max = Math.max(max, +m[2]);
+  }
+  if (count === 1 && max === 0) return [name];
+  return [...Array(count)].map((_, i) => stem + ' ' + (max + i + 1));
+}
 // owner
 function setDM(uid) { W({ 'meta/dm': uid || null }); }
 async function closeRoom() {
   const code = S.code, uid = meUid();
   stopWatching();
-  try { await B.update('', { ['rooms/' + code]: null, ['ownerRooms/' + uid + '/' + code]: null }); } catch (e) { toast(errText(e)); }
+  try { await B.update('', { ['rooms/' + code]: null, ['secrets/' + code]: null, ['ownerRooms/' + uid + '/' + code]: null }); } catch (e) { toast(errText(e)); }
   leaveRoom('Room closed.');
 }
 // owner or DM
@@ -809,7 +874,7 @@ function dmStart() {
 function dmEnd() {
   const upd = { init: { active: false, round: 0, rollcall: false } };
   Object.keys(R().rolls || {}).forEach(u => { upd['rolls/' + u] = null; });
-  W(upd);
+  W(upd).then(() => B.remove('secrets/' + S.code + '/enemies')).catch(() => {});
 }
 function dmRemoveEntry(e) {
   const I = R().init || {}, L = initList(), upd = {};
@@ -902,7 +967,7 @@ async function createRoom(profile) {
       if (typeof t === 'number' && Date.now() - t < 2 * 86400000) continue;
       const m = await B.get('rooms/' + c + '/meta').catch(() => null);
       const upd = { ['ownerRooms/' + uid + '/' + c]: null };
-      if (m && m.owner === uid) upd['rooms/' + c] = null;
+      if (m && m.owner === uid) { upd['rooms/' + c] = null; upd['secrets/' + c] = null; }
       await B.update('', upd).catch(() => {});
     }
   } catch {}
@@ -1032,14 +1097,18 @@ $('#eAdd').onclick = () => {
   const d20s = [...Array(20)].map((_, i) => i + 1);
   for (let i = d20s.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d20s[i], d20s[j]] = [d20s[j], d20s[i]]; }
   const emoji = $('#eEmoji').value, upd = {}, rolled = [];
+  const hidden = $('#eHidden').checked;
+  const names = enemyNames(name, count);
+  const where = hidden ? 'secrets/' + S.code + '/enemies/' : 'rooms/' + S.code + '/init/enemies/';
   for (let i = 1; i <= count; i++) {
     const roll = fixed !== null ? fixed : Math.max(-20, Math.min(99, d20s[i - 1] + bonus));
     rolled.push(roll);
-    upd['init/enemies/' + randKey() + i] = { name: count > 1 ? name.slice(0, 13) + ' ' + i : name, emoji, roll };
+    upd[where + randKey() + i] = { name: names[i - 1], emoji, roll };
   }
-  if (fixed === null) toast('Rolled ' + rolled.join(', '));
-  $('#eName').value = ''; $('#eRoll').value = ''; $('#eCount').value = 1;
-  W(upd);
+  const what = hidden ? 'Hidden: ' : '';
+  toast(what + (fixed === null ? 'rolled ' + rolled.join(', ') : names.length + ' added at ' + fixed));
+  $('#eName').value = ''; $('#eRoll').value = ''; $('#eCount').value = 1; $('#eHidden').checked = false;
+  WR(upd);
 };
 
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
