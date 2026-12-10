@@ -793,6 +793,47 @@ label.check input {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
   cursor: pointer;
 }
+/* the DM's pinned bars, together: questions on top, then Now/Next */
+.topbars {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0;
+}
+.topbars > .nowbar {
+  position: static;
+  margin: 0;
+}
+/* someone's hand is up and the question queue is off screen */
+.qbar {
+  border-color: var(--blue);
+}
+.qbar .btn-small {
+  flex: 0 0 auto;
+}
+.qbar.ping {
+  animation: qping 1.1s ease-out 2;
+}
+@keyframes qping {
+  from {
+    box-shadow:
+      0 0 0 0 rgba(91, 141, 239, 0.75),
+      0 6px 18px rgba(0, 0, 0, 0.45);
+  }
+  to {
+    box-shadow:
+      0 0 0 14px rgba(91, 141, 239, 0),
+      0 6px 18px rgba(0, 0, 0, 0.45);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qbar.ping {
+    animation: none;
+  }
+}
 .nowbar .nowround {
   flex: 0 0 auto;
   color: var(--gold2);

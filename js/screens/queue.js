@@ -3,6 +3,7 @@ import { B } from "../core/backend.js";
 import { W, quiet } from "../core/db.js";
 import { $, avatar, closeSheet, h, openSheet } from "../core/dom.js";
 import { R, meUid, prof, queue } from "../core/state.js";
+import { U } from "../core/undo.js";
 
 export function renderQueueList(container) {
   container.replaceChildren();
@@ -48,6 +49,12 @@ export function renderQueueList(container) {
     container.append(row);
   });
 }
+
+// the DM's "Done, next": the person speaking is done (from the queue card or the question bar)
+export const nextQuestion = U("Next question", () => {
+  const q = queue();
+  if (q.length) W({ ["hands/" + q[0]]: null, ["qtype/" + q[0]]: null });
+});
 
 /* ---------- question types ---------- */
 export const QTYPES = {

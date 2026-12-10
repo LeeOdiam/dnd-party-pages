@@ -64,7 +64,7 @@ import {
   renderPicker,
   setJoinStatus,
 } from "./screens/profile.js";
-import { askQuestion } from "./screens/queue.js";
+import { askQuestion, nextQuestion } from "./screens/queue.js";
 import { route, showWait } from "./screens/router.js";
 import { listOrder, setListOrder } from "./screens/turn-view.js";
 import { SYSTEM_ORDER, systems } from "./systems/index.js";
@@ -338,10 +338,7 @@ $("#pRollInput").addEventListener("keydown", (e) => {
   if (e.key === "Enter") $("#pRollBtn").click();
 });
 
-$("#dNext").onclick = U("Next question", () => {
-  const q = queue();
-  if (q.length) W({ ["hands/" + q[0]]: null, ["qtype/" + q[0]]: null });
-});
+$("#dNext").onclick = nextQuestion;
 
 $("#dClear").onclick = (e) => {
   const q = queue();
