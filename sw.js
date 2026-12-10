@@ -2,11 +2,14 @@
    - Saves the app on the phone so it opens fast and works on a patchy connection.
    - index.html, config.js and the app code (js/, css/) are fetched fresh when online,
      so changes arrive straight away. The cached copies are used when offline.
+     "Fresh" means asking the server every time (cache: "no-cache": a quick "not changed" when it
+     hasn't). A plain fetch() would take the browser's own cached copy, which GitHub Pages lets it
+     keep for 10 minutes and `make serve` for hours, so a reload kept running the old code.
    - If you change any other file (icons, firebase.js), bump VERSION so phones fetch the new copy.
    - If you add a new file under js/, add it to APP_FILES too (so it works offline).
    - The monster lists (bestiary/) are big and only the DM needs them: they're saved the first time
      they're used, not at install, and refreshed like the app code. */
-const VERSION = "pq-fb-v11";
+const VERSION = "pq-fb-v12";
 const APP_FILES = [
   "./js/combat/abilities.js",
   "./js/combat/bestiary.js",
@@ -86,7 +89,10 @@ self.addEventListener("install", (e) => {
   e.waitUntil(
     caches
       .open(VERSION)
-      .then((c) => c.addAll(FILES))
+      // "reload": straight from the server, not an old copy the browser kept
+      .then((c) =>
+        c.addAll(FILES.map((f) => new Request(f, { cache: "reload" }))),
+      )
       .then(() => self.skipWaiting()),
   );
 });
@@ -113,7 +119,7 @@ self.addEventListener("fetch", (e) => {
   if (fresh) {
     const key = req.mode === "navigate" ? "./index.html" : req;
     e.respondWith(
-      fetch(req)
+      fetch(req, { cache: "no-cache" })
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
