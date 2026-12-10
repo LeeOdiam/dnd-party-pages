@@ -1,10 +1,10 @@
-/* The Now/Next bar: pinned under the top bar while combat is on, so everyone can see whose turn it
-   is (and who's next) without scrolling. The DM's copy has the Next button too.
-   Tapping the bar scrolls to the turn list. */
+/* The Now/Next bar: pinned to the top of the screen during combat, so everyone can see whose turn it
+   is (and who's next) when the current turn's row has scrolled out of view. It hides while that row
+   is on screen. Tapping the bar scrolls to the current turn's row. */
 import { initList } from "../combat/order.js";
 import { picking } from "../combat/styles/fastslow.js";
 import { style } from "../combat/styles/index.js";
-import { $, avatar, h } from "../core/dom.js";
+import { $, avatar, currentScreen, h } from "../core/dom.js";
 import { R, S, meUid, prof } from "../core/state.js";
 import { nowAndNext } from "./turn-view.js";
 import { gm } from "../systems/index.js";
@@ -65,40 +65,83 @@ export function renderNowBar(dm) {
         h("span", {}, who(next).name),
       );
   }
-  const show = !!main && (I.active || st.rounds === false);
-  bar.classList.toggle("hide", !show);
-  document.body.classList.toggle("has-nowbar", show);
-  if (!show) return;
-  const parts = [main, sub];
-  if (dm) {
-    // same action, label and state as the Next button under the list
-    const t = $("#dTurn");
-    parts.push(
-      h(
-        "button",
-        {
-          class: "btn-gold btn-small",
-          disabled: t.disabled,
-          onclick: (ev) => {
-            ev.stopPropagation();
-            t.click();
-          },
-        },
-        t.textContent,
-      ),
-    );
+  const s = state[dm];
+  s.show = !!main && (I.active || st.rounds === false);
+  if (s.show) {
+    const parts = [main, sub];
+    if (st.rounds !== false && I.round && !picking())
+      parts.unshift(h("span", { class: "nowround" }, "R" + I.round));
+    bar.replaceChildren(...parts.filter(Boolean));
+    bar.onclick = () =>
+      (currentRow(dm) || $(dm ? "#dInit" : "#pInit")).scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
   }
-  if (st.rounds !== false && I.round && !picking())
-    parts.unshift(h("span", { class: "nowround" }, "R" + I.round));
-  bar.replaceChildren(...parts.filter(Boolean));
+  listen();
+  checkRow(dm);
+}
+// per screen (DM / player): whether the bar has something to say, whether the current row is on screen
+const state = {
+  true: { show: false, inView: false },
+  false: { show: false, inView: false },
+};
+let barH = 64, // the bar's height with its margins (0 while it's hidden, so remembered)
+  listening = false,
+  queued = false;
+
+const currentRow = (dm) =>
+  $((dm ? "#dInit" : "#pInit") + " .init-item.current");
+
+function apply(dm) {
+  const s = state[dm],
+    bar = $(dm ? "#dNowBar" : "#pNowBar"),
+    on = s.show && !s.inView;
+  bar.classList.toggle("hide", !on);
+  document.body.classList.toggle("has-nowbar", on);
+  if (!on) return;
+  barH = bar.offsetHeight + 12;
   // top-down turn buttons stick just under this bar
   document.documentElement.style.setProperty(
     "--nowbar-h",
     bar.offsetHeight + 8 + "px",
   );
-  bar.onclick = () =>
-    $(dm ? "#dInit" : "#pInit").scrollIntoView({
-      behavior: "smooth",
-      block: "center",
+}
+
+/* Hide the bar once the current row is on screen, with room above it for the bar; bring it back once
+   the row has gone off screen or under the pinned turn buttons. In between, leave it: showing or hiding
+   the bar can move the page by the bar's height, and this gap stops it flickering. */
+function checkRow(dm) {
+  const s = state[dm],
+    row = s.show && currentRow(dm);
+  if (!row) s.inView = false;
+  else {
+    const r = row.getBoundingClientRect(),
+      tb = $(dm ? "#dTurnBar" : "#pTurnBar"),
+      t = tb.getBoundingClientRect(),
+      top = tb.classList.contains("dock-top") ? Math.max(0, t.bottom) : 0,
+      bottom = tb.classList.contains("dock-bottom")
+        ? Math.min(window.innerHeight, t.top)
+        : window.innerHeight;
+    if (r.top >= Math.max(top, barH) && r.bottom <= bottom) s.inView = true;
+    else if (r.bottom <= top || r.top >= bottom) s.inView = false;
+  }
+  apply(dm);
+}
+
+// check again as the page scrolls (once per frame at most)
+function listen() {
+  if (listening) return;
+  listening = true;
+  const later = () => {
+    if (queued) return;
+    queued = true;
+    window.requestAnimationFrame(() => {
+      queued = false;
+      if (currentScreen === "dm" || currentScreen === "player")
+        checkRow(currentScreen === "dm");
     });
+  };
+  window.addEventListener("scroll", later, { passive: true });
+  window.addEventListener("resize", later);
 }

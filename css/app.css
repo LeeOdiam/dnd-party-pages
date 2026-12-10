@@ -777,7 +777,7 @@ label.check input {
 }
 
 /* ---------- keeping the current turn in view ---------- */
-/* pinned under the top bar while combat is on */
+/* pinned to the top while combat is on and the current turn's row is off screen */
 .nowbar {
   position: sticky;
   top: 0;
@@ -822,10 +822,6 @@ label.check input {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.nowbar button {
-  flex: 0 0 auto;
-  white-space: nowrap;
 }
 /* where the next round starts in the turn list */
 .round-line {
