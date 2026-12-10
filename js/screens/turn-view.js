@@ -3,8 +3,9 @@
    - "bottom up" (the default) shows it reversed, so the current turn sits at the bottom, by the buttons
    - "top down" puts the current turn and the buttons at the top
    The choice is per phone (localStorage), not per room. */
-import { $ } from "../core/dom.js";
+import { $, toast } from "../core/dom.js";
 import { store } from "../core/util.js";
+import { route } from "./router.js";
 
 export const listOrder = () =>
   store.get("pq.listOrder", "up") === "down" ? "down" : "up";
@@ -51,4 +52,19 @@ export function placeControls(listId, controlsId, pinned) {
   if (!down && list.nextElementSibling !== ctl) list.after(ctl);
   ctl.classList.toggle("dock-top", !!pinned && down);
   ctl.classList.toggle("dock-bottom", !!pinned && !down);
+}
+
+// ⇅ on either screen: current turn at the bottom (default) or the top, on this phone
+export function wireListOrder() {
+  document.querySelectorAll("[data-flip]").forEach((b) => {
+    b.onclick = () => {
+      setListOrder(listOrder() === "up" ? "down" : "up");
+      toast(
+        listOrder() === "up"
+          ? "Current turn at the bottom"
+          : "Current turn at the top",
+      );
+      route();
+    };
+  });
 }

@@ -1,9 +1,9 @@
 /* Moving through turns, starting and ending combat. */
+import { condInfo, condsOf } from "./conditions.js";
 import { captureFightXP, clearFallen, noteFallen } from "./difficulty.js";
 import { initList } from "./order.js";
 import { entOf } from "./styles/common.js";
 import { rollMode, style } from "./styles/index.js";
-import { condInfo, condsOf } from "../conditions/conditions.js";
 import { W, WR, quiet } from "../core/db.js";
 import { toast } from "../core/dom.js";
 import { logEvent } from "../core/log.js";

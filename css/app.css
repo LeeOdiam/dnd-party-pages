@@ -1114,7 +1114,7 @@ body.has-nowbar .turnbar.dock-top {
   color: #ff8a86;
 }
 
-/* the DM's HP sheet for an enemy (js/combat/enemies.js hpSheet) */
+/* the DM's HP sheet for an enemy (js/combat/enemy-hp.js hpSheet) */
 .hpnow b {
   font-size: 20px;
 }

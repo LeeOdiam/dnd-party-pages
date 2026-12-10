@@ -2,13 +2,19 @@
 import { initList } from "../combat/order.js";
 import { speedOf } from "../combat/styles/common.js";
 import { style } from "../combat/styles/index.js";
+import { W, quiet } from "../core/db.js";
 import { $, $$, avatar, buzz, h, keepRebuild } from "../core/dom.js";
 import { renderLog } from "../core/log.js";
 import { R, S, isOwner, meUid, members, prof, queue } from "../core/state.js";
-import { charStore } from "../rooms/character.js";
+import { cleanRoll } from "../core/util.js";
+import {
+  charStore,
+  openCharacter,
+  rollMyInitiative,
+} from "../rooms/character.js";
 import { renderNowBar } from "./now-bar.js";
 import { renderOwnerCard } from "./owner.js";
-import { renderQueueList } from "./queue.js";
+import { askQuestion, renderQueueList } from "./queue.js";
 import { renderConn } from "./router.js";
 import { renderInitList } from "./turn-list.js";
 import { placeControls } from "./turn-view.js";
@@ -125,4 +131,41 @@ export function renderPlayer() {
   $$("#player [data-log]").forEach(renderLog);
   placeControls("pInit", "pTurnBar");
   renderNowBar(false);
+}
+
+// the player screen's buttons
+export function wirePlayer() {
+  $("#pEditChar").onclick = () => openCharacter(false);
+
+  $("#pNewChar").onclick = () => openCharacter(true);
+
+  $("#handBtn").onclick = askQuestion;
+
+  $("#pRollMe").onclick = rollMyInitiative;
+
+  $("#pBonus").addEventListener("change", () => {
+    charStore.set({
+      ...charStore.get(),
+      bonus: cleanRoll($("#pBonus").value) || 0,
+    });
+  });
+
+  $("#pRollBtn").onclick = () => {
+    const v = cleanRoll($("#pRollInput").value);
+    const rr = style().rollRow;
+    if (v !== null && rr && rr.min && v < rr.min) {
+      $("#pRollNote").textContent = "Enter a number from " + rr.min + " to 99.";
+      return;
+    }
+    if (v === null) {
+      $("#pRollNote").textContent = "Enter a number from -20 to 99.";
+      return;
+    }
+    $("#pRollInput").value = "";
+    W({ ["rolls/" + meUid()]: v }).catch(quiet);
+  };
+
+  $("#pRollInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") $("#pRollBtn").click();
+  });
 }

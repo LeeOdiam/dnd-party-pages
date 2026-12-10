@@ -1,9 +1,15 @@
 /* Home screen and the My rooms list. */
 import { B, authReady } from "../core/backend.js";
 import { quiet } from "../core/db.js";
-import { $, avatar, errText, h, show } from "../core/dom.js";
+import { $, $$, avatar, errText, h, show } from "../core/dom.js";
 import { S, app } from "../core/state.js";
-import { renderOwnerLine } from "../rooms/accounts.js";
+import {
+  checkAdminAndContinue,
+  closeHosts,
+  renderOwnerLine,
+  resetLoginScreen,
+  setLoginMode,
+} from "../rooms/accounts.js";
 import { enterRoom, stopWatching } from "../rooms/room.js";
 import { openProfile, setJoinStatus } from "./profile.js";
 import { showWait } from "./router.js";
@@ -145,4 +151,68 @@ export function showHome(msg) {
   renderOwnerLine();
   renderMyRooms();
   show(B ? "home" : "setup");
+}
+
+// the home screen's buttons (wired once, at startup)
+export function wireHome() {
+  $$("[data-home]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        closeHosts();
+        showHome();
+      }),
+  );
+
+  $("#btnJoin").onclick = () => openProfile("join");
+
+  $("#btnHost").onclick = async () => {
+    await authReady;
+    resetLoginScreen();
+    setLoginMode(false);
+    if (app.user && !app.user.anon) {
+      show("login");
+      checkAdminAndContinue();
+      return;
+    }
+    show("login");
+  };
+
+  installHelp();
+}
+
+// "Install" on the home screen: the browser's own prompt where it has one, otherwise how to do it
+function installHelp() {
+  const standalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    navigator.standalone === true;
+  if (standalone) return;
+  const btn = $("#btnInstall"),
+    tip = $("#installTip");
+  let deferred = null;
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferred = e;
+    btn.classList.remove("hide");
+    tip.classList.add("hide");
+  });
+  btn.onclick = async () => {
+    if (!deferred) return;
+    deferred.prompt();
+    try {
+      await deferred.userChoice;
+    } catch {}
+    deferred = null;
+    btn.classList.add("hide");
+  };
+  window.addEventListener("appinstalled", () => {
+    btn.classList.add("hide");
+    tip.classList.add("hide");
+  });
+  const ios =
+    /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  tip.textContent = ios
+    ? "To install: tap the Share button in Safari, then “Add to Home Screen”."
+    : "Tip: use your browser’s menu → “Add to Home Screen” to install it like an app.";
+  tip.classList.remove("hide");
 }

@@ -5,3 +5,4 @@ tools/node_modules/
 .venv/
 .pytest_cache/
 tools/bestiary/.src/
+.idea/

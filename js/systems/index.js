@@ -28,7 +28,7 @@
                                immune, resistant half, vulnerable double) or "flat" (Pathfinder: weakness +, resistance −)
        damageTypeList          (optional) the damage types offered in the DM's HP sheet
        enemyHP: {              (optional) extra commands in the DM's enemy HP sheet
-         help(hp)              text added to the prompt
+         help(hp)              text under the sheet's command box
          parse(t, hp)          null to fall through, or { cur, note, dmg } / { save, msg }
          panel(hp, run, amount) (optional) the game's own controls in the DM's HP sheet: run(command)
                                applies a command, amount() is the number typed in the sheet
@@ -36,16 +36,16 @@
      }
    }
 
-   To add a game: write its file, add it to the list below and to SYSTEM_ORDER,
+   To add a game: write its file in games/, add it to the list below and to SYSTEM_ORDER,
    and add its id to meta/system in database.rules.json. */
 import { S } from "../core/state.js";
-import { coc7 } from "./coc7.js";
-import { cosmere } from "./cosmere.js";
-import { cpred } from "./cpred.js";
-import { daggerheart } from "./daggerheart.js";
-import { dnd5e } from "./dnd5e.js";
-import { pf2e } from "./pf2e.js";
-import { vtm5 } from "./vtm5.js";
+import { coc7 } from "./games/coc7.js";
+import { cosmere } from "./games/cosmere.js";
+import { cpred } from "./games/cpred.js";
+import { daggerheart } from "./games/daggerheart.js";
+import { dnd5e } from "./games/dnd5e.js";
+import { pf2e } from "./games/pf2e.js";
+import { vtm5 } from "./games/vtm5.js";
 
 // built on first use, so the game files can import from this one without a loading-order problem
 let ALL = null;

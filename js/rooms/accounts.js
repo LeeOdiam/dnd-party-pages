@@ -365,3 +365,79 @@ export function renderHosts() {
     ),
   );
 }
+
+// the sign-in screen and the host accounts screen
+export function wireAccounts() {
+  $("#btnHosts").onclick = () => openHosts();
+
+  $("#btnInvite").onclick = () => createInvite();
+
+  $("#btnLoginMode").onclick = () => setLoginMode(!signUpMode);
+
+  $("#btnRedeem").onclick = () => redeemInvite();
+
+  $("#inviteCode").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") redeemInvite();
+  });
+
+  $("#btnSignOut2").onclick = async () => {
+    await B.signOut();
+    resetLoginScreen();
+    setLoginMode(false);
+  };
+
+  $("#btnForgot").onclick = async () => {
+    const st = $("#loginStatus");
+    st.classList.remove("err");
+    const email = $("#loginEmail").value.trim();
+    if (!email) {
+      st.textContent = "Type your email above, then tap Forgot password.";
+      st.classList.add("err");
+      return;
+    }
+    try {
+      await B.resetPassword(email);
+      st.textContent =
+        "If that email has an account, a reset link is on its way.";
+    } catch (e) {
+      st.textContent = errText(e);
+      st.classList.add("err");
+    }
+  };
+
+  $("#btnLogin").onclick = async () => {
+    const st = $("#loginStatus");
+    st.classList.remove("err");
+    const email = $("#loginEmail").value.trim(),
+      pw = $("#loginPw").value;
+    if (app.user && !app.user.anon) {
+      st.textContent = "Checking…";
+      return checkAdminAndContinue();
+    }
+    if (!email || !pw) {
+      st.textContent = "Enter your email and password.";
+      st.classList.add("err");
+      return;
+    }
+    st.textContent = signUpMode ? "Creating your account…" : "Signing in…";
+    try {
+      if (signUpMode) await B.signUpEmail(email, pw);
+      else await B.signInEmail(email, pw);
+      app.user = B.current() || app.user;
+      $("#loginPw").value = "";
+      await checkAdminAndContinue();
+    } catch (e) {
+      st.textContent = errText(e);
+      st.classList.add("err");
+    }
+  };
+
+  $("#copyUid").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($("#myUid").value);
+      toast("Copied");
+    } catch {
+      $("#myUid").select();
+    }
+  };
+}

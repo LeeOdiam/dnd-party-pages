@@ -1,5 +1,5 @@
 /* Small UI pieces shared by the game panels (counters, boxes, amount input). */
-import { condsOf } from "../conditions/conditions.js";
+import { condsOf } from "../combat/conditions.js";
 import { W, quiet } from "../core/db.js";
 import { h, toast } from "../core/dom.js";
 import { phpOf } from "../core/state.js";

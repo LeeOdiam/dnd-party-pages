@@ -1,11 +1,11 @@
 /* Cosmere RPG: health, focus, injuries. */
-import { condsOf } from "../conditions/conditions.js";
-import { W, quiet } from "../core/db.js";
-import { h, toast } from "../core/dom.js";
-import { logEvent } from "../core/log.js";
-import { deathOf, phpOf, prof } from "../core/state.js";
-import { randKey, rollDie } from "../core/util.js";
-import { hpObj, setLife } from "./hp.js";
+import { condsOf } from "../../combat/conditions.js";
+import { W, quiet } from "../../core/db.js";
+import { h, toast } from "../../core/dom.js";
+import { logEvent } from "../../core/log.js";
+import { deathOf, phpOf, prof } from "../../core/state.js";
+import { randKey, rollDie } from "../../core/util.js";
+import { hpObj, setLife } from "../hp.js";
 import {
   deadBox,
   downText,
@@ -13,9 +13,9 @@ import {
   hpSummary,
   lifeLabel,
   standardPanel,
-} from "./life.js";
-import { C, stat } from "./stats.js";
-import { addCond, amountRow, counter, hpLine, removeCond } from "./widgets.js";
+} from "../life.js";
+import { C, stat } from "../stats.js";
+import { addCond, amountRow, counter, hpLine, removeCond } from "../widgets.js";
 
 /* ---------- Cosmere: health, focus, injuries ---------- */
 export const INJURY = (r) =>

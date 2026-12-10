@@ -10,7 +10,8 @@ import {
   saveRef,
   searchBestiary,
 } from "./bestiary.js";
-import { enemyNames, lookUpd, rollHP } from "./enemies.js";
+import { enemyNames, rollHP } from "./enemies.js";
+import { lookUpd } from "./enemy-hp.js";
 import { style } from "./styles/index.js";
 import { WR, quiet } from "../core/db.js";
 import { closeSheet, h, openSheet, refreshSheet, toast } from "../core/dom.js";

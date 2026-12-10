@@ -466,7 +466,7 @@ export function pick(data, e) {
   $("#eCount").select();
 }
 
-/* Extras for the enemy group being added (main.js, "Add to initiative"): the monster's id, and
+/* Extras for the enemy group being added (wireAddEnemy in enemies.js, "Add to initiative"): the monster's id, and
    Daggerheart damage thresholds. Only while the HP box still holds what the pick put there,
    so a typed-over form doesn't inherit a monster's numbers. */
 export function pickedExtras() {

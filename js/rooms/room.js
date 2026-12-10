@@ -1,7 +1,7 @@
 /* Creating, entering, watching and leaving a room. */
 import { B, ensureAuth } from "../core/backend.js";
 import { quiet } from "../core/db.js";
-import { $, closeSheet, toast } from "../core/dom.js";
+import { $, $$, closeSheet, confirmTap, joinLink, toast } from "../core/dom.js";
 import { logEvent } from "../core/log.js";
 import { clearPlayerData } from "../core/schema.js";
 import { S, app, base, isDM, isOwner, meUid, prof } from "../core/state.js";
@@ -294,4 +294,44 @@ export async function createRoom(profile) {
   $("#roomName").value = "";
   await B.set("ownerRooms/" + uid + "/" + code, B.TS).catch(quiet);
   await enterRoom(code, profile);
+}
+
+// buttons on any screen inside a room: leave, share
+export function wireRoom() {
+  $("#waitCancel").onclick = () => exitRoom();
+
+  $$("[data-leave]").forEach((b) => (b.onclick = () => exitRoom()));
+
+  $$("[data-leavecampaign]").forEach(
+    (b) =>
+      (b.onclick = (e) =>
+        confirmTap(
+          e.currentTarget,
+          "Tap again: remove my character",
+          leaveVoluntarily,
+        )),
+  );
+
+  $$("[data-share]").forEach(
+    (b) =>
+      (b.onclick = async () => {
+        const code = S.code,
+          link = joinLink(code),
+          text = "Join my game on Party Queue. Room code: " + code;
+        try {
+          if (navigator.share) {
+            await navigator.share({ title: "Party Queue", text, url: link });
+            return;
+          }
+        } catch {
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(text + "\n" + link);
+          toast("Link copied");
+        } catch {
+          toast(link);
+        }
+      }),
+  );
 }

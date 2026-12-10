@@ -117,3 +117,10 @@ export function renderLobby() {
   renderLock();
   renderConn();
 }
+
+// the lobby's buttons
+export function wireLobby() {
+  $("#lStart").onclick = () => {
+    if (S.meta.dm) W({ "meta/phase": "game" });
+  };
+}

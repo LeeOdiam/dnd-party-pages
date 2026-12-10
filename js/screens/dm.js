@@ -1,12 +1,24 @@
 /* The DM screen. */
 import { watchTurns } from "../combat/abilities.js";
-import { bestiaryReady, lookupGame } from "../combat/bestiary.js";
+import {
+  bestiaryReady,
+  lookupGame,
+  myMonstersSheet,
+} from "../combat/bestiary.js";
+import { condChips } from "../combat/conditions.js";
 import { renderDifficulty, renderXPBanner } from "../combat/difficulty.js";
-import { enemyLookOn, renderHidden } from "../combat/enemies.js";
+import { encounterSheet } from "../combat/encounters.js";
+import { addLair, renderHidden } from "../combat/enemies.js";
+import { enemyLookOn, toggleEnemyLook } from "../combat/enemy-hp.js";
 import { initList } from "../combat/order.js";
-import { remindersOn, renderReminders } from "../combat/reminders.js";
+import {
+  remindersOn,
+  remindersSheet,
+  renderReminders,
+} from "../combat/reminders.js";
 import { style } from "../combat/styles/index.js";
-import { condChips } from "../conditions/conditions.js";
+import { dmEnd, dmNext, dmPrev, dmStart } from "../combat/turns.js";
+import { W, quiet } from "../core/db.js";
 import {
   $,
   $$,
@@ -15,14 +27,24 @@ import {
   currentScreen,
   h,
   openSheet,
+  toast,
 } from "../core/dom.js";
 import { renderLog } from "../core/log.js";
-import { R, S, inUids, isOwner, meUid, prof, queue } from "../core/state.js";
-import { renderUndo } from "../core/undo.js";
+import {
+  R,
+  S,
+  app,
+  inUids,
+  isOwner,
+  meUid,
+  prof,
+  queue,
+} from "../core/state.js";
+import { doUndo, renderUndo } from "../core/undo.js";
 import { kick } from "../rooms/admin.js";
 import { renderNowBar } from "./now-bar.js";
 import { renderLock, renderOwnerCard, renderPendingCards } from "./owner.js";
-import { renderQueueList } from "./queue.js";
+import { clearQuestions, nextQuestion, renderQueueList } from "./queue.js";
 import { renderConn } from "./router.js";
 import { renderInitList } from "./turn-list.js";
 import { placeControls } from "./turn-view.js";
@@ -169,4 +191,55 @@ export function renderDM() {
   // keep the current turn and the buttons together, and pin the Now/Next bar
   placeControls("dInit", "dTurnBar", true);
   renderNowBar(true);
+}
+
+// whether players see each other's HP
+function togglePartyHP() {
+  return W({ "settings/partyHP": (R().settings || {}).partyHP ? null : true })
+    .then(() =>
+      toast(
+        (R().settings || {}).partyHP
+          ? "Players can now see each other\u2019s HP"
+          : "Player HP is hidden from the party",
+      ),
+    )
+    .catch(quiet);
+}
+
+// the DM screen's buttons (the add-enemy form: wireAddEnemy in combat/enemies.js)
+export function wireDM() {
+  $("#dUndoBtn").onclick = doUndo;
+
+  $("#dEnc").onclick = () => openSheet("Encounters", encounterSheet);
+
+  $("#dNext").onclick = nextQuestion;
+
+  $("#dReorder").onclick = () => {
+    app.reordering = !app.reordering;
+    $("#dReorder").textContent = app.reordering ? "✓ Done" : "↕ Reorder";
+    $("#dReorder").classList.toggle("btn-gold", app.reordering);
+    $("#dReorderTip").classList.toggle("hide", !app.reordering);
+    renderDM();
+  };
+
+  $("#dTurn").onclick = dmNext;
+
+  $("#dPrev").onclick = dmPrev;
+
+  $("#dStart").onclick = dmStart;
+
+  $("#dEnd").onclick = (e) =>
+    confirmTap(e.currentTarget, "Tap again to end", dmEnd);
+
+  $("#dAsk").onclick = () => W({ "init/rollcall": true });
+
+  $("#dMine").onclick = () => openSheet("⭐ My monsters", myMonstersSheet);
+  $("#dNotes").onclick = () => openSheet("⏰ Round reminders", remindersSheet);
+  $("#dLook").onclick = () => toggleEnemyLook();
+
+  $("#dLair").onclick = addLair;
+
+  $("#dPartyHP").onclick = togglePartyHP;
+
+  $("#dClear").onclick = clearQuestions;
 }

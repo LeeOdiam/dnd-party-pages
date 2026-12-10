@@ -157,3 +157,12 @@ export function closeSheet() {
   $("#sheet").classList.remove("on");
   $("#sheetBody").replaceChildren();
 }
+
+// the pop-up sheet: Done, or a tap outside it, closes it
+export function wireSheet() {
+  $("#sheetClose").onclick = closeSheet;
+
+  $("#sheet").addEventListener("click", (e) => {
+    if (e.target.id === "sheet") closeSheet();
+  });
+}

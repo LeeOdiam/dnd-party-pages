@@ -6,12 +6,12 @@ import {
   condChips,
   condsOf,
   toggleReaction,
-} from "../conditions/conditions.js";
-import { W, quiet } from "../core/db.js";
-import { closeSheet, confirmTap, h, openSheet, toast } from "../core/dom.js";
-import { R, S, deathOf, isDM, meUid, phpOf, prof } from "../core/state.js";
-import { rollDie, store } from "../core/util.js";
-import { openCharacter } from "../rooms/character.js";
+} from "../../combat/conditions.js";
+import { W, quiet } from "../../core/db.js";
+import { closeSheet, confirmTap, h, openSheet, toast } from "../../core/dom.js";
+import { R, S, deathOf, isDM, meUid, phpOf, prof } from "../../core/state.js";
+import { rollDie, store } from "../../core/util.js";
+import { openCharacter } from "../../rooms/character.js";
 import {
   hpObj,
   lifeSetHP,
@@ -20,7 +20,7 @@ import {
   setLife,
   soak,
   who,
-} from "./hp.js";
+} from "../hp.js";
 
 /* =========================================================
    CONDITIONS, PLAYER HP AND DEATH SAVES

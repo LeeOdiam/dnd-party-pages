@@ -1,9 +1,9 @@
 /* Daggerheart: HP slots, thresholds, armor, stress, hope, death moves. */
-import { confirmTap, h, toast } from "../core/dom.js";
-import { logEvent } from "../core/log.js";
-import { deathOf, prof } from "../core/state.js";
-import { rollDie } from "../core/util.js";
-import { setLife } from "./hp.js";
+import { confirmTap, h, toast } from "../../core/dom.js";
+import { logEvent } from "../../core/log.js";
+import { deathOf, prof } from "../../core/state.js";
+import { rollDie } from "../../core/util.js";
+import { setLife } from "../hp.js";
 import {
   deadBox,
   downText,
@@ -11,9 +11,9 @@ import {
   hpSummary,
   lifeLabel,
   standardPanel,
-} from "./life.js";
-import { C, setStats, stat } from "./stats.js";
-import { addCond, amountRow, boxes, counter, removeCond } from "./widgets.js";
+} from "../life.js";
+import { C, setStats, stat } from "../stats.js";
+import { addCond, amountRow, boxes, counter, removeCond } from "../widgets.js";
 
 /* ---------- Daggerheart: HP slots, thresholds, armor, stress, hope, death moves ---------- */
 export function dhSeverity(uid, amt) {

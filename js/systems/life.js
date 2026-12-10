@@ -3,7 +3,7 @@ import {
   canEditConds,
   condChips,
   toggleReaction,
-} from "../conditions/conditions.js";
+} from "../combat/conditions.js";
 import { confirmTap, h } from "../core/dom.js";
 import { R, isDM, meUid, phpOf, prof } from "../core/state.js";
 import { openCharacter } from "../rooms/character.js";

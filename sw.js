@@ -5,17 +5,19 @@
      "Fresh" means asking the server every time (cache: "no-cache": a quick "not changed" when it
      hasn't). A plain fetch() would take the browser's own cached copy, which GitHub Pages lets it
      keep for 10 minutes and `make serve` for hours, so a reload kept running the old code.
-   - If you change any other file (icons, firebase.js), bump VERSION so phones fetch the new copy.
+   - If you change any other file (icons/, firebase.js), bump VERSION so phones fetch the new copy.
    - If you add a new file under js/, add it to APP_FILES too (so it works offline).
    - The monster lists (bestiary/) are big and only the DM needs them: they're saved the first time
      they're used, not at install, and refreshed like the app code. */
-const VERSION = "pq-fb-v12";
+const VERSION = "pq-fb-v13";
 const APP_FILES = [
   "./js/combat/abilities.js",
   "./js/combat/bestiary.js",
+  "./js/combat/conditions.js",
   "./js/combat/difficulty.js",
   "./js/combat/encounters.js",
   "./js/combat/enemies.js",
+  "./js/combat/enemy-hp.js",
   "./js/combat/forms.js",
   "./js/combat/order.js",
   "./js/combat/reminders.js",
@@ -27,7 +29,6 @@ const APP_FILES = [
   "./js/combat/styles/spotlight.js",
   "./js/combat/styles/stat.js",
   "./js/combat/turns.js",
-  "./js/conditions/conditions.js",
   "./js/core/backend.js",
   "./js/core/constants.js",
   "./js/core/db.js",
@@ -54,17 +55,17 @@ const APP_FILES = [
   "./js/screens/router.js",
   "./js/screens/turn-list.js",
   "./js/screens/turn-view.js",
-  "./js/systems/coc7.js",
-  "./js/systems/cosmere.js",
-  "./js/systems/cpred.js",
-  "./js/systems/daggerheart.js",
-  "./js/systems/dnd5e.js",
+  "./js/systems/games/coc7.js",
+  "./js/systems/games/cosmere.js",
+  "./js/systems/games/cpred.js",
+  "./js/systems/games/daggerheart.js",
+  "./js/systems/games/dnd5e.js",
+  "./js/systems/games/pf2e.js",
+  "./js/systems/games/vtm5.js",
   "./js/systems/hp.js",
   "./js/systems/index.js",
   "./js/systems/life.js",
-  "./js/systems/pf2e.js",
   "./js/systems/stats.js",
-  "./js/systems/vtm5.js",
   "./js/systems/widgets.js",
   "./js/test-hook.js",
   "./css/app.css",
@@ -75,11 +76,11 @@ const FILES = [
   "./config.js",
   "./firebase.js",
   "./manifest.json",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./icon-maskable-512.png",
-  "./apple-touch-icon.png",
-  "./favicon.png",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
+  "./icons/icon-maskable-512.png",
+  "./icons/apple-touch-icon.png",
+  "./icons/favicon.png",
   ...APP_FILES,
 ];
 const FRESH = ["index.html", "config.js"];

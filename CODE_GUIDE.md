@@ -6,13 +6,14 @@ serves the files as they are.
 ```
 index.html              the screens (markup only)
 css/app.css             all styles
+icons/, manifest.json   app icons and the "install as an app" details
 config.js               your Firebase settings
 firebase.js             the Firebase SDK, bundled (exposes window.FB)
 sw.js                   offline support; lists every file under js/
 database.rules.json     security rules (paste into Firebase)
 bestiary/               monster lists for the add-enemy lookup, one per game (generated: make bestiary)
 js/
-  main.js               starts the app and connects buttons to actions
+  main.js               starts the app: wires every screen's buttons, offline support, opens the right screen
   test-hook.js          generated (tools/fix-imports.js): lets tests read module exports
   core/
     schema.js           THE DATABASE LAYOUT: every path, and what belongs to a player or an enemy
@@ -23,34 +24,44 @@ js/
     undo.js, log.js, util.js, constants.js
     fuzzy.js            typo-tolerant search-as-you-type matching
   rooms/                creating/joining/leaving rooms, owner & DM actions, characters, admin/host accounts
-  screens/              one file per screen (home, profile, lobby, player, dm) plus shared lists
+  screens/              one file per screen (home, profile, lobby, player, dm) plus shared lists and the
+                        bars pinned to the top (now-bar.js: Now/Next and the DM's question bar)
   combat/
     order.js, turns.js  who's in the turn order; Next / Back / Start / End
     styles/             one file per turn style (see "Turn styles" below)
-    enemies.js, encounters.js
+    enemies.js          the add-enemy form, adding groups, revealing hidden enemies, names
+    enemy-hp.js         an enemy's HP: the row button, the HP sheet, typed commands, how hurt it looks
+    encounters.js       saved encounters
     bestiary.js         the monster lookup on the add-enemy name box
     forms.js            the enemy's sheet: changing its form, Unknown to players
     abilities.js        Recharge and 3/Day abilities on enemy rows; the recharge roll at its turn
     difficulty.js       how hard the fight is; XP when it ends
     reminders.js        the DM's round reminders
-  conditions/           conditions, timers, concentration, reactions, legendary actions
-  systems/              one file per game (see "Games" below), plus:
+    conditions.js       conditions, timers, concentration, reactions, legendary actions
+  systems/
+    games/              one file per game (see "Games" below)
     index.js            the list of games and the profile format
     life.js             asks the current game about health; the shared status panel
     hp.js, stats.js, widgets.js   shared HP helpers, extra stats, small UI pieces
 tests/                  browser tests against a fake database (see tests/README.md)
 tools/fix-imports.js    regenerates every file's import lines
+tools/update-sw.js      keeps sw.js's offline file list in step with js/
 tools/bestiary/         builds bestiary/ (build.js) and the hand-written foes for games without open data
 ```
 
+**Buttons:** each screen's module wires its own buttons in a `wire…()` function (`wireDM` in
+`screens/dm.js`, `wireAddEnemy` in `combat/enemies.js`…), and `main.js` calls them all once at startup.
+A new button goes in its screen's `wire…()`; if the code behind it is more than a line or two, give it
+a named function (an `U("Label", …)` one if it should be undoable) and wire that.
+
 ## Games
 
-Each game is one file in `js/systems/` exporting a profile: its name, what it calls the GM,
+Each game is one file in `js/systems/games/` exporting a profile: its name, what it calls the GM,
 its turn style, its conditions and its health rules (what "down" means, the status panel,
 the turn banner, extra enemy-HP commands). The full format is documented at the top of
 `js/systems/index.js`. Shared code never checks which game is being played; it asks the profile.
 
-**To add a game:** copy the closest existing game file, change it, add it to the list and to
+**To add a game:** copy the closest existing game file in `js/systems/games/`, change it, add it to the list and to
 `SYSTEM_ORDER` in `systems/index.js`, and add its id to `meta/system` in `database.rules.json`.
 
 ## Turn styles
@@ -105,7 +116,7 @@ the log) keeps the public name. "Reveal what it is" puts the real name back.
 - *Limited abilities:* list entries carry `abil` ([{ n, r: recharge min } or { n, u: uses a day }]) and
   `legend` (legendary actions per round, set up when the monster is added). Uses spent are DM-only
   (`secrets/<code>/abil`); at the start of the monster's turn the app rolls the d6 for used Recharge abilities.
-- *The HP sheet:* tapping an enemy's HP opens a sheet (`hpSheet` in `combat/enemies.js`): an amount, Damage / Heal /
+- *The HP sheet:* tapping an enemy's HP opens a sheet (`hpSheet` in `combat/enemy-hp.js`): an amount, Damage / Heal /
   Set / Max / Temp, the game's own controls (`health.enemyHP.panel`: Daggerheart thresholds, Vampire superficial
   damage) and a box for typed commands ("7", "+5", "=20", "temp 8", "12 fire", "thr 7 14").
 - *Typed damage:* entries carry `def` (immunities, resistances, weaknesses). Picking a damage type in the HP sheet
@@ -151,7 +162,7 @@ environment (`pyproject.toml`), the rest in the `node_modules` folders, nothing 
 | `make check` | **before pushing**: imports, formatting, `sw.js`, rules JSON and every test |
 | `make format` | fix every file's imports and format the code with Prettier |
 | `make sw` | update `sw.js`'s offline file list after adding or removing a file under `js/` |
-| `make bump` | the same, plus a new service worker version (after changing icons or `manifest.json`) |
+| `make bump` | the same, plus a new service worker version (after changing `icons/` or `manifest.json`) |
 | `make firebase` | rebuild `firebase.js` from `tools/firebase-entry.js` (to use another Firebase function) |
 | `make bestiary` | rebuild the monster lists in `bestiary/` (downloads the open game data first) |
 | `make serve` | run the app at http://localhost:8000, against your real Firebase project |

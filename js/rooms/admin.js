@@ -1,7 +1,7 @@
 /* Owner/DM actions on the room and its members. */
 import { B } from "../core/backend.js";
 import { W, quiet } from "../core/db.js";
-import { errText, toast } from "../core/dom.js";
+import { $$, confirmTap, errText, toast } from "../core/dom.js";
 import { clearPlayerData, movePlayerData } from "../core/schema.js";
 import {
   R,
@@ -85,4 +85,23 @@ export function approve(uid, replaceUid) {
 
 export function deny(uid) {
   W({ ["members/" + uid]: null, ["photos/" + uid]: null });
+}
+
+// the owner's buttons on any screen: rename, lock, delete the room
+export function wireAdmin() {
+  $$("[data-rename]").forEach((b) => (b.onclick = renameRoom));
+
+  document.addEventListener("click", (e) => {
+    if (
+      e.target.closest("[data-lock]") &&
+      !e.target.closest("[data-ownercard]")
+    )
+      toggleLock();
+  });
+
+  $$("[data-close]").forEach(
+    (b) =>
+      (b.onclick = (e) =>
+        confirmTap(e.currentTarget, "Tap again: delete forever", closeRoom)),
+  );
 }

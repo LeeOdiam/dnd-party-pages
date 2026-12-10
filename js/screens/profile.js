@@ -1,8 +1,10 @@
 /* The join / create-room profile screen. */
 import { COLORS, EMOJIS } from "../core/constants.js";
-import { $, avatar, h, show } from "../core/dom.js";
-import { app } from "../core/state.js";
+import { $, avatar, errText, h, show } from "../core/dom.js";
+import { S, app } from "../core/state.js";
 import { cleanName, store } from "../core/util.js";
+import { createRoom, enterRoom, stopWatching } from "../rooms/room.js";
+import { SYSTEM_ORDER, systems } from "../systems/index.js";
 
 /* =========================================================
    PROFILE SCREEN
@@ -125,4 +127,69 @@ export function currentProfile() {
     p.color = app.draftAvatar.color;
   }
   return p;
+}
+
+// the name-and-picture screen (joining, or creating a room)
+export function wireProfile() {
+  $("#joinCode").addEventListener("input", (e) => {
+    e.target.value = e.target.value.replace(/\D/g, "").slice(0, 6);
+  });
+
+  $("#btnPhoto").onclick = () => $("#photoInput").click();
+
+  $("#btnNoPhoto").onclick = () => {
+    app.draftAvatar = { type: "emoji", ...lastEmoji };
+    renderPicker();
+  };
+
+  $("#photoInput").onchange = async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    try {
+      app.draftAvatar = await fileToAvatar(f);
+      renderPicker();
+    } catch {
+      setJoinStatus("Couldn’t read that picture. Try another one.", true);
+    }
+  };
+
+  $("#btnDoJoin").onclick = async () => {
+    const profile = currentProfile();
+    const code = $("#joinCode").value.trim();
+    if (profileMode === "join" && !/^\d{6}$/.test(code))
+      return setJoinStatus("Enter the 6-digit room code.", true);
+    if (!profile.name) return setJoinStatus("Enter your name.", true);
+    store.set("pq.lastProfile", { name: profile.name });
+    store.set("pq.avatar", app.draftAvatar);
+    $("#btnDoJoin").disabled = true;
+    setJoinStatus(profileMode === "host" ? "Creating room…" : "Joining…");
+    try {
+      if (profileMode === "host") await createRoom(profile);
+      else await enterRoom(code, profile);
+    } catch (e) {
+      stopWatching();
+      S.code = null;
+      $("#btnDoJoin").disabled = false;
+      if (e && e.needProfile)
+        setJoinStatus("Enter your character\u2019s name.", true);
+      else if (e && e.message === "noroom")
+        setJoinStatus(
+          "No room found with code " +
+            code +
+            ". Check the code with your host.",
+          true,
+        );
+      else if (e && e.notAdmin)
+        setJoinStatus(
+          "This account can\u2019t create rooms. Ask the admin for an invite code.",
+          true,
+        );
+      else setJoinStatus(errText(e), true);
+    }
+  };
+
+  SYSTEM_ORDER.forEach((k) =>
+    $("#roomSystem").append(h("option", { value: k }, systems()[k].name)),
+  );
 }

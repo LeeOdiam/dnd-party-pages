@@ -1,7 +1,14 @@
 /* The question queue. */
 import { B } from "../core/backend.js";
 import { W, quiet } from "../core/db.js";
-import { $, avatar, closeSheet, h, openSheet } from "../core/dom.js";
+import {
+  $,
+  avatar,
+  closeSheet,
+  confirmTap,
+  h,
+  openSheet,
+} from "../core/dom.js";
 import { R, meUid, prof, queue } from "../core/state.js";
 import { U } from "../core/undo.js";
 
@@ -111,4 +118,22 @@ export function askQuestion() {
     );
     return wrap;
   });
+}
+
+// the DM's "Clear all": asks for a second tap, then everyone's hand goes down
+export function clearQuestions(e) {
+  const q = queue();
+  if (!q.length) return;
+  confirmTap(
+    e.currentTarget,
+    "Tap again to clear",
+    U("Clear questions", () => {
+      const upd = {};
+      Object.keys(R().hands || {}).forEach((u) => {
+        upd["hands/" + u] = null;
+      });
+      if (R().qtype) upd.qtype = null;
+      W(upd);
+    }),
+  );
 }

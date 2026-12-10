@@ -1,8 +1,8 @@
 /* Call of Cthulhu 7e: major wounds, dying, Sanity. */
-import { h, toast } from "../core/dom.js";
-import { logEvent } from "../core/log.js";
-import { deathOf, phpOf, prof } from "../core/state.js";
-import { hpObj, setLife } from "./hp.js";
+import { h, toast } from "../../core/dom.js";
+import { logEvent } from "../../core/log.js";
+import { deathOf, phpOf, prof } from "../../core/state.js";
+import { hpObj, setLife } from "../hp.js";
 import {
   deadBox,
   downText,
@@ -10,9 +10,9 @@ import {
   hpSummary,
   lifeLabel,
   standardPanel,
-} from "./life.js";
-import { C, setStats, stat } from "./stats.js";
-import { addCond, amountRow, counter, hpLine, removeCond } from "./widgets.js";
+} from "../life.js";
+import { C, setStats, stat } from "../stats.js";
+import { addCond, amountRow, counter, hpLine, removeCond } from "../widgets.js";
 
 /* ---------- Call of Cthulhu 7e: major wounds, dying, Sanity ---------- */
 export function cocDamage(uid, amt) {

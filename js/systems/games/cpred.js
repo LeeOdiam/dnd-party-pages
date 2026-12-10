@@ -1,8 +1,8 @@
 /* Cyberpunk RED: wound states and death saves. */
-import { h, toast } from "../core/dom.js";
-import { S, deathOf, phpOf } from "../core/state.js";
-import { rollDie } from "../core/util.js";
-import { hpObj, refreshLife, setLife } from "./hp.js";
+import { h, toast } from "../../core/dom.js";
+import { S, deathOf, phpOf } from "../../core/state.js";
+import { rollDie } from "../../core/util.js";
+import { hpObj, refreshLife, setLife } from "../hp.js";
 import {
   deadBox,
   downText,
@@ -10,9 +10,9 @@ import {
   hpSummary,
   lifeLabel,
   standardPanel,
-} from "./life.js";
-import { C, stat } from "./stats.js";
-import { amountRow, counter, hpLine } from "./widgets.js";
+} from "../life.js";
+import { C, stat } from "../stats.js";
+import { amountRow, counter, hpLine } from "../widgets.js";
 
 /* ---------- Cyberpunk RED: wound states + death saves ---------- */
 export function cpState(uid) {

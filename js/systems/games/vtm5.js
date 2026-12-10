@@ -1,7 +1,7 @@
 /* Vampire: The Masquerade 5e: superficial / aggravated trackers. */
-import { h, toast } from "../core/dom.js";
-import { deathOf } from "../core/state.js";
-import { setLife } from "./hp.js";
+import { h, toast } from "../../core/dom.js";
+import { deathOf } from "../../core/state.js";
+import { setLife } from "../hp.js";
 import {
   deadBox,
   downText,
@@ -9,9 +9,9 @@ import {
   hpSummary,
   lifeLabel,
   standardPanel,
-} from "./life.js";
-import { C, setStats, stat } from "./stats.js";
-import { amountRow, boxes, counter } from "./widgets.js";
+} from "../life.js";
+import { C, setStats, stat } from "../stats.js";
+import { amountRow, boxes, counter } from "../widgets.js";
 
 /* ---------- Vampire: superficial / aggravated trackers ---------- */
 export function vtmTrack(uid, pre) {

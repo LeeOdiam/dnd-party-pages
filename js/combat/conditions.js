@@ -1,5 +1,5 @@
 /* Conditions, timers, concentration, reactions and legendary actions. */
-import { initList } from "../combat/order.js";
+import { initList } from "./order.js";
 import { W, quiet } from "../core/db.js";
 import { h, openSheet, toast } from "../core/dom.js";
 import { logEvent } from "../core/log.js";

@@ -1,12 +1,13 @@
 /* The turn order list shown on both screens. */
 import { abilityChips } from "../combat/abilities.js";
-import { LOOKS, addHP, enemyLookOn, unknownTag } from "../combat/enemies.js";
+import { canEditConds, condChips } from "../combat/conditions.js";
+import { unknownTag } from "../combat/enemies.js";
+import { LOOKS, addHP, enemyLookOn } from "../combat/enemy-hp.js";
 import { formButton, openForms } from "../combat/forms.js";
 import { initList } from "../combat/order.js";
 import { entOf } from "../combat/styles/common.js";
 import { style } from "../combat/styles/index.js";
 import { dmEditRoll, dmMove, dmRemoveEntry } from "../combat/turns.js";
-import { canEditConds, condChips } from "../conditions/conditions.js";
 import { avatar, h, openSheet } from "../core/dom.js";
 import { R, app, dmView, meUid, prof } from "../core/state.js";
 import { turnSequence } from "./turn-view.js";

@@ -1,11 +1,11 @@
 /* Pathfinder 2e: dying, wounded, recovery checks. */
-import { initList } from "../combat/order.js";
-import { condsOf } from "../conditions/conditions.js";
-import { W, quiet } from "../core/db.js";
-import { h, toast } from "../core/dom.js";
-import { R, S, deathOf, meUid, phpOf } from "../core/state.js";
-import { rollDie } from "../core/util.js";
-import { hpObj, lifeTemp, refreshLife, setLife, soak } from "./hp.js";
+import { condsOf } from "../../combat/conditions.js";
+import { initList } from "../../combat/order.js";
+import { W, quiet } from "../../core/db.js";
+import { h, toast } from "../../core/dom.js";
+import { R, S, deathOf, meUid, phpOf } from "../../core/state.js";
+import { rollDie } from "../../core/util.js";
+import { hpObj, lifeTemp, refreshLife, setLife, soak } from "../hp.js";
 import {
   deadBox,
   downText,
@@ -13,9 +13,9 @@ import {
   hpSummary,
   lifeLabel,
   standardPanel,
-} from "./life.js";
-import { C, setStats, stat } from "./stats.js";
-import { amountRow, counter, hpLine, removeCond } from "./widgets.js";
+} from "../life.js";
+import { C, setStats, stat } from "../stats.js";
+import { amountRow, counter, hpLine, removeCond } from "../widgets.js";
 
 /* ---------- Pathfinder 2e: dying, wounded, recovery checks ---------- */
 export function pf2DeathAt(uid) {
