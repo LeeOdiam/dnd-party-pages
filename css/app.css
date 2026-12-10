@@ -970,3 +970,29 @@ body.has-nowbar .turnbar.dock-top {
   color: var(--muted);
   text-decoration: underline dotted;
 }
+.lookup-list {
+  margin-top: 6px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.lookup-list:empty {
+  display: none;
+}
+
+/* changing an enemy's form (js/combat/forms.js) */
+.av.tap {
+  cursor: pointer;
+}
+.formbtn {
+  display: block;
+  min-height: 0;
+  padding: 2px 0 0;
+  background: none;
+  border: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gold2);
+  text-align: left;
+}

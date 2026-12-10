@@ -1,9 +1,18 @@
 /* The DM screen. */
+import { bestiaryReady, lookupGame } from "../combat/bestiary.js";
 import { renderHidden } from "../combat/enemies.js";
 import { initList } from "../combat/order.js";
 import { style } from "../combat/styles/index.js";
 import { condChips } from "../conditions/conditions.js";
-import { $, $$, avatar, confirmTap, h, openSheet } from "../core/dom.js";
+import {
+  $,
+  $$,
+  avatar,
+  confirmTap,
+  currentScreen,
+  h,
+  openSheet,
+} from "../core/dom.js";
 import { renderLog } from "../core/log.js";
 import { R, S, inUids, isOwner, meUid, prof, queue } from "../core/state.js";
 import { renderUndo } from "../core/undo.js";
@@ -17,7 +26,11 @@ import { placeControls } from "./turn-view.js";
 import { feature } from "../systems/index.js";
 import { lifeState, lifeSummary, statusPanel } from "../systems/life.js";
 
+// the monster list, for the enemy rows' Change form buttons: draw again once it has downloaded
+const redraw = () => currentScreen === "dm" && renderDM();
+
 export function renderDM() {
+  bestiaryReady(lookupGame(), redraw);
   const I = R().init || {};
   $("#dCode").textContent = S.code;
   $("#dName").textContent = S.meta.name || "";

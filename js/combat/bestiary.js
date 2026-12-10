@@ -10,6 +10,8 @@ import { store } from "../core/util.js";
 
 const MAX_SHOWN = 30;
 const lists = {}; // game id -> Promise of { data, index } (one download per game per visit)
+const ready = {}, // game id -> { data, index } once downloaded
+  waiting = {}; // game id -> Set of functions to call when it arrives
 let shown = [], // the rows on screen: [{ e, el }]
   active = -1, // highlighted row (arrow keys)
   picked = null, // what the last pick filled in: { id, game, hp, thr, filled }
@@ -24,10 +26,15 @@ export function loadBestiary(game) {
         if (!r.ok) throw new Error(r.status);
         return r.json();
       })
-      .then((data) => ({
-        data,
-        index: fuzzyIndex(data.list, (e) => ({ name: e.name, tags: e.tags })),
-      }))
+      .then((data) => {
+        ready[game] = {
+          data,
+          index: fuzzyIndex(data.list, (e) => ({ name: e.name, tags: e.tags })),
+        };
+        (waiting[game] || []).forEach((f) => f());
+        delete waiting[game];
+        return ready[game];
+      })
       .catch((err) => {
         // offline before the list was ever saved, or a game without a list: try again later
         setTimeout(() => delete lists[game], 30000);
@@ -36,8 +43,17 @@ export function loadBestiary(game) {
   return lists[game];
 }
 
+// the list if it's already here, else null: it starts downloading, and onLoad runs when it arrives
+// (for things drawn straight away, like the enemy rows' Change form buttons)
+export function bestiaryReady(game, onLoad) {
+  if (ready[game]) return ready[game];
+  if (onLoad) (waiting[game] = waiting[game] || new Set()).add(onLoad);
+  loadBestiary(game).catch(() => {});
+  return null;
+}
+
 // D&D has two rule sets with the same monster names: show the DM's preferred one
-const edPref = (data) => {
+export const edPref = (data) => {
   const eds = data.editions || [];
   const p = store.get("pq.bestiaryEd." + data.game);
   return eds.includes(p) ? p : eds[0];

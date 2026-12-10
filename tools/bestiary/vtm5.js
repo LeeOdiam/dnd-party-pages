@@ -157,6 +157,7 @@ module.exports = {
     {
       name: "Sheriff",
       kind: "vampire",
+      emoji: "🧛",
       health: 8, wp: 7, dex: 4, wits: 3,
       pools: [6, 4, 4],
       exceptional: { Melee: 9, Brawl: 8, Investigation: 6 },
@@ -169,6 +170,7 @@ module.exports = {
     {
       name: "Scourge",
       kind: "vampire",
+      emoji: "🧛",
       health: 8, wp: 6, dex: 4, wits: 3,
       pools: [6, 3, 4],
       exceptional: { Stealth: 7, Melee: 7, Firearms: 6 },
@@ -181,6 +183,7 @@ module.exports = {
     {
       name: "Elder",
       kind: "vampire",
+      emoji: "🧛",
       health: 10, wp: 9, dex: 4, wits: 5,
       pools: [7, 8, 8],
       exceptional: { Persuasion: 10, Melee: 9, Occult: 9 },

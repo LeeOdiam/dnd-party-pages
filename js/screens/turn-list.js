@@ -1,5 +1,6 @@
 /* The turn order list shown on both screens. */
 import { addHP } from "../combat/enemies.js";
+import { formButton, openForms } from "../combat/forms.js";
 import { initList } from "../combat/order.js";
 import { entOf } from "../combat/styles/common.js";
 import { style } from "../combat/styles/index.js";
@@ -65,7 +66,14 @@ export function renderInitList(container, opts) {
         (mine ? " me" : "") +
         (p.online ? "" : " offline"),
     });
-    row.append(avatar(p.av, current ? (opts.dm ? 54 : 76) : 42, enemy));
+    const av = avatar(p.av, current ? (opts.dm ? 54 : 76) : 42, enemy);
+    row.append(av);
+    // the DM taps an enemy's picture to change its form (polymorph, a werewolf turning…)
+    if (opts.dm && enemy && !e.lair && !e.bossSlow) {
+      av.classList.add("tap");
+      av.title = "Change form";
+      av.onclick = () => openForms(e);
+    }
     if (opts.dm && current) row.classList.add("dm-current");
     const nameEl = h(
       "div",
@@ -81,8 +89,11 @@ export function renderInitList(container, opts) {
         : null,
     );
     row.append(nameEl);
-    if (opts.dm && enemy && !e.lair && !e.bossSlow)
+    if (opts.dm && enemy && !e.lair && !e.bossSlow) {
       addHP(row, nameEl, e.key, e.name);
+      const fb = formButton(e); // when the monster list knows its other forms
+      if (fb) nameEl.append(fb);
+    }
     if (!enemy) {
       const sum = lifeSummary(e.uid, opts.dm || !!(R().settings || {}).partyHP);
       if (sum) nameEl.append(sum);

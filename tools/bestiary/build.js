@@ -9,7 +9,8 @@
 //
 // Each game gets one file, bestiary/<game>.json, one monster per line:
 //   name, short (the name cut to fit the 16-character box), meta (the description line), tags (search words),
-//   fill (the values that go into the add-enemy form) and stats (every stat we have; not used by the app yet)
+//   fill (the values that go into the add-enemy form), forms and formHP (other forms or the next phase, and
+//   whether HP carries over) and stats (every stat we have; not used by the app yet)
 const fs = require("fs");
 const path = require("path");
 
@@ -59,7 +60,9 @@ function shortName(name) {
   const extra = base.match(/^(.*?)\s*\(([^)]*)\)\s*$/) || base.match(/^([^,]+),\s*(.+?)(?: Form)?$/);
   if (extra) {
     base = extra[1];
-    quals = extra[2].split(/,\s*/).filter((q) => !base.toLowerCase().includes(q.toLowerCase()));
+    // "Vampire, Vampire Form" -> "Vampire", but "Werewolf, Wolf Form" -> "Werewolf Wolf"
+    const own = base.toLowerCase().split(" ");
+    quals = extra[2].split(/,\s*/).filter((q) => !own.includes(q.toLowerCase()));
   }
   let best = base;
   const tails = [quals.join(" "), quals.map(qualShort).join(" "), ""];
@@ -92,14 +95,14 @@ function shortName(name) {
 const EMOJI_RULES = [
   [/skelet|bone|lich|demilich|skull|dracolich/, "💀"],
   [/zombie|ghoul|ghast|mummy|mohrg|draugr|corpse|flesh golem|revenant|wight|husk/, "🧟"],
-  [/vampir|nosferatu|strigoi|neonate|ancilla|elder vampire|sheriff|scourge|kindred/, "🧛"],
+  [/vampir|nosferatu|strigoi|neonate|ancilla|elder vampire|kindred/, "🧛"],
   [/ghost|specter|spectre|wraith|banshee|poltergeist|phantom|shadow|spirit|haunt|will-o|apparition/, "👻"],
   [/dragon|wyrm|drake|wyvern|dragonne|faerie dragon|pseudodragon|chasmfiend|thunderclast/, "🐉"],
   [/spider|ettercap|drider|phase spider|scorpion|beetle|centipede|insect|ankheg|flickerfly|burrower|chull/, "🕷️"],
   [/snake|serpent|naga|cobra|viper|python|rattlesnake|couatl|basilisk|crocodile|alligator|lizard|salamander|hydra|lamia|medusa|yuan-ti/, "🐍"],
   [/\bbat|vampire bat|mi-go|byakhee|nightgaunt|stirge|harpy|gargoyle|bird|hawk|eagle|owl|raven|vulture|roc|pteranodon/, "🦇"],
   [/wolf|dog|hound|jackal|werewolf|worg|warg|hyena|coyote|garou|axehound|fox|cerberus/, "🐺"],
-  [/boar|pig|bear|owlbear|whitespine|ape|gorilla|bull|minotaur|elk|mammoth|rhino|horse|lion|tiger|panther|cat|shark|rat\b|rats|giant rat|badger|weasel|elephant|deer|goat|ox/, "🐗"],
+  [/boar|pig|\bbears?\b|werebear|owlbear|whitespine|ape|gorilla|bull|minotaur|elk|mammoth|rhino|horse|lion|tiger|panther|cat|shark|rat\b|rats|giant rat|badger|weasel|elephant|deer|goat|ox/, "🐗"],
   [/eye|beholder|gauth|spectator|aboleth|mind flayer|cloaker|gibbering|shoggoth|elder thing|polyp|tindalos|star vampire|dark young|gug|shambler|deep one|otyugh/, "👁️"],
   [/devil|imp\b|demon|fiend|balor|pit fiend|succubus|incubus|rakshasa|hag|fused|daemon|erinyes|vrock|hezrou|glabrezu|marilith|nalfeshnee|quasit|barbazu/, "👺"],
   [/mage|wizard|sorcer|warlock|witch|necromancer|priest|acolyte|cult|druid|shaman|archmage|conjurer|evoker|illusionist|cleric|oracle|netrunner|scientist|radiant|stormform/, "🧙"],
@@ -181,6 +184,20 @@ function entry(game, o) {
   e.tags = words(o.tags || []);
   e.fill = clean(o.fill);
   return e;
+}
+// other forms of the same monster, by id: what the DM's "Change form" offers first.
+// keepHP: shapechangers keep their HP (a werewolf turning into a wolf); otherwise the new form
+// gets its own (a Daggerheart boss's next phase).
+function linkForms(list, formNames, keepHP) {
+  for (const e of list) {
+    const ids = (formNames(e) || [])
+      .map((n) => (list.find((x) => x.name === n && x.ed === e.ed) || list.find((x) => x.name.endsWith(": " + n)) || {}).id)
+      .filter(Boolean);
+    if (ids.length) {
+      e.forms = ids;
+      e.formHP = keepHP ? "keep" : "new";
+    }
+  }
 }
 function write(game, info, list, full) {
   list.sort((a, b) => a.name.localeCompare(b.name) || (b.ed || "").localeCompare(a.ed || ""));
@@ -285,6 +302,7 @@ function dnd5e() {
       );
     }
   }
+  linkForms(list, (e) => full[e.id].forms, true);
   write(
     "dnd5e",
     {
@@ -552,6 +570,12 @@ function daggerheart() {
       }),
     );
   }
+  // "When the Realm-Breaker marks their last HP, replace them with the Undefeated Champion…"
+  const phases = (e) =>
+    full[e.id].features
+      .filter((x) => /Phase Change/.test(x.name))
+      .map((x) => (x.text.match(/replace them with the (.+?) and/) || [])[1]);
+  linkForms(list, phases, false);
   write(
     "daggerheart",
     {

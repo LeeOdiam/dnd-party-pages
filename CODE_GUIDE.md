@@ -29,6 +29,7 @@ js/
     styles/             one file per turn style (see "Turn styles" below)
     enemies.js, encounters.js
     bestiary.js         the monster lookup on the add-enemy name box
+    forms.js            changing an enemy's form mid-fight
   conditions/           conditions, timers, concentration, reactions, legendary actions
   systems/              one file per game (see "Games" below), plus:
     index.js            the list of games and the profile format
@@ -84,6 +85,12 @@ the app doesn't use them yet. An enemy group added from the list remembers the
 monster's id (`ref`, e.g. `dnd5e:2024/skeleton`) in saved encounters. Credits and licences are in each
 list's `credit` field and shown in the lookup's footer. To refresh the lists: `make bestiary`. To add foes
 to a hand-written game, edit its file in `tools/bestiary/` and run `make bestiary`.
+
+**Changing form:** the DM taps an enemy's picture (or its 🔄 button, shown when the list knows the monster's
+other forms) to change it mid-fight. Entries with `forms` list the other forms' ids: D&D shapechangers
+(`formHP: "keep"`, HP carries over) and Daggerheart bosses' next phase (`formHP: "new"`, fresh HP and
+thresholds). The sheet also searches the whole list, for polymorph and the like (new HP). Which monster an
+enemy is comes from its name, so a renamed enemy keeps its name and just gets the new picture and HP.
 
 The lists aren't cached when the app installs (only the DM needs them): a phone saves a list the first
 time it's used, so it then works offline.

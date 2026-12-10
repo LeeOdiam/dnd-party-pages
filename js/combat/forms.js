@@ -1,0 +1,191 @@
+/* Changing an enemy's form mid-fight: a werewolf turning into a wolf (the same creature, so it keeps
+   its HP), a boss's next phase (Daggerheart: a new stat block with fresh HP), or anything else in the
+   monster list (polymorph, wild shape). The DM taps an enemy's picture, or its 🔄 button when the
+   monster list knows the enemy's other forms. */
+import {
+  bestiaryReady,
+  edPref,
+  lookupGame,
+  searchBestiary,
+} from "./bestiary.js";
+import { rollHP } from "./enemies.js";
+import { style } from "./styles/index.js";
+import { WR, quiet } from "../core/db.js";
+import { closeSheet, h, openSheet, refreshSheet, toast } from "../core/dom.js";
+import { logEvent } from "../core/log.js";
+import { R, S } from "../core/state.js";
+import { U } from "../core/undo.js";
+
+// which monster an enemy is, from its name: "Werewolf Huma 2" is the second "Werewolf Human"
+// (numbered names are cut to 13 characters, see enemyNames in enemies.js)
+export function monsterOf(data, name) {
+  const stem = String(name || "").replace(/ \d+$/, "");
+  if (!stem) return null;
+  const hits = data.list.filter((e) => {
+    const n = e.short || e.name;
+    return (
+      n === stem ||
+      e.name === stem ||
+      (stem.length === 13 && n.slice(0, 13) === stem)
+    );
+  });
+  const ed = edPref(data);
+  return hits.find((e) => !e.ed || e.ed === ed) || hits[0] || null;
+}
+
+const formsOf = (data, m) =>
+  m && m.forms
+    ? m.forms.map((id) => data.list.find((e) => e.id === id)).filter(Boolean)
+    : [];
+
+const enemyByKey = (key) => {
+  const v = ((R().init || {}).enemies || {})[key] || (S.secrets || {})[key];
+  return v ? { key, ...v } : null;
+};
+
+export const openForms = (e) =>
+  openSheet("Change form: " + e.name, () => formSheet(e.key));
+
+// on the DM's enemy row, when its monster has other forms or a next phase
+export function formButton(e) {
+  const r = bestiaryReady(lookupGame());
+  const m = r && monsterOf(r.data, e.name);
+  if (!m || !formsOf(r.data, m).length) return null;
+  return h(
+    "button",
+    { class: "formbtn", title: "Change form", onclick: () => openForms(e) },
+    m.formHP === "new" ? "🔄 Next phase" : "🔄 Change form",
+  );
+}
+
+function option(key, to, mode, hp) {
+  const f = to.fill || {};
+  const what =
+    mode === "keep" && hp
+      ? "keeps HP " + hp.cur + " / " + hp.max
+      : "new HP " + f.hp + (f.thr ? " (" + f.thr.join("/") + ")" : "");
+  return h(
+    "div",
+    {
+      class: "lookup-item",
+      role: "button",
+      onclick: () => changeForm(key, to, mode),
+    },
+    h("span", { class: "lookup-emoji" }, f.emoji || "👹"),
+    h(
+      "span",
+      { class: "lookup-text" },
+      h("span", { class: "lookup-name" }, to.name),
+      h("span", { class: "lookup-meta" }, to.meta + " · " + what),
+    ),
+  );
+}
+
+export function formSheet(key) {
+  const wrap = h("div"),
+    e = enemyByKey(key);
+  if (!e) {
+    setTimeout(closeSheet); // removed from the fight meanwhile
+    return wrap;
+  }
+  const r = bestiaryReady(lookupGame(), refreshSheet);
+  if (!r) {
+    wrap.append(h("p", { class: "muted" }, "Loading the monster list…"));
+    return wrap;
+  }
+  const { data, index } = r,
+    m = monsterOf(data, e.name),
+    hp = (S.hp || {})[key];
+  wrap.append(
+    h(
+      "p",
+      { class: "muted", style: "margin-top:0;font-size:13px" },
+      (m ? "Now: " + m.name : "Not a monster from the list") +
+        (hp ? " · HP " + hp.cur + " / " + hp.max : ""),
+    ),
+  );
+  const forms = formsOf(data, m);
+  if (forms.length) {
+    const mode = m.formHP === "new" ? "new" : "keep";
+    wrap.append(
+      h("label", {}, mode === "new" ? "Next phase" : "Its other forms"),
+      h(
+        "div",
+        { class: "lookup-list" },
+        forms.map((f) => option(key, f, mode, hp)),
+      ),
+    );
+  }
+  // anything else from the list: polymorph, wild shape, a surprise
+  const q = h("input", {
+    placeholder: "Search monsters (e.g. Brown Bear)",
+    autocomplete: "off",
+    "data-keep": "form-q",
+  });
+  const res = h("div", { class: "lookup-list" });
+  const show = () =>
+    res.replaceChildren(
+      ...(q.value.trim().length < 2
+        ? []
+        : searchBestiary(data, index, q.value)
+            .slice(0, 8)
+            .map((f) => option(key, f, "new", hp))),
+    );
+  q.addEventListener("input", show);
+  setTimeout(show); // after the sheet puts back what was typed (keepRebuild)
+  wrap.append(
+    h("label", {}, forms.length ? "Or something else" : "Turn it into"),
+    q,
+    res,
+  );
+  return wrap;
+}
+
+/* mode "keep": same creature, HP carries over. "new": the new form's own HP (rolled) and thresholds.
+   A monster's name follows the form (keeping its number); a name the DM made up stays. */
+export const changeForm = U("Change form", (key, to, mode) => {
+  const e = enemyByKey(key);
+  if (!e) return;
+  const r = bestiaryReady(lookupGame()),
+    from = r && monsterOf(r.data, e.name);
+  const hidden = !((R().init || {}).enemies || {})[key];
+  const base =
+    (hidden
+      ? "secrets/" + S.code + "/enemies/"
+      : "rooms/" + S.code + "/init/enemies/") + key;
+  const f = to.fill || {},
+    num = (e.name.match(/ (\d+)$/) || [])[1],
+    short = to.short || to.name;
+  const name = !from ? e.name : num ? short.slice(0, 13) + " " + num : short;
+  const upd = { [base + "/name"]: name };
+  if (f.emoji) upd[base + "/emoji"] = f.emoji;
+  if ((style().enemyForm || {}).rel)
+    upd[base + "/rel"] = f.rel >= 2 ? Math.min(9, f.rel) : null;
+  const hp = (S.hp || {})[key];
+  let note = "";
+  if (mode === "new" || !hp) {
+    const roll = rollHP(String(f.hp == null ? "" : f.hp)),
+      n = roll && roll();
+    if (n) {
+      const o = { cur: n, max: n };
+      if (f.thr) Object.assign(o, { major: f.thr[0], severe: f.thr[1] });
+      upd["secrets/" + S.code + "/hp/" + key] = o;
+      note = " · HP " + n;
+    }
+  }
+  WR(upd)
+    .then(() => {
+      closeSheet();
+      toast(
+        (name === e.name ? e.name + " changes form" : e.name + " → " + name) +
+          note,
+      );
+      if (!hidden)
+        logEvent(
+          "🔄 " +
+            e.name +
+            (name === e.name ? " changes form" : " becomes " + name),
+        );
+    })
+    .catch(quiet);
+});
