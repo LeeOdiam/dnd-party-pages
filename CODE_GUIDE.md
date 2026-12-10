@@ -29,7 +29,10 @@ js/
     styles/             one file per turn style (see "Turn styles" below)
     enemies.js, encounters.js
     bestiary.js         the monster lookup on the add-enemy name box
-    forms.js            changing an enemy's form mid-fight
+    forms.js            the enemy's sheet: changing its form, Unknown to players
+    abilities.js        Recharge and 3/Day abilities on enemy rows; the recharge roll at its turn
+    difficulty.js       how hard the fight is; XP when it ends
+    reminders.js        the DM's round reminders
   conditions/           conditions, timers, concentration, reactions, legendary actions
   systems/              one file per game (see "Games" below), plus:
     index.js            the list of games and the profile format
@@ -97,6 +100,21 @@ enemy is comes from its name, so a renamed enemy keeps its name and just gets th
 that; the real name and picture are in the DM-only `secrets/<code>/masks/<key>`. `dmView(e)` (in
 `core/state.js`) is what the DM sees, so DM-only displays use it, and anything players can see (records,
 the log) keeps the public name. "Reveal what it is" puts the real name back.
+
+**The DM's fight tools** (all use the monster each enemy was added as: `secrets/<code>/refs/<key>`, else its name):
+- *Limited abilities:* list entries carry `abil` ([{ n, r: recharge min } or { n, u: uses a day }]) and
+  `legend` (legendary actions per round, set up when the monster is added). Uses spent are DM-only
+  (`secrets/<code>/abil`); at the start of the monster's turn the app rolls the d6 for used Recharge abilities.
+- *Typed damage:* entries carry `def` (immunities, resistances, weaknesses). In the HP prompt, "12 fire" applies
+  them the way the game's profile says (`health.damageTypes`: "multiply" for D&D, "flat" for Pathfinder).
+- *Difficulty and XP:* the game's profile has `encounter` (see `systems/index.js`): D&D (2024 or 2014, from the
+  rule set the DM picked in the lookup), Pathfinder threat and Daggerheart Battle Points. The party is the players
+  in the room (the owner too, unless they're the DM) at a level the DM sets (kept on the DM's device).
+  When combat ends the DM is offered the XP to share in the log.
+- *Enemy health for players:* with `settings/enemyLook` on, the DM's app writes a rough `look` (0 Unhurt to 4 Down)
+  on each enemy's public record whenever its HP changes; the HP itself stays DM-only.
+- *Round reminders:* `secrets/<code>/notes`, shown at the top of the DM's turn list when their round starts.
+- *My monsters:* the DM's own, kept on the device (`pq.myMonsters.<game>`), first in the lookup.
 
 The lists aren't cached when the app installs (only the DM needs them): a phone saves a list the first
 time it's used, so it then works offline.

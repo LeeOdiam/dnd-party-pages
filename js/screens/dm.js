@@ -1,7 +1,10 @@
 /* The DM screen. */
+import { watchTurns } from "../combat/abilities.js";
 import { bestiaryReady, lookupGame } from "../combat/bestiary.js";
-import { renderHidden } from "../combat/enemies.js";
+import { renderDifficulty, renderXPBanner } from "../combat/difficulty.js";
+import { enemyLookOn, renderHidden } from "../combat/enemies.js";
 import { initList } from "../combat/order.js";
+import { remindersOn, renderReminders } from "../combat/reminders.js";
 import { style } from "../combat/styles/index.js";
 import { condChips } from "../conditions/conditions.js";
 import {
@@ -31,6 +34,7 @@ const redraw = () => currentScreen === "dm" && renderDM();
 
 export function renderDM() {
   bestiaryReady(lookupGame(), redraw);
+  watchTurns(); // Recharge rolls at the start of a monster's turn
   const I = R().init || {};
   $("#dCode").textContent = S.code;
   $("#dName").textContent = S.meta.name || "";
@@ -147,6 +151,16 @@ export function renderDM() {
     x.classList.toggle("hide", isOwner()),
   );
   renderUndo();
+  renderDifficulty($("#dDiff"));
+  renderReminders($("#dRemind"));
+  renderXPBanner($("#dXP"));
+  $("#dNotes").classList.toggle("hide", !remindersOn());
+  $("#dLook").textContent = enemyLookOn()
+    ? "🩸 Players see enemy health"
+    : "🩸 Enemy health hidden";
+  $("#dLook").title = enemyLookOn()
+    ? "Players see how hurt enemies look (Unhurt, Bloodied…), never their HP. Tap to hide."
+    : "Tap to let players see how hurt enemies look (Unhurt, Bloodied…), never their HP.";
   const ph = !!(R().settings || {}).partyHP;
   $("#dPartyHP").textContent = ph ? "❤️ Party sees HP" : "❤️ HP hidden";
   $("#dPartyHP").title = ph

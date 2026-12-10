@@ -1,4 +1,5 @@
 /* Moving through turns, starting and ending combat. */
+import { captureFightXP, clearFallen, noteFallen } from "./difficulty.js";
 import { initList } from "./order.js";
 import { entOf } from "./styles/common.js";
 import { rollMode, style } from "./styles/index.js";
@@ -135,6 +136,8 @@ export function dmStartInner() {
     toast("Add some rolls first.");
     return;
   }
+  clearFallen(); // XP for this fight starts from nothing
+  app.lastXP = null;
   const upd = {
     "init/active": true,
     "init/round": 1,
@@ -158,6 +161,7 @@ export function dmStartInner() {
 }
 
 export const dmEnd = U("End combat", () => {
+  app.lastXP = captureFightXP(); // before the enemies go: the DM's screen offers to share it
   const rel = { init: { active: false, round: 0, rollcall: false } };
   Object.keys(R().rolls || {}).forEach((u) => {
     rel["rolls/" + u] = null;
@@ -180,7 +184,10 @@ export const dmEnd = U("End combat", () => {
   for (const [k, v] of Object.entries(rel))
     upd["rooms/" + S.code + "/" + k] = v;
   WR(upd)
-    .then(() => logEvent("🏁 Combat ended"))
+    .then(() => {
+      logEvent("🏁 Combat ended");
+      clearFallen();
+    })
     .catch(quiet);
 });
 
@@ -202,13 +209,14 @@ export function dmRemoveEntryInner(e) {
       upd["init/round"] = (I.round || 1) + 1;
     }
   }
-  if (e.kind === "enemy") upd["init/enemies/" + e.key] = null;
-  else upd["rolls/" + e.uid] = null;
+  if (e.kind === "enemy") {
+    noteFallen(e.key); // removed while down: still counts for XP
+    upd["init/enemies/" + e.key] = null;
+  } else upd["rolls/" + e.uid] = null;
   const full = {};
   for (const [k, v] of Object.entries(upd))
     full["rooms/" + S.code + "/" + k] = v;
-  if (e.kind === "enemy")
-    clearEnemyData(S.code, e.key, R(), { hp: S.hp, masks: S.masks }, full);
+  if (e.kind === "enemy") clearEnemyData(S.code, e.key, R(), S.secretRaw, full);
   else if ((R().react || {})[e.id])
     full["rooms/" + S.code + "/react/" + e.id] = null;
   WR(full)

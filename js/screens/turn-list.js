@@ -1,5 +1,6 @@
 /* The turn order list shown on both screens. */
-import { addHP, unknownTag } from "../combat/enemies.js";
+import { abilityChips } from "../combat/abilities.js";
+import { LOOKS, addHP, enemyLookOn, unknownTag } from "../combat/enemies.js";
 import { formButton, openForms } from "../combat/forms.js";
 import { initList } from "../combat/order.js";
 import { entOf } from "../combat/styles/common.js";
@@ -96,7 +97,12 @@ export function renderInitList(container, opts) {
       addHP(row, nameEl, e.key, v.name);
       const fb = formButton(v); // when the monster list knows its other forms
       if (fb) nameEl.append(fb);
+      const ab = abilityChips(v); // Recharge and 3/Day abilities
+      if (ab) nameEl.append(ab);
     }
+    // players: how hurt it looks, if the DM shares that
+    if (!opts.dm && enemy && e.look != null && enemyLookOn())
+      nameEl.append(h("span", { class: "looks look" + e.look }, LOOKS[e.look]));
     if (!enemy) {
       const sum = lifeSummary(e.uid, opts.dm || !!(R().settings || {}).partyHP);
       if (sum) nameEl.append(sum);

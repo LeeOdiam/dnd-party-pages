@@ -1,6 +1,7 @@
 /* Adding, revealing and tracking enemies (HP is DM-only). */
+import { monsterOfKey, saveRef } from "./bestiary.js";
 import { concentrationAfterDamage } from "../conditions/conditions.js";
-import { WR } from "../core/db.js";
+import { WR, quiet } from "../core/db.js";
 import { $, avatar, h, toast } from "../core/dom.js";
 import { logEvent } from "../core/log.js";
 import {
@@ -12,9 +13,10 @@ import {
   entityName,
   isHiddenEnemy,
 } from "../core/state.js";
-import { randKey, rollDie } from "../core/util.js";
-import { soak } from "../systems/hp.js";
-import { SYS } from "../systems/index.js";
+import { U } from "../core/undo.js";
+import { cleanName, randKey, rollDie } from "../core/util.js";
+import { defText, soak, typedDamage } from "../systems/hp.js";
+import { SYS, feature } from "../systems/index.js";
 
 export function addHP(row, nameEl, key, name) {
   const hp = (S.hp || {})[key];
@@ -60,15 +62,30 @@ export function editHPInner(key, name) {
       (hp.temp ? " + " + hp.temp + " temp" : "") +
       "\n\n"
     : name + " has no HP set.\n\n";
-  const ext = SYS().health.enemyHP;
+  const ext = SYS().health.enemyHP,
+    types = SYS().health.damageTypes,
+    mon = types ? monsterOfKey(key, name) : null,
+    def = mon && mon.def;
   const v = prompt(
     now +
       "Type damage (e.g. 7), healing (e.g. +5), or a new value (e.g. =20).\nMax HP: max 30    Temp HP: temp 8 (replaces any temp HP; temp 0 removes)" +
-      (ext ? ext.help(hp) : ""),
+      (ext ? ext.help(hp) : "") +
+      (def ? defText(def) : ""),
     "",
   );
   if (v === null || !v.trim()) return;
-  const t = v.trim().toLowerCase().replace(/\s+/g, "");
+  let t = v.trim().toLowerCase().replace(/\s+/g, ""),
+    typedNote = null;
+  // "12 fire": the monster's immunities, resistances and weaknesses, then on as plain damage
+  const typed = v
+    .trim()
+    .toLowerCase()
+    .match(/^-?(\d+)\s+([a-z][a-z\s-]*)$/);
+  if (typed) {
+    const r = typedDamage(def, +typed[1], typed[2].trim().split(/\s+/), types);
+    t = String(r.n);
+    typedNote = r.note;
+  }
   let cur = hp ? hp.cur : null,
     max = hp ? hp.max : null,
     temp = hp ? hp.temp || 0 : 0,
@@ -80,9 +97,11 @@ export function editHPInner(key, name) {
   const own = ext && ext.parse(t, hp);
   if (own && own.error) return toast(own.error);
   if (own && own.save)
-    return WR({ ["secrets/" + S.code + "/hp/" + key]: own.save }).then(() =>
-      toast(own.msg),
-    );
+    return WR(
+      lookUpd(key, own.save, {
+        ["secrets/" + S.code + "/hp/" + key]: own.save,
+      }),
+    ).then(() => toast(own.msg));
   if (own) {
     cur = own.cur;
     dmgTaken = own.dmg || 0;
@@ -131,8 +150,12 @@ export function editHPInner(key, name) {
     o.major = hp.major;
     if (hp.severe) o.severe = hp.severe;
   }
-  WR({ ["secrets/" + S.code + "/hp/" + key]: o }).then(() => {
-    if (cur <= 0) toast(name + " is down. Tap ✕ to remove them.");
+  if (typedNote) note = typedNote + (note ? " " + note : "");
+  WR(lookUpd(key, o, { ["secrets/" + S.code + "/hp/" + key]: o })).then(() => {
+    if (cur <= 0)
+      toast(
+        (note ? note + " " : "") + name + " is down. Tap ✕ to remove them.",
+      );
     else if (note) toast(note);
     if (dmgTaken > 0 && wasUp)
       concentrationAfterDamage("e_" + key, dmgTaken, cur <= 0);
@@ -267,7 +290,7 @@ export function addGroup(g, upd, hidden) {
   const names = enemyNames(g.name, count, upd);
   // Unknown to players: their records say "Unknown 1…", the real names go in the DM-only masks
   const shown = g.mask
-    ? enemyNames(PUBLIC_UNKNOWN.name, count, upd, true)
+    ? enemyNames(cleanName(g.alias) || PUBLIC_UNKNOWN.name, count, upd, true)
     : names;
   const isHidden = hidden != null ? hidden : !!g.hidden;
   const where = isHidden
@@ -287,6 +310,13 @@ export function addGroup(g, upd, hidden) {
       emoji: g.mask ? PUBLIC_UNKNOWN.emoji : g.emoji || "👹",
       roll,
     };
+    // which monster from the list it is (for its stat block, resistances, abilities, XP)
+    saveRef(key, g.ref);
+    if (g.legend && feature("legendary"))
+      upd["rooms/" + S.code + "/legend/" + key] = {
+        max: g.legend,
+        left: g.legend,
+      };
     if (g.mask)
       upd["secrets/" + S.code + "/masks/" + key] = {
         name: names[i - 1],
@@ -305,6 +335,8 @@ export function addGroup(g, upd, hidden) {
           severe: Math.min(999, t[1]),
         });
       upd["secrets/" + S.code + "/hp/" + key] = o;
+      // inside the record: an update can't write a record and one of its fields together
+      if (!isHidden && enemyLookOn()) upd[where + key].look = lookTier(o);
       hps.push(hp);
     }
   }
@@ -323,6 +355,9 @@ export function reveal(list) {
     };
     if (e.boss) upd["rooms/" + S.code + "/init/enemies/" + e.key].boss = true;
     if (e.rel) upd["rooms/" + S.code + "/init/enemies/" + e.key].rel = e.rel;
+    const tier = lookTier((S.hp || {})[e.key]);
+    if (enemyLookOn() && tier != null)
+      upd["rooms/" + S.code + "/init/enemies/" + e.key].look = tier;
     upd["secrets/" + S.code + "/enemies/" + e.key] = null;
   });
   WR(upd).then(() => {
@@ -369,3 +404,43 @@ export function enemyNames(name, count, pending, shown) {
 // on the DM's rows: what players see instead of the real name
 export const unknownTag = (v) =>
   h("span", { class: "shownas" }, "🎭 Players see “" + v.shownAs + "”");
+
+/* ---------- how hurt an enemy looks, for players (when the DM turns it on) ----------
+   The HP itself is DM-only, so the DM's app writes a rough tier on the enemy's public record. */
+export const LOOKS = [
+  "Unhurt",
+  "🩹 Hurt",
+  "🩸 Bloodied",
+  "🩸 Near death",
+  "💀 Down",
+];
+export const enemyLookOn = () => !!(R().settings || {}).enemyLook;
+export function lookTier(hp) {
+  if (!hp || !hp.max) return null;
+  if (hp.cur <= 0) return 4;
+  const f = hp.cur / hp.max;
+  return f <= 0.25 ? 3 : f <= 0.5 ? 2 : f < 1 ? 1 : 0;
+}
+// adds the look for this HP to `upd` (root paths), if the setting's on and players can see the enemy
+export function lookUpd(key, hp, upd) {
+  if (enemyLookOn() && ((R().init || {}).enemies || {})[key])
+    upd["rooms/" + S.code + "/init/enemies/" + key + "/look"] = lookTier(hp);
+  return upd;
+}
+export const toggleEnemyLook = U("Enemy health for players", () => {
+  const on = !enemyLookOn(),
+    upd = { ["rooms/" + S.code + "/settings/enemyLook"]: on || null };
+  for (const k of Object.keys((R().init || {}).enemies || {}))
+    upd["rooms/" + S.code + "/init/enemies/" + k + "/look"] = on
+      ? lookTier((S.hp || {})[k])
+      : null;
+  WR(upd)
+    .then(() =>
+      toast(
+        on
+          ? "Players now see how hurt enemies look (Unhurt, Bloodied…), never their HP"
+          : "Players no longer see how hurt enemies are",
+      ),
+    )
+    .catch(quiet);
+});

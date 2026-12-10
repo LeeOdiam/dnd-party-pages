@@ -332,9 +332,59 @@ export function dhPanel(uid, wrap) {
   wrap.append(setup);
 }
 
+/* ---------- Battle Points (the SRD's "Building Balanced Encounters") ---------- */
+const BP = {
+  minion: 0,
+  social: 1,
+  support: 1,
+  horde: 2,
+  ranged: 2,
+  skulk: 2,
+  standard: 2,
+  leader: 3,
+  bruiser: 4,
+  solo: 5,
+};
+function rateDh(foes, p) {
+  const role = (e) =>
+    String((e.stats && e.stats.type) || "standard").toLowerCase();
+  const roles = foes.map(role),
+    minions = roles.filter((r) => r === "minion").length,
+    solos = roles.filter((r) => r === "solo").length;
+  let budget = 3 * p.size + 2;
+  if (solos >= 2) budget -= 2;
+  if (!roles.some((r) => ["bruiser", "horde", "leader", "solo"].includes(r)))
+    budget += 1;
+  const spent =
+    roles.reduce((a, r) => a + (BP[r] != null ? BP[r] : 2), 0) +
+    Math.ceil(minions / Math.max(1, p.size));
+  const [label, tone] =
+    spent <= budget - 2
+      ? ["Under budget", "easy"]
+      : spent <= budget
+        ? ["On budget", "ok"]
+        : spent <= budget + 2
+          ? ["A little over budget", "hard"]
+          : ["Over budget", "deadly"];
+  return {
+    label,
+    tone,
+    detail:
+      spent +
+      " of " +
+      budget +
+      " Battle Points for " +
+      p.size +
+      " PC" +
+      (p.size > 1 ? "s" : ""),
+  };
+}
+
 export const daggerheart = {
   id: "daggerheart",
   name: "Daggerheart",
+  // Battle Points: no party level needed, and no XP in Daggerheart
+  encounter: { level: false, rate: rateDh },
   gm: "GM",
   turn: "spotlight",
   hpName: "HP",

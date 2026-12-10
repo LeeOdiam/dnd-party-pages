@@ -2,11 +2,13 @@
    game's list (bestiary/<game>.json, built by tools/bestiary/build.js) and fill in the form from the
    one picked: name, picture, initiative bonus (or DEX), HP dice, and the game's extras (Daggerheart
    thresholds and Relentless, Cosmere bosses). */
+import { rollHP } from "./enemies.js";
 import { style } from "./styles/index.js";
-import { $, h, toast } from "../core/dom.js";
+import { B } from "../core/backend.js";
+import { $, confirmTap, h, refreshSheet, toast } from "../core/dom.js";
 import { fuzzyIndex, fuzzySearch } from "../core/fuzzy.js";
-import { S } from "../core/state.js";
-import { store } from "../core/util.js";
+import { S, sec } from "../core/state.js";
+import { cleanName, cleanRoll, store } from "../core/util.js";
 
 const MAX_SHOWN = 30;
 const lists = {}; // game id -> Promise of { data, index } (one download per game per visit)
@@ -65,9 +67,172 @@ export function searchBestiary(data, index, query) {
     ed ? data.list.filter((e) => e.ed === ed).map((e) => e.name) : [],
   );
   const res = fuzzySearch(index, query, MAX_SHOWN * 3).map((r) => r.item);
-  return res
-    .filter((e) => !ed || e.ed === ed || !preferred.has(e.name))
-    .slice(0, MAX_SHOWN);
+  // the DM's own monsters first
+  const mine = myMonsters(data.game),
+    mineHits = fuzzySearch(
+      fuzzyIndex(mine, (e) => ({ name: e.name, tags: e.tags })),
+      query,
+      10,
+    ).map((r) => r.item);
+  return [
+    ...mineHits,
+    ...res.filter((e) => !ed || e.ed === ed || !preferred.has(e.name)),
+  ].slice(0, MAX_SHOWN);
+}
+
+// which monster an enemy is, from its name: "Werewolf Huma 2" is the second "Werewolf Human"
+// (numbered names are cut to 13 characters, see enemyNames in enemies.js)
+export function monsterOf(data, name) {
+  const stem = String(name || "").replace(/ \d+$/, "");
+  if (!stem) return null;
+  const hits = data.list.filter((e) => {
+    const n = e.short || e.name;
+    return (
+      n === stem ||
+      e.name === stem ||
+      (stem.length === 13 && n.slice(0, 13) === stem)
+    );
+  });
+  const ed = edPref(data);
+  return hits.find((e) => !e.ed || e.ed === ed) || hits[0] || null;
+}
+
+/* Which monster an enemy is: the one it was added as (secrets/<code>/refs), else matched by its name.
+   null when the list isn't downloaded yet or it isn't a monster from the list. */
+export function monsterOfKey(key, name) {
+  const game = lookupGame(),
+    r = bestiaryReady(game);
+  if (!r) return null;
+  const ref = sec("refs")[key];
+  if (ref && ref.startsWith(game + ":")) {
+    const id = ref.slice(game.length + 1);
+    const hit = [...myMonsters(game), ...r.data.list].find((e) => e.id === id);
+    if (hit) return hit;
+  }
+  return monsterOf(
+    { ...r.data, list: [...myMonsters(game), ...r.data.list] },
+    name,
+  );
+}
+
+/* Remembers which monster an enemy is. Saved on its own, quietly: if the database rules haven't been
+   published yet, adding the enemy still works (the tools fall back to matching its name). */
+export function saveRef(key, ref) {
+  if (!ref) return;
+  B.update("", {
+    ["secrets/" + S.code + "/refs/" + key]: String(ref).slice(0, 100),
+  }).catch(() => {});
+}
+
+/* ---------- the DM's own monsters, kept on this device per game ---------- */
+export const myMonsters = (game) => store.get("pq.myMonsters." + game, []);
+const saveMine = (game, list) => store.set("pq.myMonsters." + game, list);
+const slugOf = (n) =>
+  "mine:" +
+  String(n)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+// what's in the add-enemy form, as one of the DM's monsters
+export function saveFormAsMonster() {
+  const ef = style().enemyForm || {},
+    name = cleanName($("#eName").value),
+    hp = $("#eHP").value.trim();
+  if (!name) return toast("Type the monster’s name first.");
+  if (!rollHP(hp))
+    return toast("HP should be a number like 15 or dice like 2d6+3.");
+  const fill = { emoji: $("#eEmoji").value };
+  if (hp) fill.hp = hp;
+  const bonus = cleanRoll($("#eBonus").value),
+    roll = cleanRoll($("#eRoll").value),
+    rel = Math.round(Number($("#eRel").value));
+  if (ef.bonus && bonus != null) fill.bonus = bonus;
+  if (ef.needRoll && roll != null) fill.roll = roll; // Call of Cthulhu: DEX
+  if (ef.rel && rel >= 2) fill.rel = Math.min(9, rel);
+  if (ef.boss && $("#eBoss").checked) fill.boss = true;
+  const x = pickedExtras();
+  if (x.thr) fill.thr = x.thr;
+  const game = lookupGame(),
+    list = myMonsters(game).filter((e) => e.name !== name);
+  const bits = ["⭐ My monster"];
+  if (hp) bits.push("HP " + hp);
+  list.push({
+    id: slugOf(name),
+    name,
+    meta: bits.join(" · "),
+    tags: "mine my",
+    fill,
+  });
+  saveMine(game, list);
+  toast("Saved “" + name + "” to your monsters");
+  refreshSheet();
+}
+
+export function myMonstersSheet() {
+  const game = lookupGame(),
+    list = myMonsters(game),
+    wrap = h("div");
+  wrap.append(
+    h(
+      "p",
+      { class: "muted", style: "margin-top:0;font-size:13px" },
+      "Your own monsters for this game, kept on this device. They come first when you type a name. " +
+        "To add one, fill in the add-enemy form (name, HP, bonus…) and save it here.",
+    ),
+    h(
+      "button",
+      {
+        class: "btn-gold",
+        style: "width:100%",
+        disabled: !$("#eName").value.trim(),
+        onclick: saveFormAsMonster,
+      },
+      $("#eName").value.trim()
+        ? "⭐ Save “" + cleanName($("#eName").value) + "” from the form"
+        : "Fill in the add-enemy form first",
+    ),
+  );
+  if (!list.length)
+    wrap.append(h("div", { class: "empty" }, "No monsters of your own yet."));
+  list
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .forEach((e) =>
+      wrap.append(
+        h(
+          "div",
+          { class: "item", style: "margin-top:6px" },
+          h("span", { class: "lookup-emoji" }, e.fill.emoji || "👹"),
+          h(
+            "div",
+            { class: "name" },
+            h("b", {}, e.name),
+            h(
+              "span",
+              { class: "life" },
+              e.meta.replace("⭐ My monster · ", ""),
+            ),
+          ),
+          h(
+            "button",
+            {
+              class: "iconbtn",
+              title: "Delete",
+              onclick: (ev) =>
+                confirmTap(ev.currentTarget, "Delete?", () => {
+                  saveMine(
+                    game,
+                    myMonsters(game).filter((x) => x.id !== e.id),
+                  );
+                  refreshSheet();
+                }),
+            },
+            "✕",
+          ),
+        ),
+      ),
+    );
+  return wrap;
 }
 
 const box = () => $("#eLookup");
@@ -155,6 +320,9 @@ function render(data, list, query) {
           "span",
           { class: "lookup-name" },
           highlight(e.name, query),
+          e.id.startsWith("mine:")
+            ? h("span", { class: "lookup-ed" }, " ⭐")
+            : null,
           e.ed && e.ed !== edPref(data)
             ? h("span", { class: "lookup-ed" }, " " + e.ed)
             : null,
@@ -192,16 +360,18 @@ function render(data, list, query) {
             ),
           )
         : null,
-      h(
-        "button",
-        {
-          type: "button",
-          class: "lookup-credit",
-          title: data.credit,
-          onclick: () => toast(data.credit),
-        },
-        data.label || "Credits",
-      ),
+      data.credit
+        ? h(
+            "button",
+            {
+              type: "button",
+              class: "lookup-credit",
+              title: data.credit,
+              onclick: () => toast(data.credit),
+            },
+            data.label || "Credits",
+          )
+        : null,
     ),
   );
   place(b);
@@ -241,6 +411,7 @@ export function suggest(keepActive) {
   if (q.length < 2) return close();
   const game = lookupGame();
   loadBestiary(game)
+    .catch(() => ({ data: { game, list: [], label: "" }, index: [] })) // offline: still the DM's own
     .then(({ data, index }) => {
       if (mine !== seq || $("#eName").value.trim() !== q) return; // typed over meanwhile
       if (document.activeElement !== $("#eName") && !keepActive) return;
@@ -286,6 +457,7 @@ export function pick(data, e) {
     game: data.game,
     hp: String(f.hp == null ? "" : f.hp),
     thr: f.thr || null,
+    legend: e.legend || null,
     filled,
   };
   close();
@@ -301,6 +473,7 @@ export function pickedExtras() {
   if (!picked || $("#eHP").value.trim() !== picked.hp) return {};
   const x = { ref: picked.game + ":" + picked.id };
   if (picked.thr) x.thr = picked.thr;
+  if (picked.legend) x.legend = picked.legend;
   return x;
 }
 

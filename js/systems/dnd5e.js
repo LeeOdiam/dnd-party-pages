@@ -10,7 +10,7 @@ import {
 import { W, quiet } from "../core/db.js";
 import { closeSheet, confirmTap, h, openSheet, toast } from "../core/dom.js";
 import { R, S, deathOf, isDM, meUid, phpOf, prof } from "../core/state.js";
-import { rollDie } from "../core/util.js";
+import { rollDie, store } from "../core/util.js";
 import { openCharacter } from "../rooms/character.js";
 import {
   hpObj,
@@ -919,9 +919,142 @@ export function dndPanel(uid) {
   return wrap;
 }
 
+/* ---------- encounter difficulty and XP (the DM's rule set from the monster list: 2024 or 2014) ---------- */
+// 2024 DMG: XP budget per character, by level: Low, Moderate, High
+const BUDGET_2024 = [
+  [50, 75, 100],
+  [100, 150, 200],
+  [150, 225, 400],
+  [250, 375, 500],
+  [500, 750, 1100],
+  [600, 1000, 1400],
+  [750, 1300, 1700],
+  [1000, 1700, 2100],
+  [1300, 2000, 2600],
+  [1600, 2300, 3100],
+  [1900, 2900, 4100],
+  [2200, 3700, 4700],
+  [2600, 4200, 5400],
+  [2900, 4900, 6200],
+  [3300, 5400, 7800],
+  [3800, 6100, 9800],
+  [4500, 7200, 11700],
+  [5000, 8700, 14200],
+  [5500, 10700, 17200],
+  [6400, 13200, 22000],
+];
+// 2014 DMG: XP thresholds per character, by level: Easy, Medium, Hard, Deadly
+const THRESH_2014 = [
+  [25, 50, 75, 100],
+  [50, 100, 150, 200],
+  [75, 150, 225, 400],
+  [125, 250, 375, 500],
+  [250, 500, 750, 1100],
+  [300, 600, 900, 1400],
+  [350, 750, 1100, 1700],
+  [450, 900, 1400, 2100],
+  [550, 1100, 1600, 2400],
+  [600, 1200, 1900, 2800],
+  [800, 1600, 2400, 3600],
+  [1000, 2000, 3000, 4500],
+  [1100, 2200, 3400, 5100],
+  [1250, 2500, 3800, 5700],
+  [1400, 2800, 4300, 6400],
+  [1600, 3200, 4800, 7200],
+  [2000, 3900, 5900, 8800],
+  [2100, 4200, 6300, 9500],
+  [2400, 4900, 7300, 10900],
+  [2800, 5700, 8500, 12700],
+];
+// 2014: more monsters count for more (1, 2, 3–6, 7–10, 11–14, 15+); small or big parties shift a step
+const MULT_2014 = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5];
+const comma = (n) => Math.round(n).toLocaleString("en-US");
+function rate5e(foes, p) {
+  const lvl = Math.max(1, Math.min(20, p.level)),
+    xp = foes.reduce((a, e) => a + ((e.stats && e.stats.xp) || 0), 0),
+    who = p.size + " × level " + lvl;
+  if (store.get("pq.bestiaryEd.dnd5e", "2024") === "2014") {
+    const n = foes.length,
+      step =
+        n === 1 ? 1 : n === 2 ? 2 : n <= 6 ? 3 : n <= 10 ? 4 : n <= 14 ? 5 : 6,
+      m =
+        MULT_2014[
+          Math.max(
+            0,
+            Math.min(7, step + (p.size < 3 ? 1 : p.size >= 6 ? -1 : 0)),
+          )
+        ];
+    const adj = xp * m,
+      [easy, medium, hard, deadly] = THRESH_2014[lvl - 1].map(
+        (t) => t * p.size,
+      );
+    const [label, tone] =
+      adj >= deadly
+        ? ["Deadly", "deadly"]
+        : adj >= hard
+          ? ["Hard", "hard"]
+          : adj >= medium
+            ? ["Medium", "ok"]
+            : adj >= easy
+              ? ["Easy", "easy"]
+              : ["Trivial", "easy"];
+    return {
+      label,
+      tone,
+      detail:
+        comma(xp) +
+        " XP ×" +
+        m +
+        " = " +
+        comma(adj) +
+        " · Easy " +
+        comma(easy) +
+        " · Medium " +
+        comma(medium) +
+        " · Hard " +
+        comma(hard) +
+        " · Deadly " +
+        comma(deadly) +
+        " · " +
+        who +
+        " (2014 rules)",
+    };
+  }
+  const [low, mod, high] = BUDGET_2024[lvl - 1].map((t) => t * p.size);
+  const [label, tone] =
+    xp <= low
+      ? ["Low", "easy"]
+      : xp <= mod
+        ? ["Moderate", "ok"]
+        : xp <= high
+          ? ["High", "hard"]
+          : ["Above High", "deadly"];
+  return {
+    label,
+    tone,
+    detail:
+      comma(xp) +
+      " XP · Low ≤" +
+      comma(low) +
+      " · Moderate ≤" +
+      comma(mod) +
+      " · High ≤" +
+      comma(high) +
+      " · " +
+      who,
+  };
+}
+
 export const dnd5e = {
   id: "dnd5e",
   name: "D&D 5e",
+  // how hard a fight is, and XP when it ends (monsters from the list)
+  encounter: {
+    level: true,
+    xp: (e) => (e.stats && e.stats.xp) || 0,
+    rate: rate5e,
+    award: (total, size) => Math.floor(total / size),
+  },
   gm: "DM",
   turn: "initiative",
   hpName: "HP",
@@ -936,6 +1069,7 @@ export const dnd5e = {
   conds: null, // uses the D&D list defined with the death-save rules
   conds: [...CONDITIONS, { ...EXHAUSTION, max: 6, deathAt: 6 }],
   health: {
+    damageTypes: "multiply", // "12 fire" against a monster: immune 0, resistant half, vulnerable double
     state: dndState,
     summary: dndSummary,
     panel: dndPanel,

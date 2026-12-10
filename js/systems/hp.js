@@ -91,3 +91,107 @@ export function soak(hp, amt) {
     used = Math.min(t, amt);
   return { temp: t - used, rest: amt - used, used };
 }
+
+/* ---------- typed damage against a monster from the list: "12 fire", "12 slashing magic" ----------
+   def (from the monster list): { imm, res, vul | weak: [{ t: type, v: amount (Pathfinder), x: words that
+   cancel it }], notes }. The game says how they work (profile health.damageTypes):
+     "multiply" (D&D): immune 0, resistant half (rounded down), vulnerable double
+     "flat" (Pathfinder): immune 0, the highest weakness that applies is added, the highest resistance taken off */
+const PHYSICAL = ["bludgeoning", "piercing", "slashing"];
+
+function applies(list, words) {
+  return (list || []).filter((d) => {
+    const t = String(d.t).toLowerCase();
+    const hit =
+      words.includes(t) ||
+      t === "all-damage" ||
+      (t === "physical" && words.some((w) => PHYSICAL.includes(w)));
+    const cancelled = (d.x || []).some((x) => {
+      const s = String(x).toLowerCase();
+      return words.some((w) => w.length > 2 && (s === w || s.includes(w)));
+    });
+    return hit && !cancelled;
+  });
+}
+
+export function typedDamage(def, n, words, mode) {
+  if (!def) return { n, note: null };
+  const imm = applies(def.imm, words),
+    res = applies(def.res, words),
+    vul = applies(mode === "flat" ? def.weak : def.vul, words);
+  const what = words.join(" ");
+  if (imm.length) return { n: 0, note: "Immune to " + what + ": no damage." };
+  if (mode === "flat") {
+    const w = Math.max(0, ...vul.map((d) => d.v || 0)),
+      r = Math.max(0, ...res.map((d) => d.v || 0)),
+      out = Math.max(0, n + w - r);
+    if (!w && !r) return { n, note: null };
+    return {
+      n: out,
+      note:
+        n +
+        " " +
+        what +
+        (w ? " + weakness " + w : "") +
+        (r ? " − resistance " + r : "") +
+        " = " +
+        out +
+        ".",
+    };
+  }
+  if (res.length && vul.length) return { n, note: null };
+  if (res.length)
+    return {
+      n: Math.floor(n / 2),
+      note: "Resists " + what + ": " + n + " → " + Math.floor(n / 2) + ".",
+    };
+  if (vul.length)
+    return {
+      n: n * 2,
+      note: "Vulnerable to " + what + ": " + n + " → " + n * 2 + ".",
+    };
+  return { n, note: null };
+}
+
+// for the HP prompt: "Immune: poison · Resists: cold · Vulnerable: bludgeoning"
+export function defText(def) {
+  if (!def) return "";
+  const list = (l) =>
+    (l || []).map(
+      (d) => d.t + (d.v ? " " + d.v : "") + (d.x && d.x.length ? "*" : ""),
+    );
+  const parts = [
+    ["Immune", list(def.imm)],
+    ["Resists", list(def.res)],
+    ["Vulnerable", list(def.vul)],
+    ["Weak", list(def.weak)],
+  ]
+    .filter(([, l]) => l.length)
+    .map(([k, l]) => k + ": " + [...new Set(l)].join(", "));
+  if (!parts.length && !(def.notes || []).length) return "";
+  const cond = [
+    ...(def.imm || []),
+    ...(def.res || []),
+    ...(def.weak || []),
+  ].some((d) => d.x && d.x.length);
+  return (
+    "\n" +
+    parts.join(" · ") +
+    (cond
+      ? "\n* not against: " +
+        [
+          ...new Set(
+            [
+              ...(def.imm || []),
+              ...(def.res || []),
+              ...(def.weak || []),
+            ].flatMap((d) => d.x || []),
+          ),
+        ]
+          .slice(0, 6)
+          .join(", ")
+      : "") +
+    "\nAdd the damage type to apply these: 12 fire" +
+    (cond ? " (or 12 slashing magic)" : "")
+  );
+}

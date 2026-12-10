@@ -9,6 +9,7 @@
      qtype/<uid>            kind of question: 'quick' | 'rules' | 'action'
      rolls/<uid>            initiative roll (or DEX, or tiebreak)
      init                   active, round, currentId, rollcall, order[], enemies/<key>, picking, gm
+                            (an enemy: name, emoji, roll, boss, rel, look 0-4 when enemyLook is on)
      php/<uid>              player HP { cur, max, temp }
      death/<uid>            down / dying state (fields depend on the game)
      stats/<uid>/<name>     other numbers a game tracks (Sanity, Stress, Hunger…)
@@ -19,10 +20,13 @@
      legend/<key>           legendary actions { max, left }
      tokens/<uid>           Daggerheart spotlight tokens used
      pools                  fear (Daggerheart)
-     settings               partyHP, tracker
+     settings               partyHP, tracker, gmPass, enemyLook (players see how hurt enemies look)
      log/<id>               public combat log { t, m }
    secrets/<code>/          DM-only: enemies/<key> (hidden enemies), hp/<key> (enemy HP),
-                            masks/<key> (the real name and picture of an enemy players see as "Unknown")
+                            masks/<key> (the real name and picture of an enemy players see as "Unknown"),
+                            refs/<key> (which monster from the list it is, e.g. "dnd5e:2024/skeleton"),
+                            abil/<key>/<i> (uses spent of its limited abilities: Recharge, 3/Day),
+                            notes/<id> (the DM's round reminders { round, text, done })
    userRooms/<uid>/<code>   the rooms in someone's "My rooms" list
    ownerRooms, admins, hosts, invites     accounts (see SETUP.md)
 
@@ -98,7 +102,7 @@ export function clearEnemyData(code, key, room, secrets, upd) {
       upd["rooms/" + code + "/" + node + "/" + id] = null;
   if ((room.legend || {})[key] != null)
     upd["rooms/" + code + "/legend/" + key] = null;
-  for (const node of ["hp", "masks"])
+  for (const node of ["hp", "masks", "refs", "abil"])
     if (((secrets || {})[node] || {})[key] != null)
       upd["secrets/" + code + "/" + node + "/" + key] = null;
   return upd;

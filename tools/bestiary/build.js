@@ -183,6 +183,10 @@ function entry(game, o) {
   e.meta = o.meta;
   e.tags = words(o.tags || []);
   e.fill = clean(o.fill);
+  // for the DM's fight tools: resistances (HP prompt), limited abilities, legendary actions per round
+  if (o.def && Object.keys(o.def).length) e.def = o.def;
+  if (o.abil && o.abil.length) e.abil = o.abil;
+  if (o.legend) e.legend = o.legend;
   return e;
 }
 // other forms of the same monster, by id: what the DM's "Change form" offers first.
@@ -226,6 +230,44 @@ function write(game, info, list, full) {
 }
 
 /* ---------------------------------------------------------------- D&D 5e (SRD 5.1 and 5.2) */
+// resistances etc. in a form the HP prompt can use: [{ t: type, x: [words that cancel it] }] plus notes
+// for the ones it can't apply by itself. "from nonmagical weapons that aren't silvered" -> x: magic, silver
+const TYPES5 = ["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"];
+function def5e(m) {
+  const def = { imm: [], res: [], vul: [], notes: [] };
+  const read = (list, key, label) => {
+    for (const raw of list || []) {
+      const s = String(raw.name || raw).toLowerCase();
+      const types = TYPES5.filter((t) => new RegExp("\\b" + t + "\\b").test(s));
+      if (types.length === 1 && s.trim() === types[0]) def[key].push({ t: types[0] });
+      else if (types.length && /nonmagical/.test(s)) {
+        const x = ["magic", "magical"];
+        if (/silver/.test(s)) x.push("silver", "silvered");
+        if (/adamantine/.test(s)) x.push("adamantine");
+        types.forEach((t) => def[key].push({ t, x }));
+        def.notes.push(label + " " + s);
+      } else def.notes.push(label + " " + s);
+    }
+  };
+  read(m.damage_immunities, "imm", "immune to");
+  read(m.damage_resistances, "res", "resists");
+  read(m.damage_vulnerabilities, "vul", "vulnerable to");
+  return clean(def);
+}
+// limited abilities: "Fire Breath (Recharge 5–6)", "Legendary Resistance (3/Day)"
+function abil5e(m) {
+  const out = [];
+  for (const k of ["special_abilities", "actions", "bonus_actions", "reactions"])
+    for (const a of m[k] || []) {
+      const u = a.usage;
+      if (!u) continue;
+      if (u.type === "recharge on roll" && u.min_value) out.push({ n: a.name, r: u.min_value });
+      else if (u.type === "per day" && u.times) out.push({ n: a.name, u: u.times });
+      else if (u.type === "recharge after rest") out.push({ n: a.name, u: 1 });
+    }
+  return out;
+}
+
 const CR = (cr) => ({ 0.125: "⅛", 0.25: "¼", 0.5: "½" })[cr] || String(cr);
 function dnd5e() {
   const list = [],
@@ -298,6 +340,9 @@ function dnd5e() {
           meta: "CR " + CR(m.challenge_rating) + " · " + cap(m.size) + " " + m.type + (m.subtype ? " (" + m.subtype + ")" : ""),
           tags: [m.type, m.subtype, m.size, ed],
           fill: { hp: hpRoll || m.hit_points, bonus: mod(m.dexterity), emoji: emojiFor(m.name, [m.type]) },
+          def: def5e(m),
+          abil: abil5e(m),
+          legend: (m.legendary_actions || []).length ? 3 : null,
         }),
       );
     }
@@ -486,6 +531,11 @@ function pf2e() {
               .join(", "),
           tags: [traits, SIZES[s.traits.size.value], s.traits.rarity !== "common" ? s.traits.rarity : "", folder ? folder.replace(/-/g, " ") : ""],
           fill: { hp: a.hp.max, bonus: s.perception.mod, emoji: emojiFor(d.name, traits) },
+          def: clean({
+            imm: (a.immunities || []).map((x) => ({ t: x.type, x: (x.exceptions || []).map((y) => y.label || y) })),
+            res: (a.resistances || []).map((x) => ({ t: x.type, v: x.value, x: (x.exceptions || []).map((y) => y.label || y) })),
+            weak: (a.weaknesses || []).map((x) => ({ t: x.type, v: x.value, x: (x.exceptions || []).map((y) => y.label || y) })),
+          }),
         }),
       );
     }

@@ -1000,3 +1000,75 @@ body.has-nowbar .turnbar.dock-top {
   color: var(--gold2);
   text-align: left;
 }
+
+/* how hard the fight is (js/combat/difficulty.js) */
+.difficulty {
+  display: block;
+  width: 100%;
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  min-height: 0;
+  text-align: left;
+  background: var(--panel2);
+  border-left: 4px solid var(--line);
+}
+.difficulty.hide {
+  display: none;
+}
+.difficulty b {
+  display: block;
+}
+.difficulty small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.difficulty.easy {
+  border-left-color: var(--green);
+}
+.difficulty.ok {
+  border-left-color: var(--gold);
+}
+.difficulty.hard {
+  border-left-color: #d17a22;
+}
+.difficulty.deadly {
+  border-left-color: var(--red);
+}
+/* a round reminder, at the top of the DM's turn list */
+.banner.remind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--gold);
+  color: #1b1408;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  padding: 10px 12px;
+}
+.banner.remind button {
+  flex: 0 0 auto;
+  background: #1b1408;
+  color: var(--gold2);
+}
+/* limited abilities on the DM's enemy rows: Recharge, 3/Day */
+.chip.abil {
+  cursor: pointer;
+  border-color: var(--gold);
+}
+.chip.abil.spent {
+  border-color: var(--line);
+  color: var(--muted);
+}
+/* how hurt an enemy looks, for players */
+.looks {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.looks.look2,
+.looks.look3 {
+  color: #ff8a86;
+}

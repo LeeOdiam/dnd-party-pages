@@ -8,11 +8,14 @@
      they're used, not at install, and refreshed like the app code. */
 const VERSION = "pq-fb-v11";
 const APP_FILES = [
+  "./js/combat/abilities.js",
   "./js/combat/bestiary.js",
+  "./js/combat/difficulty.js",
   "./js/combat/encounters.js",
   "./js/combat/enemies.js",
   "./js/combat/forms.js",
   "./js/combat/order.js",
+  "./js/combat/reminders.js",
   "./js/combat/styles/common.js",
   "./js/combat/styles/declare.js",
   "./js/combat/styles/fastslow.js",

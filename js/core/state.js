@@ -8,6 +8,7 @@ export const app = {
   authResolve: null,
   reordering: false,
   undoLabel: null,
+  lastXP: null, // the fight that just ended, for the DM's "XP to share" banner
   draftAvatar: store.get("pq.avatar") || {
     type: "emoji",
     emoji: EMOJIS[0],
@@ -122,6 +123,8 @@ export function entityName(t) {
    "Unknown 1" with a ❓, and its real name and picture are in the DM-only secrets/<code>/masks.
    dmView(e) is what the DM sees. */
 export const PUBLIC_UNKNOWN = { name: "Unknown", emoji: "❓" };
+// one node of the DM-only secrets/<code> (refs, abil, notes…), or {} when there's none or this isn't the DM
+export const sec = (node) => (S.secretRaw || {})[node] || {};
 export const maskOf = (key) => (S.masks || {})[key] || null;
 export function dmView(e) {
   const m = e && maskOf(e.key);

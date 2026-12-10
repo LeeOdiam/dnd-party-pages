@@ -1,7 +1,13 @@
 /* Starts the app and connects buttons to actions. */
-import { pickedExtras, resetLookup, setupLookup } from "./combat/bestiary.js";
+import {
+  myMonstersSheet,
+  pickedExtras,
+  resetLookup,
+  setupLookup,
+} from "./combat/bestiary.js";
 import { encounterSheet } from "./combat/encounters.js";
-import { addGroup, rollHP } from "./combat/enemies.js";
+import { addGroup, rollHP, toggleEnemyLook } from "./combat/enemies.js";
+import { remindersSheet } from "./combat/reminders.js";
 import { style } from "./combat/styles/index.js";
 import { dmEnd, dmNext, dmPrev, dmStart } from "./combat/turns.js";
 import { B, authReady } from "./core/backend.js";
@@ -387,6 +393,13 @@ SYSTEM_ORDER.forEach((k) =>
   $("#roomSystem").append(h("option", { value: k }, systems()[k].name)),
 );
 
+$("#dMine").onclick = () => openSheet("⭐ My monsters", myMonstersSheet);
+$("#dNotes").onclick = () => openSheet("⏰ Round reminders", remindersSheet);
+$("#dLook").onclick = () => toggleEnemyLook();
+// Unknown enemies: what players see instead (optional)
+$("#eMask").onchange = () =>
+  $("#eAlias").classList.toggle("hide", !$("#eMask").checked);
+
 $("#eAdd").onclick = U("Add enemies", () => {
   const g = {
     name: cleanName($("#eName").value) || "Enemy",
@@ -400,6 +413,7 @@ $("#eAdd").onclick = U("Add enemies", () => {
     hp: $("#eHP").value.trim(),
     hidden: $("#eHidden").checked,
     mask: $("#eMask").checked,
+    alias: $("#eMask").checked ? cleanName($("#eAlias").value) : "",
     ...pickedExtras(), // picked from the monster list: its id, Daggerheart thresholds
   };
   const ef = style().enemyForm || {};
@@ -431,6 +445,8 @@ $("#eAdd").onclick = U("Add enemies", () => {
   $("#eCount").value = 1;
   $("#eHidden").checked = false;
   $("#eMask").checked = false;
+  $("#eAlias").value = "";
+  $("#eAlias").classList.add("hide");
   $("#eBoss").checked = false;
   $("#eRel").value = "";
   resetLookup();

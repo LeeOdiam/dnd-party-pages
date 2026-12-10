@@ -324,9 +324,67 @@ export function pf2Panel(uid, wrap) {
   wrap.append(counter(uid, "hero", "⭐ Hero Points", { max: 3, def: 1 }));
 }
 
+/* ---------- encounter threat and XP (GM Core: creature XP by level against the party's) ---------- */
+const PF_XP = {
+  "-4": 10,
+  "-3": 15,
+  "-2": 20,
+  "-1": 30,
+  0: 40,
+  1: 60,
+  2: 80,
+  3: 120,
+  4: 160,
+};
+const PF_THREAT = [
+  ["Trivial", 40, 10, "easy"],
+  ["Low", 60, 20, "easy"],
+  ["Moderate", 80, 20, "ok"],
+  ["Severe", 120, 30, "hard"],
+  ["Extreme", 160, 40, "deadly"],
+];
+function pfXP(e, p) {
+  const d = ((e.stats && e.stats.level) || 0) - p.level;
+  if (d < -4) return 0;
+  if (d > 4) return Math.round(160 * Math.pow(2, (d - 4) / 2)); // off the table: doubles every two levels
+  return PF_XP[d];
+}
+function ratePf(foes, p) {
+  const xp = foes.reduce((a, e) => a + pfXP(e, p), 0),
+    budget = PF_THREAT.map(([n, b, adj, tone]) => [
+      n,
+      b + adj * (p.size - 4),
+      tone,
+    ]);
+  const hit = budget.find(([, b]) => xp <= b) || [
+    "Beyond Extreme",
+    Infinity,
+    "deadly",
+  ];
+  return {
+    label: hit[0] + " threat",
+    tone: hit[2],
+    detail:
+      xp +
+      " XP · " +
+      budget.map(([n, b]) => n + " " + b).join(" · ") +
+      " · " +
+      p.size +
+      " × level " +
+      p.level,
+  };
+}
+
 export const pf2e = {
   id: "pf2e",
   name: "Pathfinder 2e",
+  // encounter threat, and XP when it ends: each character gets the encounter's XP (scaled for party size)
+  encounter: {
+    level: true,
+    xp: pfXP,
+    rate: ratePf,
+    award: (total, size) => Math.round((total * 4) / size),
+  },
   gm: "GM",
   turn: "initiative",
   hpName: "HP",
@@ -481,6 +539,7 @@ export const pf2e = {
     C("undetected", "❔", "Undetected", "Foes don’t know where you are."),
   ],
   health: {
+    damageTypes: "flat", // "12 fire" against a monster: immunity 0, + weakness, − resistance
     state: (uid) => {
       const d = deathOf(uid) || {},
         hp = phpOf(uid);

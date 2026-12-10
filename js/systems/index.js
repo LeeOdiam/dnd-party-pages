@@ -7,6 +7,13 @@
      initDie,                  (optional) die for rolled initiative, default 20
      hpName,                   'HP' or 'Health'
      features: { … },          concentration, legendary, lair, reaction, rollBonus
+     encounter: {              (optional) how hard a fight is, for the DM, from monsters in the list
+       level                   whether it needs the party's level (the DM sets it)
+       rate(foes, party)       { label, tone: easy|ok|hard|deadly, detail }; foes: monster list entries,
+                               party: { size, level }
+       xp(e, party)            (optional) XP for one foe: the end-of-combat XP sheet
+       award(total, size)      XP for each player
+     }
      conds: [ … ],             condition catalogue, built with C() from stats.js.
                                { max } makes a condition valued (1..max); { deathAt } kills at that value;
                                { endTurnDrop } lowers it by 1 at the end of the creature's turn; { group } heads a section.
@@ -17,6 +24,8 @@
        phrase(prev, death)     combat-log text for a change in down/dying state (or null)
        turnBanner(state)       the "it's your turn" banner text for that state
        zeroDeath()             (optional) what 0 HP from the "track HP" prompt means, e.g. D&D's death saves
+       damageTypes             (optional) how "12 fire" works against a monster from the list: "multiply" (D&D:
+                               immune, resistant half, vulnerable double) or "flat" (Pathfinder: weakness +, resistance −)
        enemyHP: {              (optional) extra commands in the DM's enemy HP prompt
          help(hp)              text added to the prompt
          parse(t, hp)          null to fall through, or { cur, note, dmg } / { save, msg }

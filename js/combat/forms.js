@@ -5,34 +5,19 @@
      list (polymorph, wild shape) */
 import {
   bestiaryReady,
-  edPref,
   lookupGame,
+  monsterOfKey,
+  saveRef,
   searchBestiary,
 } from "./bestiary.js";
-import { enemyNames, rollHP } from "./enemies.js";
+import { enemyNames, lookUpd, rollHP } from "./enemies.js";
 import { style } from "./styles/index.js";
 import { WR, quiet } from "../core/db.js";
 import { closeSheet, h, openSheet, refreshSheet, toast } from "../core/dom.js";
 import { logEvent } from "../core/log.js";
 import { PUBLIC_UNKNOWN, R, S, dmView, maskOf } from "../core/state.js";
 import { U } from "../core/undo.js";
-
-// which monster an enemy is, from its name: "Werewolf Huma 2" is the second "Werewolf Human"
-// (numbered names are cut to 13 characters, see enemyNames in enemies.js)
-export function monsterOf(data, name) {
-  const stem = String(name || "").replace(/ \d+$/, "");
-  if (!stem) return null;
-  const hits = data.list.filter((e) => {
-    const n = e.short || e.name;
-    return (
-      n === stem ||
-      e.name === stem ||
-      (stem.length === 13 && n.slice(0, 13) === stem)
-    );
-  });
-  const ed = edPref(data);
-  return hits.find((e) => !e.ed || e.ed === ed) || hits[0] || null;
-}
+import { cleanName } from "../core/util.js";
 
 const formsOf = (data, m) =>
   m && m.forms
@@ -50,6 +35,21 @@ const recordPath = (key) =>
     ? "secrets/" + S.code + "/enemies/"
     : "rooms/" + S.code + "/init/enemies/") + key;
 
+// what players see for an Unknown enemy: "Hooded figure" instead of "Unknown 1"
+export const renameUnknown = U("Rename", (key) => {
+  const e = enemyByKey(key);
+  if (!e || !e.shownAs) return;
+  const v = prompt(
+    "What should players see instead of the real name?",
+    e.shownAs,
+  );
+  const name = cleanName(v);
+  if (!name || name === e.shownAs) return;
+  WR({ [recordPath(key) + "/name"]: name })
+    .then(() => toast("Players now see " + name))
+    .catch(quiet);
+});
+
 export const openForms = (e) =>
   openSheet(dmView(e).name, () => formSheet(e.key));
 
@@ -57,7 +57,7 @@ export const openForms = (e) =>
    Revealing puts them back where players can see them. */
 export const toggleUnknown = U(
   (key) => (maskOf(key) ? "Reveal what it is" : "Make it Unknown"),
-  (key) => {
+  (key, alias) => {
     const e = enemyByKey(key);
     if (!e) return;
     const path = recordPath(key),
@@ -75,7 +75,12 @@ export const toggleUnknown = U(
         })
         .catch(quiet);
     } else {
-      const shown = enemyNames(PUBLIC_UNKNOWN.name, 1, {}, true)[0];
+      const shown = enemyNames(
+        cleanName(alias) || PUBLIC_UNKNOWN.name,
+        1,
+        {},
+        true,
+      )[0];
       WR({
         [path + "/name"]: shown,
         [path + "/emoji"]: PUBLIC_UNKNOWN.emoji,
@@ -90,7 +95,7 @@ export const toggleUnknown = U(
 // on the DM's enemy row, when its monster has other forms or a next phase
 export function formButton(e) {
   const r = bestiaryReady(lookupGame());
-  const m = r && monsterOf(r.data, e.name);
+  const m = r && monsterOfKey(e.key, e.name);
   if (!m || !formsOf(r.data, m).length) return null;
   return h(
     "button",
@@ -130,27 +135,57 @@ export function formSheet(key) {
     return wrap;
   }
   // what players see: works without the monster list too
+  const alias = h("input", {
+    maxlength: "16",
+    autocomplete: "off",
+    placeholder: PUBLIC_UNKNOWN.name,
+    "data-keep": "alias",
+    title: "What players see instead of the real name",
+  });
   wrap.append(
-    h(
-      "div",
-      { class: "row", style: "margin-bottom:10px" },
-      h(
-        "span",
-        { class: "muted", style: "font-size:13px" },
-        e.shownAs
-          ? "Players see “" + e.shownAs + "” " + PUBLIC_UNKNOWN.emoji
-          : "Players see its name",
-      ),
-      h(
-        "button",
-        {
-          class: "btn-small" + (e.shownAs ? " btn-gold" : ""),
-          style: "flex:0 0 auto",
-          onclick: () => toggleUnknown(key),
-        },
-        e.shownAs ? "👀 Reveal what it is" : "🎭 Make it Unknown",
-      ),
-    ),
+    e.shownAs
+      ? h(
+          "div",
+          { class: "row", style: "margin-bottom:10px" },
+          h(
+            "span",
+            { class: "muted", style: "font-size:13px" },
+            "Players see “" + e.shownAs + "” " + PUBLIC_UNKNOWN.emoji,
+          ),
+          h(
+            "button",
+            {
+              class: "btn-small",
+              style: "flex:0 0 auto",
+              title: "Change what players see",
+              onclick: () => renameUnknown(key),
+            },
+            "✎",
+          ),
+          h(
+            "button",
+            {
+              class: "btn-small btn-gold",
+              style: "flex:0 0 auto",
+              onclick: () => toggleUnknown(key),
+            },
+            "👀 Reveal what it is",
+          ),
+        )
+      : h(
+          "div",
+          { class: "row", style: "margin-bottom:10px" },
+          alias,
+          h(
+            "button",
+            {
+              class: "btn-small",
+              style: "flex:0 0 auto",
+              onclick: () => toggleUnknown(key, alias.value),
+            },
+            "🎭 Make it Unknown",
+          ),
+        ),
   );
   const r = bestiaryReady(lookupGame(), refreshSheet);
   if (!r) {
@@ -160,7 +195,7 @@ export function formSheet(key) {
     return wrap;
   }
   const { data, index } = r,
-    m = monsterOf(data, e.name),
+    m = monsterOfKey(key, e.name),
     hp = (S.hp || {})[key];
   wrap.append(
     h(
@@ -212,8 +247,7 @@ export function formSheet(key) {
 export const changeForm = U("Change form", (key, to, mode) => {
   const e = enemyByKey(key);
   if (!e) return;
-  const r = bestiaryReady(lookupGame()),
-    from = r && monsterOf(r.data, e.name);
+  const from = monsterOfKey(key, e.name);
   // an Unknown enemy changes behind its mask: players still see "Unknown N"
   const hidden = isHidden(key) || !!e.shownAs;
   const base = e.shownAs
@@ -224,6 +258,7 @@ export const changeForm = U("Change form", (key, to, mode) => {
     short = to.short || to.name;
   const name = !from ? e.name : num ? short.slice(0, 13) + " " + num : short;
   const upd = { [base + "/name"]: name };
+  if (to.id) saveRef(key, lookupGame() + ":" + to.id);
   if (f.emoji) upd[base + "/emoji"] = f.emoji;
   if ((style().enemyForm || {}).rel)
     upd[recordPath(key) + "/rel"] = f.rel >= 2 ? Math.min(9, f.rel) : null;
@@ -236,6 +271,7 @@ export const changeForm = U("Change form", (key, to, mode) => {
       const o = { cur: n, max: n };
       if (f.thr) Object.assign(o, { major: f.thr[0], severe: f.thr[1] });
       upd["secrets/" + S.code + "/hp/" + key] = o;
+      lookUpd(key, o, upd);
       note = " · HP " + n;
     }
   }

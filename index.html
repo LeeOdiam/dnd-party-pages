@@ -472,6 +472,8 @@
           <b>Done</b> when finished.
         </div>
         <div id="dPicking"></div>
+        <div id="dRemind"></div>
+        <div id="dXP"></div>
         <div class="list" id="dInit"></div>
         <div class="turnbar" id="dTurnBar">
           <div class="actions">
@@ -485,6 +487,7 @@
           </div>
         </div>
         <div id="dHidden"></div>
+        <button class="difficulty hide" id="dDiff" type="button"></button>
         <label for="eName">Add enemies / NPCs</label>
         <div class="lookup-wrap">
           <div class="row">
@@ -547,6 +550,14 @@
           ><input type="checkbox" id="eMask" /> 🎭 Unknown: players see
           “Unknown” until you reveal what it is</label
         >
+        <input
+          id="eAlias"
+          class="hide"
+          maxlength="16"
+          autocomplete="off"
+          placeholder="What players see instead (default: Unknown)"
+          style="margin-top: 6px"
+        />
         <label class="check hide" id="eBossWrap"
           ><input type="checkbox" id="eBoss" /> 👑 Boss: takes a fast turn and a
           slow turn</label
@@ -560,7 +571,10 @@
         <button class="btn-gold btn-big" id="eAdd">Add to initiative</button>
         <div class="actions">
           <button id="dEnc">📋 Encounters</button>
+          <button id="dMine">⭐ My monsters</button>
           <button id="dLair">🏰 Add lair action</button>
+          <button id="dNotes">⏰ Reminders</button>
+          <button id="dLook">🩸 Enemy health</button>
         </div>
       </div>
 

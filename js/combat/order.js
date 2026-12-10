@@ -29,6 +29,7 @@ export function initList() {
           roll: e.roll,
           boss: !!e.boss,
           rel: e.rel || 0,
+          look: e.look,
         };
     return st.order(entries);
   }
@@ -52,6 +53,7 @@ export function initList() {
       roll: e.roll + gun("e_" + k),
       base: e.roll,
       lair: !!e.lair,
+      look: e.look,
     };
   const list = [],
     placed = new Set();
