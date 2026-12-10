@@ -1,4 +1,5 @@
 /* Starts the app and connects buttons to actions. */
+import { pickedExtras, resetLookup, setupLookup } from "./combat/bestiary.js";
 import { encounterSheet } from "./combat/encounters.js";
 import { addGroup, rollHP } from "./combat/enemies.js";
 import { style } from "./combat/styles/index.js";
@@ -380,6 +381,8 @@ $("#dAsk").onclick = () => W({ "init/rollcall": true });
 
 ENEMY_EMOJIS.forEach((e) => $("#eEmoji").append(h("option", { value: e }, e)));
 
+setupLookup(); // monster suggestions while typing an enemy's name
+
 SYSTEM_ORDER.forEach((k) =>
   $("#roomSystem").append(h("option", { value: k }, systems()[k].name)),
 );
@@ -396,6 +399,7 @@ $("#eAdd").onclick = U("Add enemies", () => {
     fixed: cleanRoll($("#eRoll").value),
     hp: $("#eHP").value.trim(),
     hidden: $("#eHidden").checked,
+    ...pickedExtras(), // picked from the monster list: its id, Daggerheart thresholds
   };
   const ef = style().enemyForm || {};
   if (ef.boss && $("#eBoss").checked) g.boss = true;
@@ -427,6 +431,7 @@ $("#eAdd").onclick = U("Add enemies", () => {
   $("#eHidden").checked = false;
   $("#eBoss").checked = false;
   $("#eRel").value = "";
+  resetLookup();
   const pr = WR(upd); // records the undo step
   const lastU = UNDO[UNDO.length - 1];
   if (lastU && lastU.label === "Add enemies" && !lastU.after)

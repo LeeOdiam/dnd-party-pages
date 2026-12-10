@@ -8,7 +8,7 @@ JOBS   ?= 8
 PORT   ?= 8000
 
 .DEFAULT_GOAL := help
-.PHONY: help setup python-deps test test-quick test-one check format sw bump firebase serve rules clean distclean
+.PHONY: help setup python-deps test test-quick test-one check format sw bump firebase bestiary serve rules clean distclean
 
 help: ## list the commands
 	@echo "Party Queue developer commands:"
@@ -65,6 +65,16 @@ bump: ## update sw.js and bump its version (after changing icons, firebase.js, m
 firebase: tools/node_modules/.installed ## rebuild firebase.js from tools/firebase-entry.js, then bump
 	cd tools && npx esbuild firebase-entry.js --bundle --minify --format=iife --legal-comments=none --outfile=../firebase.js
 	node tools/update-sw.js --bump
+
+# open game data the monster lists are built from (downloaded into tools/bestiary/.src, which git ignores)
+BESTIARY_SRC := tools/bestiary/.src
+
+bestiary: ## rebuild the monster lists (bestiary/) from the open game data: downloads it first
+	@mkdir -p $(BESTIARY_SRC)
+	@cd $(BESTIARY_SRC) && { [ -d 5e-database ] && git -C 5e-database pull -q --depth 1 || git clone -q --depth 1 https://github.com/5e-bits/5e-database; }
+	@cd $(BESTIARY_SRC) && { [ -d daggerheart-srd ] && git -C daggerheart-srd pull -q --depth 1 || git clone -q --depth 1 https://github.com/seansbox/daggerheart-srd; }
+	@cd $(BESTIARY_SRC) && { [ -d pf2e ] && git -C pf2e pull -q --depth 1 || { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/foundryvtt/pf2e && git -C pf2e sparse-checkout set packs/pf2e/pathfinder-monster-core packs/pf2e/pathfinder-monster-core-2 packs/pf2e/pathfinder-npc-core; }; }
+	node tools/bestiary/build.js $(BESTIARY_SRC)
 
 # ------------------------------------------------------------------ running it
 serve: ## run the app at http://localhost:PORT (uses your real Firebase project from config.js)

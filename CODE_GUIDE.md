@@ -10,6 +10,7 @@ config.js               your Firebase settings
 firebase.js             the Firebase SDK, bundled (exposes window.FB)
 sw.js                   offline support; lists every file under js/
 database.rules.json     security rules (paste into Firebase)
+bestiary/               monster lists for the add-enemy lookup, one per game (generated: make bestiary)
 js/
   main.js               starts the app and connects buttons to actions
   test-hook.js          generated (tools/fix-imports.js): lets tests read module exports
@@ -20,12 +21,14 @@ js/
     backend.js          Firebase adapter (or the test stand-in) and sign-in
     dom.js              h() element builder, screens, toasts, the pop-up sheet
     undo.js, log.js, util.js, constants.js
+    fuzzy.js            typo-tolerant search-as-you-type matching
   rooms/                creating/joining/leaving rooms, owner & DM actions, characters, admin/host accounts
   screens/              one file per screen (home, profile, lobby, player, dm) plus shared lists
   combat/
     order.js, turns.js  who's in the turn order; Next / Back / Start / End
     styles/             one file per turn style (see "Turn styles" below)
     enemies.js, encounters.js
+    bestiary.js         the monster lookup on the add-enemy name box
   conditions/           conditions, timers, concentration, reactions, legendary actions
   systems/              one file per game (see "Games" below), plus:
     index.js            the list of games and the profile format
@@ -33,6 +36,7 @@ js/
     hp.js, stats.js, widgets.js   shared HP helpers, extra stats, small UI pieces
 tests/                  browser tests against a fake database (see tests/README.md)
 tools/fix-imports.js    regenerates every file's import lines
+tools/bestiary/         builds bestiary/ (build.js) and the hand-written foes for games without open data
 ```
 
 ## Games
@@ -59,6 +63,30 @@ How turns work is separate from the game, because several games share a style:
 
 Each style is one file in `js/combat/styles/`; the format is documented in `styles/index.js`.
 The screens and the Next button ask the style what to show and do.
+
+## Monster lookup
+
+Typing in the DM's enemy name box suggests monsters from the current game's list (`bestiary/<game>.json`),
+fuzzy-matched so typos, partial words and any word order work. Picking one fills the form: a name short
+enough for the box, the picture, the initiative bonus (Call of Cthulhu: DEX), the HP dice, and the game's
+extras (Daggerheart thresholds and Relentless, Cosmere's Boss box). Each entry's `fill` holds those values
+in the form's terms, so the lookup code never checks which game is being played.
+
+| Game | Source |
+|---|---|
+| D&D 5e | SRD 5.1 (2014) and 5.2 (2024), CC-BY-4.0; the DM picks the rule set in the list |
+| Pathfinder 2e | Monster Core, Monster Core 2, NPC Core (ORC), via the Foundry VTT pf2e data |
+| Daggerheart | the Daggerheart SRD (DPCGL) |
+| Call of Cthulhu, Cyberpunk RED, Vampire, Cosmere | generic foes written by hand in `tools/bestiary/<game>.js` (no open data exists) |
+
+`bestiary/full/<game>.json` keeps every stat we have (AC, saves, attacks, abilities, spells…) under the same
+ids, for later features; the app doesn't load it yet. An enemy group added from the list remembers the
+monster's id (`ref`, e.g. `dnd5e:2024/skeleton`) in saved encounters. Credits and licences are in each
+list's `credit` field and shown in the lookup's footer. To refresh the lists: `make bestiary`. To add foes
+to a hand-written game, edit its file in `tools/bestiary/` and run `make bestiary`.
+
+The lists aren't cached when the app installs (only the DM needs them): a phone saves a list the first
+time it's used, so it then works offline.
 
 ## Conventions
 
@@ -90,6 +118,7 @@ environment (`pyproject.toml`), the rest in the `node_modules` folders, nothing 
 | `make sw` | update `sw.js`'s offline file list after adding or removing a file under `js/` |
 | `make bump` | the same, plus a new service worker version (after changing icons or `manifest.json`) |
 | `make firebase` | rebuild `firebase.js` from `tools/firebase-entry.js` (to use another Firebase function) |
+| `make bestiary` | rebuild the monster lists in `bestiary/` (downloads the open game data first) |
 | `make serve` | run the app at http://localhost:8000, against your real Firebase project |
 | `make rules` | copy `database.rules.json` to the clipboard and show where to paste it |
 

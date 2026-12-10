@@ -3,9 +3,12 @@
    - index.html, config.js and the app code (js/, css/) are fetched fresh when online,
      so changes arrive straight away. The cached copies are used when offline.
    - If you change any other file (icons, firebase.js), bump VERSION so phones fetch the new copy.
-   - If you add a new file under js/, add it to APP_FILES too (so it works offline). */
+   - If you add a new file under js/, add it to APP_FILES too (so it works offline).
+   - The monster lists (bestiary/) are big and only the DM needs them: they're saved the first time
+     they're used, not at install, and refreshed like the app code. */
 const VERSION = "pq-fb-v11";
 const APP_FILES = [
+  "./js/combat/bestiary.js",
   "./js/combat/encounters.js",
   "./js/combat/enemies.js",
   "./js/combat/order.js",
@@ -22,6 +25,7 @@ const APP_FILES = [
   "./js/core/constants.js",
   "./js/core/db.js",
   "./js/core/dom.js",
+  "./js/core/fuzzy.js",
   "./js/core/log.js",
   "./js/core/schema.js",
   "./js/core/state.js",
@@ -72,7 +76,7 @@ const FILES = [
   ...APP_FILES,
 ];
 const FRESH = ["index.html", "config.js"];
-const FRESH_DIRS = ["/js/", "/css/"];
+const FRESH_DIRS = ["/js/", "/css/", "/bestiary/"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(

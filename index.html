@@ -485,10 +485,18 @@
           </div>
         </div>
         <div id="dHidden"></div>
-        <label>Add enemies / NPCs</label>
-        <div class="row">
-          <input id="eName" maxlength="16" placeholder="Name (e.g. Goblin)" />
-          <select id="eEmoji" style="flex: 0 0 76px"></select>
+        <label for="eName">Add enemies / NPCs</label>
+        <div class="lookup-wrap">
+          <div class="row">
+            <input
+              id="eName"
+              maxlength="16"
+              autocomplete="off"
+              placeholder="Name or monster (e.g. Goblin)"
+            />
+            <select id="eEmoji" style="flex: 0 0 76px"></select>
+          </div>
+          <div id="eLookup" class="lookup hide" role="listbox"></div>
         </div>
         <div class="row" style="margin-top: 8px">
           <input

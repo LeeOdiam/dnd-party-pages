@@ -222,6 +222,9 @@ export function renderHidden() {
   box.append(l);
 }
 
+// a saved encounter can be added in a room playing another game: only use thresholds from this game's list
+const thrGame = (g) => !g.ref || g.ref.startsWith(SYS().id + ":");
+
 // build the writes for one enemy group; returns a summary
 export function addGroup(g, upd, hidden) {
   if (g.lair) {
@@ -265,7 +268,15 @@ export function addGroup(g, upd, hidden) {
     if (g.rel) upd[where + key].rel = g.rel;
     const hp = hpRoll();
     if (hp !== null) {
-      upd["secrets/" + S.code + "/hp/" + key] = { cur: hp, max: hp };
+      const o = { cur: hp, max: hp };
+      // damage thresholds from the monster list (Daggerheart), for that game only
+      const t = g.thr;
+      if (t && t[0] >= 1 && t[1] >= t[0] && thrGame(g))
+        Object.assign(o, {
+          major: Math.min(999, t[0]),
+          severe: Math.min(999, t[1]),
+        });
+      upd["secrets/" + S.code + "/hp/" + key] = o;
       hps.push(hp);
     }
   }

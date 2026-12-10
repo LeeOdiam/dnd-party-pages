@@ -618,7 +618,7 @@ button.chip.add {
   display: none;
   align-items: flex-end;
   justify-content: center;
-  z-index: 20;
+  z-index: 40; /* above the Now/Next bar (30), which otherwise covers the top of a tall sheet and its Done button */
 }
 .sheet.on {
   display: flex;
@@ -869,4 +869,104 @@ body.has-nowbar .turnbar.dock-top {
 .turnbar:empty,
 .turnbar > .actions:empty {
   display: none;
+}
+
+/* monster lookup under the enemy name box (js/combat/bestiary.js) */
+.lookup-wrap {
+  position: relative;
+}
+/* opens upwards when there's room, so it never covers the rest of the form (a tap meant for the HP box
+   would pick a monster) */
+.lookup {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 30;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+  max-height: 380px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.lookup.down {
+  bottom: auto;
+  top: calc(100% + 4px);
+}
+.lookup-item {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 12px;
+  min-height: 46px;
+  cursor: pointer;
+}
+.lookup-item + .lookup-item {
+  border-top: 1px solid var(--line);
+}
+.lookup-item.on,
+.lookup-item:hover {
+  background: var(--line);
+}
+.lookup-emoji {
+  flex: none;
+  width: 28px;
+  font-size: 22px;
+  text-align: center;
+}
+.lookup-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.lookup-name,
+.lookup-meta {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lookup-name b {
+  color: var(--gold2);
+}
+.lookup-meta,
+.lookup-ed {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.lookup-empty {
+  padding: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.lookup-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+.lookup-foot button {
+  min-height: 30px;
+  padding: 2px 8px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.lookup-foot .on {
+  background: var(--gold);
+  color: #1b1408;
+  font-weight: 700;
+}
+.lookup-credit {
+  margin-left: auto;
+  background: transparent;
+  color: var(--muted);
+  text-decoration: underline dotted;
 }
