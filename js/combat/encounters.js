@@ -46,7 +46,11 @@ export function encounterSheet() {
               .map((g) =>
                 g.lair
                   ? "🏰 Lair"
-                  : (g.count || 1) + "× " + g.name + (g.hidden ? " 🫥" : ""),
+                  : (g.count || 1) +
+                    "× " +
+                    g.name +
+                    (g.hidden ? " 🫥" : "") +
+                    (g.mask ? " 🎭" : ""),
               )
               .join(", "),
           ),
@@ -92,7 +96,11 @@ export function encounterSheet() {
               .map((g) =>
                 g.lair
                   ? "🏰 Lair"
-                  : (g.count || 1) + "× " + g.name + (g.hidden ? " 🫥" : ""),
+                  : (g.count || 1) +
+                    "× " +
+                    g.name +
+                    (g.hidden ? " 🫥" : "") +
+                    (g.mask ? " 🎭" : ""),
               )
               .join(", "),
           )

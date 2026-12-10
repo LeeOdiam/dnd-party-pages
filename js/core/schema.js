@@ -21,7 +21,8 @@
      pools                  fear (Daggerheart)
      settings               partyHP, tracker
      log/<id>               public combat log { t, m }
-   secrets/<code>/          DM-only: enemies/<key> (hidden enemies), hp/<key> (enemy HP)
+   secrets/<code>/          DM-only: enemies/<key> (hidden enemies), hp/<key> (enemy HP),
+                            masks/<key> (the real name and picture of an enemy players see as "Unknown")
    userRooms/<uid>/<code>   the rooms in someone's "My rooms" list
    ownerRooms, admins, hosts, invites     accounts (see SETUP.md)
 
@@ -97,7 +98,8 @@ export function clearEnemyData(code, key, room, secrets, upd) {
       upd["rooms/" + code + "/" + node + "/" + id] = null;
   if ((room.legend || {})[key] != null)
     upd["rooms/" + code + "/legend/" + key] = null;
-  if (((secrets || {}).hp || {})[key] != null)
-    upd["secrets/" + code + "/hp/" + key] = null;
+  for (const node of ["hp", "masks"])
+    if (((secrets || {})[node] || {})[key] != null)
+      upd["secrets/" + code + "/" + node + "/" + key] = null;
   return upd;
 }

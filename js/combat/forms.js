@@ -1,19 +1,20 @@
-/* Changing an enemy's form mid-fight: a werewolf turning into a wolf (the same creature, so it keeps
-   its HP), a boss's next phase (Daggerheart: a new stat block with fresh HP), or anything else in the
-   monster list (polymorph, wild shape). The DM taps an enemy's picture, or its 🔄 button when the
-   monster list knows the enemy's other forms. */
+/* The DM's sheet for one enemy (tap its picture, or its 🔄 button):
+   - what players see: its name, or "Unknown" until the DM reveals what it is
+   - changing its form mid-fight: a werewolf turning into a wolf (the same creature, so it keeps its HP),
+     a boss's next phase (Daggerheart: a new stat block with fresh HP), or anything else in the monster
+     list (polymorph, wild shape) */
 import {
   bestiaryReady,
   edPref,
   lookupGame,
   searchBestiary,
 } from "./bestiary.js";
-import { rollHP } from "./enemies.js";
+import { enemyNames, rollHP } from "./enemies.js";
 import { style } from "./styles/index.js";
 import { WR, quiet } from "../core/db.js";
 import { closeSheet, h, openSheet, refreshSheet, toast } from "../core/dom.js";
 import { logEvent } from "../core/log.js";
-import { R, S } from "../core/state.js";
+import { PUBLIC_UNKNOWN, R, S, dmView, maskOf } from "../core/state.js";
 import { U } from "../core/undo.js";
 
 // which monster an enemy is, from its name: "Werewolf Huma 2" is the second "Werewolf Human"
@@ -38,13 +39,53 @@ const formsOf = (data, m) =>
     ? m.forms.map((id) => data.list.find((e) => e.id === id)).filter(Boolean)
     : [];
 
+// what the DM sees (an Unknown enemy's real name), or null once it's gone
 const enemyByKey = (key) => {
   const v = ((R().init || {}).enemies || {})[key] || (S.secrets || {})[key];
-  return v ? { key, ...v } : null;
+  return v ? dmView({ key, ...v }) : null;
 };
+const isHidden = (key) => !((R().init || {}).enemies || {})[key];
+const recordPath = (key) =>
+  (isHidden(key)
+    ? "secrets/" + S.code + "/enemies/"
+    : "rooms/" + S.code + "/init/enemies/") + key;
 
 export const openForms = (e) =>
-  openSheet("Change form: " + e.name, () => formSheet(e.key));
+  openSheet(dmView(e).name, () => formSheet(e.key));
+
+/* Players see "Unknown N" with a ❓; the real name and picture move to the DM-only masks.
+   Revealing puts them back where players can see them. */
+export const toggleUnknown = U(
+  (key) => (maskOf(key) ? "Reveal what it is" : "Make it Unknown"),
+  (key) => {
+    const e = enemyByKey(key);
+    if (!e) return;
+    const path = recordPath(key),
+      mask = "secrets/" + S.code + "/masks/" + key;
+    if (e.shownAs) {
+      WR({
+        [path + "/name"]: e.name,
+        [path + "/emoji"]: e.emoji,
+        [mask]: null,
+      })
+        .then(() => {
+          toast("Players now see " + e.name);
+          if (!isHidden(key))
+            logEvent("🎭 " + e.shownAs + " turns out to be " + e.name);
+        })
+        .catch(quiet);
+    } else {
+      const shown = enemyNames(PUBLIC_UNKNOWN.name, 1, {}, true)[0];
+      WR({
+        [path + "/name"]: shown,
+        [path + "/emoji"]: PUBLIC_UNKNOWN.emoji,
+        [mask]: { name: e.name, emoji: e.emoji },
+      })
+        .then(() => toast("Players now see " + shown))
+        .catch(quiet);
+    }
+  },
+);
 
 // on the DM's enemy row, when its monster has other forms or a next phase
 export function formButton(e) {
@@ -88,9 +129,34 @@ export function formSheet(key) {
     setTimeout(closeSheet); // removed from the fight meanwhile
     return wrap;
   }
+  // what players see: works without the monster list too
+  wrap.append(
+    h(
+      "div",
+      { class: "row", style: "margin-bottom:10px" },
+      h(
+        "span",
+        { class: "muted", style: "font-size:13px" },
+        e.shownAs
+          ? "Players see “" + e.shownAs + "” " + PUBLIC_UNKNOWN.emoji
+          : "Players see its name",
+      ),
+      h(
+        "button",
+        {
+          class: "btn-small" + (e.shownAs ? " btn-gold" : ""),
+          style: "flex:0 0 auto",
+          onclick: () => toggleUnknown(key),
+        },
+        e.shownAs ? "👀 Reveal what it is" : "🎭 Make it Unknown",
+      ),
+    ),
+  );
   const r = bestiaryReady(lookupGame(), refreshSheet);
   if (!r) {
-    wrap.append(h("p", { class: "muted" }, "Loading the monster list…"));
+    wrap.append(
+      h("p", { class: "muted" }, "Loading the monster list (to change form)…"),
+    );
     return wrap;
   }
   const { data, index } = r,
@@ -148,11 +214,11 @@ export const changeForm = U("Change form", (key, to, mode) => {
   if (!e) return;
   const r = bestiaryReady(lookupGame()),
     from = r && monsterOf(r.data, e.name);
-  const hidden = !((R().init || {}).enemies || {})[key];
-  const base =
-    (hidden
-      ? "secrets/" + S.code + "/enemies/"
-      : "rooms/" + S.code + "/init/enemies/") + key;
+  // an Unknown enemy changes behind its mask: players still see "Unknown N"
+  const hidden = isHidden(key) || !!e.shownAs;
+  const base = e.shownAs
+    ? "secrets/" + S.code + "/masks/" + key
+    : recordPath(key);
   const f = to.fill || {},
     num = (e.name.match(/ (\d+)$/) || [])[1],
     short = to.short || to.name;
@@ -160,7 +226,7 @@ export const changeForm = U("Change form", (key, to, mode) => {
   const upd = { [base + "/name"]: name };
   if (f.emoji) upd[base + "/emoji"] = f.emoji;
   if ((style().enemyForm || {}).rel)
-    upd[base + "/rel"] = f.rel >= 2 ? Math.min(9, f.rel) : null;
+    upd[recordPath(key) + "/rel"] = f.rel >= 2 ? Math.min(9, f.rel) : null;
   const hp = (S.hp || {})[key];
   let note = "";
   if (mode === "new" || !hp) {

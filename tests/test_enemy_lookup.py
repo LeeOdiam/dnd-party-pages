@@ -26,7 +26,7 @@ dm.fill("#eCount", "2"); dm.click("#eAdd"); sync()
 hps = [int(m) for m in re.findall(r"(\d+) / \d+", dm.inner_text("#dInit"))]
 T("5e: two warhorse skeletons with rolled HP 9-36: %s" % hps, len(hps) == 2 and all(9 <= x <= 36 for x in hps))
 T("5e: players see them but not their HP", "Warhorse" in th.inner_text("#pInit") and "/" not in th.inner_text("#pInit"))
-T("5e: the form is cleared after adding", val(dm, "#eName") == "" and val(dm, "#eHP") == "" and val(dm, "#eBonus") == "")
+T("5e: the form is cleared after adding, picture too", val(dm, "#eName") == "" and val(dm, "#eHP") == "" and val(dm, "#eBonus") == "" and val(dm, "#eEmoji") == "👹")
 
 typed(dm, "skelton")
 T("5e: a typo still finds it: %s" % names(dm)[:3], "Skeleton" in names(dm)[:3])

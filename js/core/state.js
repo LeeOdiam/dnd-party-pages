@@ -33,6 +33,7 @@ export const S = {
   orderWriting: false,
   secrets: null,
   hp: null,
+  masks: null,
   sheet: null,
   saving: false,
   secretUnsub: null,
@@ -115,6 +116,16 @@ export function entityName(t) {
   const k = t.slice(2),
     e = ((R().init || {}).enemies || {})[k] || (S.secrets || {})[k];
   return e ? e.name : "Someone";
+}
+
+/* An enemy can be "Unknown" to players: its record (which players read, and the log uses) says
+   "Unknown 1" with a ❓, and its real name and picture are in the DM-only secrets/<code>/masks.
+   dmView(e) is what the DM sees. */
+export const PUBLIC_UNKNOWN = { name: "Unknown", emoji: "❓" };
+export const maskOf = (key) => (S.masks || {})[key] || null;
+export function dmView(e) {
+  const m = e && maskOf(e.key);
+  return m ? { ...e, name: m.name, emoji: m.emoji, shownAs: e.name } : e;
 }
 
 export const isHiddenEnemy = (t) =>

@@ -36,7 +36,7 @@ T("5e: undo puts the old form back", lambda: "Werewolf Huma 1" in dm.inner_text(
 
 # polymorph: tap the goblin's picture and pick anything
 row(dm, "Goblin").locator(".av").click()
-T("5e: tapping an enemy's picture opens Change form", lambda: dm.is_visible("#sheet") and "Change form: Goblin" in dm.text_content("#sheetTitle"))
+T("5e: tapping an enemy's picture opens Change form", lambda: dm.is_visible("#sheet") and dm.text_content("#sheetTitle") == "Goblin" and "Change form" not in dm.text_content("#sheetTitle") and "Turn it into" in dm.inner_text("#sheetBody"))
 dm.fill("#sheetBody input", "brown bear")
 T("5e: search any monster", lambda: "Brown Bear" in dm.inner_text("#sheetBody"))
 pickform(dm, "Brown Bear"); sync()

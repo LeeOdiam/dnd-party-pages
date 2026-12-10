@@ -208,7 +208,7 @@ export function dmRemoveEntryInner(e) {
   for (const [k, v] of Object.entries(upd))
     full["rooms/" + S.code + "/" + k] = v;
   if (e.kind === "enemy")
-    clearEnemyData(S.code, e.key, R(), { hp: S.hp }, full);
+    clearEnemyData(S.code, e.key, R(), { hp: S.hp, masks: S.masks }, full);
   else if ((R().react || {})[e.id])
     full["rooms/" + S.code + "/react/" + e.id] = null;
   WR(full)

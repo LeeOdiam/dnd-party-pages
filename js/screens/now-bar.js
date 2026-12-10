@@ -5,21 +5,23 @@ import { initList } from "../combat/order.js";
 import { picking } from "../combat/styles/fastslow.js";
 import { style } from "../combat/styles/index.js";
 import { $, avatar, currentScreen, h } from "../core/dom.js";
-import { R, S, meUid, prof } from "../core/state.js";
+import { R, S, dmView, meUid, prof } from "../core/state.js";
 import { nowAndNext } from "./turn-view.js";
 import { gm } from "../systems/index.js";
 
-const who = (e) =>
-  e.kind === "enemy"
-    ? {
-        name: e.name + (e.bossSlow ? " (slow turn)" : ""),
-        av: { type: "emoji", emoji: e.emoji },
-        enemy: true,
-      }
-    : {
-        name: e.uid === meUid() ? "You" : prof(e.uid).name,
-        av: prof(e.uid).av,
-      };
+const who = (e, dm) =>
+  e.kind === "enemy" && dm
+    ? who(dmView(e))
+    : e.kind === "enemy"
+      ? {
+          name: e.name + (e.bossSlow ? " (slow turn)" : ""),
+          av: { type: "emoji", emoji: e.emoji },
+          enemy: true,
+        }
+      : {
+          name: e.uid === meUid() ? "You" : prof(e.uid).name,
+          av: prof(e.uid).av,
+        };
 
 export function renderNowBar(dm) {
   const bar = $(dm ? "#dNowBar" : "#pNowBar"),
@@ -37,10 +39,13 @@ export function renderNowBar(dm) {
     main = h(
       "b",
       {},
-      "🎭 " + (dm ? "Your" : gm() + "’s") + " turn" + (e ? ": " + e.name : ""),
+      "🎭 " +
+        (dm ? "Your" : gm() + "’s") +
+        " turn" +
+        (e ? ": " + (dm ? dmView(e) : e).name : ""),
     );
   } else if (now) {
-    const w = who(now),
+    const w = who(now, dm),
       hp = dm && now.kind === "enemy" ? (S.hp || {})[now.key] : null;
     main = h(
       "span",
@@ -62,7 +67,7 @@ export function renderNowBar(dm) {
           {},
           wraps ? "Next (round " + ((I.round || 1) + 1) + ")" : "Next",
         ),
-        h("span", {}, who(next).name),
+        h("span", {}, who(next, dm).name),
       );
   }
   const s = state[dm];

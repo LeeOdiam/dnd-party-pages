@@ -171,12 +171,14 @@ export function maybeWatchSecrets() {
         S.secretRaw = v || {};
         S.secrets = (v && v.enemies) || {};
         S.hp = (v && v.hp) || {};
+        S.masks = (v && v.masks) || {};
         if (isDM()) route();
       },
       () => {
         S.secretUnsub = null;
         S.secrets = null;
         S.hp = null;
+        S.masks = null;
       },
     );
   } else if (!can && S.secretUnsub) {
@@ -186,6 +188,7 @@ export function maybeWatchSecrets() {
     S.secretUnsub = null;
     S.secrets = null;
     S.hp = null;
+    S.masks = null;
   }
 }
 
@@ -202,6 +205,7 @@ export function stopWatching() {
     } catch {}
     S.secretUnsub = null;
     S.secrets = null;
+    S.masks = null;
   }
   S.knownEnemies = null;
   if (S.roomUnsub) {

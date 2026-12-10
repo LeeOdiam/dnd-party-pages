@@ -3,7 +3,15 @@ import { concentrationAfterDamage } from "../conditions/conditions.js";
 import { WR } from "../core/db.js";
 import { $, avatar, h, toast } from "../core/dom.js";
 import { logEvent } from "../core/log.js";
-import { R, S, app, isHiddenEnemy } from "../core/state.js";
+import {
+  PUBLIC_UNKNOWN,
+  R,
+  S,
+  app,
+  dmView,
+  entityName,
+  isHiddenEnemy,
+} from "../core/state.js";
 import { randKey, rollDie } from "../core/util.js";
 import { soak } from "../systems/hp.js";
 import { SYS } from "../systems/index.js";
@@ -129,7 +137,7 @@ export function editHPInner(key, name) {
     if (dmgTaken > 0 && wasUp)
       concentrationAfterDamage("e_" + key, dmgTaken, cur <= 0);
     if (cur <= 0 && wasUp && !isHiddenEnemy("e_" + key))
-      logEvent("💀 " + name + " is down");
+      logEvent("💀 " + entityName("e_" + key) + " is down");
   });
 }
 
@@ -186,15 +194,21 @@ export function renderHidden() {
     ),
   );
   const l = h("div", { class: "list" });
-  list.forEach((e) =>
+  list.forEach((e) => {
+    const v = dmView(e);
     l.append(
       h(
         "div",
         { class: "item hiddenrow" },
-        avatar({ type: "emoji", emoji: e.emoji }, 36, true),
+        avatar({ type: "emoji", emoji: v.emoji }, 36, true),
         (() => {
-          const n = h("div", { class: "name" }, e.name);
-          addHP(h("div"), n, e.key, e.name);
+          const n = h(
+            "div",
+            { class: "name" },
+            v.name,
+            v.shownAs ? unknownTag(v) : null,
+          );
+          addHP(h("div"), n, e.key, v.name);
           return n;
         })(),
         h("div", { class: "roll" }, String(e.roll)),
@@ -212,13 +226,14 @@ export function renderHidden() {
               WR({
                 ["secrets/" + S.code + "/enemies/" + e.key]: null,
                 ["secrets/" + S.code + "/hp/" + e.key]: null,
+                ["secrets/" + S.code + "/masks/" + e.key]: null,
               }),
           },
           "✕",
         ),
       ),
-    ),
-  );
+    );
+  });
   box.append(l);
 }
 
@@ -250,6 +265,10 @@ export function addGroup(g, upd, hidden) {
   }
   const hpRoll = rollHP(g.hp || "") || (() => null);
   const names = enemyNames(g.name, count, upd);
+  // Unknown to players: their records say "Unknown 1…", the real names go in the DM-only masks
+  const shown = g.mask
+    ? enemyNames(PUBLIC_UNKNOWN.name, count, upd, true)
+    : names;
   const isHidden = hidden != null ? hidden : !!g.hidden;
   const where = isHidden
     ? "secrets/" + S.code + "/enemies/"
@@ -263,7 +282,16 @@ export function addGroup(g, upd, hidden) {
         : Math.max(-20, Math.min(99, d20s[i - 1] + (g.bonus || 0)));
     rolled.push(roll);
     const key = randKey() + i;
-    upd[where + key] = { name: names[i - 1], emoji: g.emoji || "👹", roll };
+    upd[where + key] = {
+      name: shown[i - 1],
+      emoji: g.mask ? PUBLIC_UNKNOWN.emoji : g.emoji || "👹",
+      roll,
+    };
+    if (g.mask)
+      upd["secrets/" + S.code + "/masks/" + key] = {
+        name: names[i - 1],
+        emoji: g.emoji || "👹",
+      };
     if (g.boss) upd[where + key].boss = true;
     if (g.rel) upd[where + key].rel = g.rel;
     const hp = hpRoll();
@@ -280,7 +308,7 @@ export function addGroup(g, upd, hidden) {
       hps.push(hp);
     }
   }
-  return { names, rolled, hps, hidden: isHidden };
+  return { names: shown, rolled, hps, hidden: isHidden };
 }
 
 export function reveal(list) {
@@ -313,14 +341,19 @@ export function reveal(list) {
   app.undoLabel = null;
 }
 
-// "Goblin" x2 when Goblin 1-2 already exist -> Goblin 3, Goblin 4
-export function enemyNames(name, count, pending) {
+// "Goblin" x2 when Goblin 1-2 already exist -> Goblin 3, Goblin 4.
+// Counts the real names of Unknown enemies too (masks), or only what players see when `shown` is set.
+export function enemyNames(name, count, pending, shown) {
+  const isPending = (re) =>
+    Object.entries(pending || {})
+      .filter(([k, v]) => re.test(k) && v && v.name)
+      .map(([, v]) => v);
   const all = [
     ...Object.values((R().init || {}).enemies || {}),
     ...Object.values(S.secrets || {}),
-    ...Object.entries(pending || {})
-      .filter(([k, v]) => /\/enemies\/[^/]+$/.test(k) && v && v.name)
-      .map(([, v]) => v),
+    ...isPending(/\/enemies\/[^/]+$/),
+    ...(shown ? [] : Object.values(S.masks || {})),
+    ...(shown ? [] : isPending(/\/masks\/[^/]+$/)),
   ].map((e) => e.name);
   const stem = name.slice(0, 13);
   let max = 0;
@@ -332,3 +365,7 @@ export function enemyNames(name, count, pending) {
   if (count === 1 && max === 0) return [name];
   return [...Array(count)].map((_, i) => stem + " " + (max + i + 1));
 }
+
+// on the DM's rows: what players see instead of the real name
+export const unknownTag = (v) =>
+  h("span", { class: "shownas" }, "🎭 Players see “" + v.shownAs + "”");

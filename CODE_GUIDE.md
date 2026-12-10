@@ -92,6 +92,12 @@ other forms) to change it mid-fight. Entries with `forms` list the other forms' 
 thresholds). The sheet also searches the whole list, for polymorph and the like (new HP). Which monster an
 enemy is comes from its name, so a renamed enemy keeps its name and just gets the new picture and HP.
 
+**Unknown enemies:** with "🎭 Unknown" ticked (or "Make it Unknown" on the enemy's sheet), players see
+"Unknown 1" with a ❓. The enemy's own record, which players can read and the combat log uses, holds only
+that; the real name and picture are in the DM-only `secrets/<code>/masks/<key>`. `dmView(e)` (in
+`core/state.js`) is what the DM sees, so DM-only displays use it, and anything players can see (records,
+the log) keeps the public name. "Reveal what it is" puts the real name back.
+
 The lists aren't cached when the app installs (only the DM needs them): a phone saves a list the first
 time it's used, so it then works offline.
 

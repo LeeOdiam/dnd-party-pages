@@ -404,6 +404,20 @@
         "$other": {
           ".validate": "false"
         },
+        "masks": {
+          "$id": {
+            ".validate": "newData.hasChildren(['name', 'emoji'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 16"
+            },
+            "emoji": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 16"
+            },
+            "$other": {
+              ".validate": "false"
+            }
+          }
+        },
         "hp": {
           "$id": {
             ".validate": "newData.hasChildren(['cur', 'max'])",

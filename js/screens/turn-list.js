@@ -1,5 +1,5 @@
 /* The turn order list shown on both screens. */
-import { addHP } from "../combat/enemies.js";
+import { addHP, unknownTag } from "../combat/enemies.js";
 import { formButton, openForms } from "../combat/forms.js";
 import { initList } from "../combat/order.js";
 import { entOf } from "../combat/styles/common.js";
@@ -7,7 +7,7 @@ import { style } from "../combat/styles/index.js";
 import { dmEditRoll, dmMove, dmRemoveEntry } from "../combat/turns.js";
 import { canEditConds, condChips } from "../conditions/conditions.js";
 import { avatar, h, openSheet } from "../core/dom.js";
-import { R, app, meUid, prof } from "../core/state.js";
+import { R, app, dmView, meUid, prof } from "../core/state.js";
 import { turnSequence } from "./turn-view.js";
 import { lifeState, lifeSummary, statusPanel } from "../systems/life.js";
 
@@ -55,8 +55,10 @@ export function renderInitList(container, opts) {
       : !!(I.active && I.currentId === e.id);
     const eid = entOf(e.id);
     const enemy = e.kind === "enemy";
+    // the DM sees an Unknown enemy's real name and picture (players see "Unknown 1")
+    const v = enemy && opts.dm ? dmView(e) : e;
     const p = enemy
-      ? { name: e.name, av: { type: "emoji", emoji: e.emoji }, online: true }
+      ? { name: v.name, av: { type: "emoji", emoji: v.emoji }, online: true }
       : prof(e.uid);
     const mine = !enemy && e.uid === meUid();
     const row = h("div", {
@@ -71,8 +73,8 @@ export function renderInitList(container, opts) {
     // the DM taps an enemy's picture to change its form (polymorph, a werewolf turning…)
     if (opts.dm && enemy && !e.lair && !e.bossSlow) {
       av.classList.add("tap");
-      av.title = "Change form";
-      av.onclick = () => openForms(e);
+      av.title = "Change form, or hide what it is";
+      av.onclick = () => openForms(v);
     }
     if (opts.dm && current) row.classList.add("dm-current");
     const nameEl = h(
@@ -80,6 +82,7 @@ export function renderInitList(container, opts) {
       { class: "name" },
       p.name,
       mine ? h("span", { class: "tag" }, "you") : null,
+      v.shownAs ? unknownTag(v) : null,
       e.boss
         ? h(
             "span",
@@ -90,8 +93,8 @@ export function renderInitList(container, opts) {
     );
     row.append(nameEl);
     if (opts.dm && enemy && !e.lair && !e.bossSlow) {
-      addHP(row, nameEl, e.key, e.name);
-      const fb = formButton(e); // when the monster list knows its other forms
+      addHP(row, nameEl, e.key, v.name);
+      const fb = formButton(v); // when the monster list knows its other forms
       if (fb) nameEl.append(fb);
     }
     if (!enemy) {

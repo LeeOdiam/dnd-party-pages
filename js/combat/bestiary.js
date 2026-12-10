@@ -254,7 +254,9 @@ function unfill() {
   if (!picked) return;
   for (const [sel, v] of Object.entries(picked.filled))
     if (sel === "#eBoss") $(sel).checked = false;
-    else if ($(sel).value === v) $(sel).value = "";
+    else if (sel === "#eEmoji") {
+      if ($(sel).value === v) $(sel).selectedIndex = 0; // back to the default picture
+    } else if ($(sel).value === v) $(sel).value = "";
 }
 
 // fill the form from a monster; remembers what it filled so a later pick can undo it
@@ -270,7 +272,7 @@ export function pick(data, e) {
   $("#eName").value = e.short || e.name;
   const emo = $("#eEmoji");
   if (f.emoji && [...emo.options].some((o) => o.value === f.emoji))
-    emo.value = f.emoji;
+    set("#eEmoji", f.emoji);
   if (f.hp != null) set("#eHP", f.hp);
   if (ef.bonus && f.bonus != null) set("#eBonus", f.bonus);
   if (ef.roll && f.roll != null) set("#eRoll", f.roll);

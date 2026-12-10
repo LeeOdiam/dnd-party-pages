@@ -399,6 +399,7 @@ $("#eAdd").onclick = U("Add enemies", () => {
     fixed: cleanRoll($("#eRoll").value),
     hp: $("#eHP").value.trim(),
     hidden: $("#eHidden").checked,
+    mask: $("#eMask").checked,
     ...pickedExtras(), // picked from the monster list: its id, Daggerheart thresholds
   };
   const ef = style().enemyForm || {};
@@ -429,6 +430,7 @@ $("#eAdd").onclick = U("Add enemies", () => {
   $("#eRoll").value = "";
   $("#eCount").value = 1;
   $("#eHidden").checked = false;
+  $("#eMask").checked = false;
   $("#eBoss").checked = false;
   $("#eRel").value = "";
   resetLookup();
