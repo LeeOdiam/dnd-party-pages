@@ -6,13 +6,19 @@ also check that the security rules let the right people do the right things (and
 
 ## Setup (once)
 
+From the project folder: `make setup`, then `make test`. (`make` lists the other commands.)
+
+To set up by hand instead:
+
 ```
-cd tests
-npm install                                  # the fake database's one dependency (ws)
-pip install playwright pytest pytest-xdist   # and a Chrome/Chromium install
+poetry install                                # playwright, pytest, pytest-xdist (pyproject.toml)
+cd tests && npm install                       # the fake database's one dependency (ws)
 ```
 
-The tests use Chrome at `/usr/bin/google-chrome`; set `PQ_CHROME` to use another path.
+Run the commands below with `poetry run` (e.g. `poetry run pytest -n 8`), or activate the environment first with `eval $(poetry env activate)`.
+
+The tests use Google Chrome at `/usr/bin/google-chrome` if it's there (set `PQ_CHROME` for another
+path), otherwise Playwright's own Chromium (`python3 -m playwright install chromium`).
 
 ## Run
 

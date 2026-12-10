@@ -8,9 +8,13 @@
   "scripts": {
     "imports": "node fix-imports.js",
     "format": "prettier --write --ignore-path ../.prettierignore ..",
-    "check": "node fix-imports.js --check && prettier --check --ignore-path ../.prettierignore .."
+    "check": "node fix-imports.js --check && prettier --check --ignore-path ../.prettierignore .. && node update-sw.js --check",
+    "sw": "node update-sw.js",
+    "firebase": "esbuild firebase-entry.js --bundle --minify --format=iife --legal-comments=none --outfile=../firebase.js"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
+    "firebase": "13.4.0",
     "prettier": "^3.10.2"
   }
 }

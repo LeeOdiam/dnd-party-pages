@@ -1,0 +1,14 @@
+[project]
+name = "party-queue"
+version = "0.1.0"
+description = "Question queue and initiative tracker for tabletop games (the Python here is only for the tests)"
+requires-python = ">=3.9,<4"
+
+[tool.poetry]
+# not a Python package: Poetry only manages the test tools
+package-mode = false
+
+[tool.poetry.group.dev.dependencies]
+playwright = "^1.47"
+pytest = "^8.0"
+pytest-xdist = "^3.6"

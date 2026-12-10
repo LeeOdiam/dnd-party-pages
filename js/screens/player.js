@@ -6,10 +6,12 @@ import { $, $$, avatar, buzz, h, keepRebuild } from "../core/dom.js";
 import { renderLog } from "../core/log.js";
 import { R, S, isOwner, meUid, members, prof, queue } from "../core/state.js";
 import { charStore } from "../rooms/character.js";
+import { renderNowBar } from "./now-bar.js";
 import { renderOwnerCard } from "./owner.js";
 import { renderQueueList } from "./queue.js";
 import { renderConn } from "./router.js";
 import { renderInitList } from "./turn-list.js";
+import { placeControls } from "./turn-view.js";
 import { gm } from "../systems/index.js";
 import { lifeState, statusPanel, turnBanner } from "../systems/life.js";
 
@@ -121,4 +123,6 @@ export function renderPlayer() {
   renderOwnerCard();
   renderConn();
   $$("#player [data-log]").forEach(renderLog);
+  placeControls("pInit", "pTurnBar");
+  renderNowBar(false);
 }

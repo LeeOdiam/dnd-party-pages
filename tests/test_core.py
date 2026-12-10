@@ -1,6 +1,7 @@
 import os, sys, time, re, collections, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import *  # page, sync, until, T, tryw, make_room, ans, errs, URL, FAKE
+list_order("down")  # these checks read the turn list top to bottom, in turn order
 def profile(p,name,idx):
     p.fill("#joinName",name); p.locator("#emojiPicker button").nth(idx).click(); p.click("#btnDoJoin")
 def join(p,code,name,idx):
@@ -37,9 +38,11 @@ T("player view hides enemy rolls", "14" not in th.inner_text("#pInit"))
 T("arrows hidden by default", mi.locator("#dInit button[title='Move up']").count()==0); mi.click("#dReorder"); sync()
 mi.locator("#dInit .item", has_text="Goblin 2").locator("button[title='Move up']").click(); sync(); mi.click("#dReorder"); sync()
 T("arrows hidden again after Done", mi.locator("#dInit button[title='Move up']").count()==0)
-o2=th.inner_text("#pInit"); T("reorder visible to players", o2.index("Goblin 2")<o2.index("Goblin 1"))
+o2=th.evaluate("initList().map(e => e.kind === 'enemy' ? e.name : prof(e.uid).name)")  # turn order as the player's phone sees it
+T("reorder visible to players", o2.index("Goblin 2")<o2.index("Goblin 1"))
 th.fill("#pRollInput","3"); th.click("#pRollBtn"); sync()
-o3=mi.inner_text("#dInit"); T("changed roll re-sorts Thorin to bottom", o3.strip().split("\n")[-6:].count("Thorin")==1 and o3.index("Ollie")<o3.index("Thorin"))
+o3=mi.evaluate("initList().map(e => e.kind === 'enemy' ? e.name : prof(e.uid).name)")  # turn order (the screen rotates during combat)
+T("changed roll re-sorts Thorin to last: %s" % o3, o3[-1]=="Thorin" and o3.index("Ollie")<o3.index("Thorin"))
 # ---- security: Thorin tries things he shouldn't ----
 def tryw(p, upd, path=None):
     path = path or "rooms/"+code

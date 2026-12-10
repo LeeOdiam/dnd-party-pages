@@ -1,6 +1,7 @@
 import os, sys, time, re, collections, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import *  # page, sync, until, T, tryw, make_room, ans, errs, URL, FAKE
+list_order("down")  # these checks read the turn list top to bottom, in turn order
 cur=lambda p,sel: p.inner_text(sel+" .current .name").split("\n")[0] if p.locator(sel+" .current").count() else ""
 own=page("own"); own.click("#btnHost"); own.fill("#loginEmail","owner@test.com"); own.fill("#loginPw","secret1"); own.click("#btnLogin"); sync()
 own.fill("#joinName","Ollie"); own.click("#btnDoJoin"); sync(); code=own.inner_text("#lCode")

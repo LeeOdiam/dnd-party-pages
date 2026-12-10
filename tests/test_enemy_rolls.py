@@ -1,6 +1,7 @@
 import os, sys, time, re, collections, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import *  # page, sync, until, T, tryw, make_room, ans, errs, URL, FAKE
+list_order("down")  # these checks read the turn list top to bottom, in turn order
 code, P = make_room(gm="Ollie", players=())   # the owner is the DM
 p = P["Ollie"]
 p.fill("#eName","Goblin"); p.fill("#eBonus","2"); p.fill("#eCount","6"); p.click("#eAdd"); sync()

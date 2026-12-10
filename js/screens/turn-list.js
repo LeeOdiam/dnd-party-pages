@@ -7,6 +7,7 @@ import { dmEditRoll, dmMove, dmRemoveEntry } from "../combat/turns.js";
 import { canEditConds, condChips } from "../conditions/conditions.js";
 import { avatar, h, openSheet } from "../core/dom.js";
 import { R, app, meUid, prof } from "../core/state.js";
+import { turnSequence } from "./turn-view.js";
 import { lifeState, lifeSummary, statusPanel } from "../systems/life.js";
 
 /* =========================================================
@@ -36,7 +37,18 @@ export function renderInitList(container, opts) {
     );
     return;
   }
-  list.forEach((e) => {
+  // rotated and ordered for this phone (see turn-view.js), with a line where each new round starts
+  turnSequence(list, I, st).forEach((e) => {
+    if (e.roundLine) {
+      container.append(
+        h(
+          "div",
+          { class: "round-line" },
+          h("span", {}, "Round " + e.roundLine),
+        ),
+      );
+      return;
+    }
     const current = st.isCurrent
       ? st.isCurrent(e, I)
       : !!(I.active && I.currentId === e.id);

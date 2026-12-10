@@ -29,24 +29,26 @@ import * as m24 from "./rooms/room.js";
 import * as m25 from "./screens/dm.js";
 import * as m26 from "./screens/home.js";
 import * as m27 from "./screens/lobby.js";
-import * as m28 from "./screens/owner.js";
-import * as m29 from "./screens/player.js";
-import * as m30 from "./screens/profile.js";
-import * as m31 from "./screens/queue.js";
-import * as m32 from "./screens/router.js";
-import * as m33 from "./screens/turn-list.js";
-import * as m34 from "./systems/coc7.js";
-import * as m35 from "./systems/cosmere.js";
-import * as m36 from "./systems/cpred.js";
-import * as m37 from "./systems/daggerheart.js";
-import * as m38 from "./systems/dnd5e.js";
-import * as m39 from "./systems/hp.js";
-import * as m40 from "./systems/index.js";
-import * as m41 from "./systems/life.js";
-import * as m42 from "./systems/pf2e.js";
-import * as m43 from "./systems/stats.js";
-import * as m44 from "./systems/vtm5.js";
-import * as m45 from "./systems/widgets.js";
+import * as m28 from "./screens/now-bar.js";
+import * as m29 from "./screens/owner.js";
+import * as m30 from "./screens/player.js";
+import * as m31 from "./screens/profile.js";
+import * as m32 from "./screens/queue.js";
+import * as m33 from "./screens/router.js";
+import * as m34 from "./screens/turn-list.js";
+import * as m35 from "./screens/turn-view.js";
+import * as m36 from "./systems/coc7.js";
+import * as m37 from "./systems/cosmere.js";
+import * as m38 from "./systems/cpred.js";
+import * as m39 from "./systems/daggerheart.js";
+import * as m40 from "./systems/dnd5e.js";
+import * as m41 from "./systems/hp.js";
+import * as m42 from "./systems/index.js";
+import * as m43 from "./systems/life.js";
+import * as m44 from "./systems/pf2e.js";
+import * as m45 from "./systems/stats.js";
+import * as m46 from "./systems/vtm5.js";
+import * as m47 from "./systems/widgets.js";
 
 export function exposeForTests() {
   if (!window.PQ_BACKEND_FACTORY) return;
@@ -97,6 +99,8 @@ export function exposeForTests() {
     m43,
     m44,
     m45,
+    m46,
+    m47,
   ];
   const define = (k, get) => {
     if (!(k in window))

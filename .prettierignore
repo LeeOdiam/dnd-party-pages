@@ -5,3 +5,5 @@ firebase.js
 tests/logs/
 # prose
 *.md
+.venv/
+.pytest_cache/

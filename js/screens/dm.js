@@ -8,10 +8,12 @@ import { renderLog } from "../core/log.js";
 import { R, S, inUids, isOwner, meUid, prof, queue } from "../core/state.js";
 import { renderUndo } from "../core/undo.js";
 import { kick } from "../rooms/admin.js";
+import { renderNowBar } from "./now-bar.js";
 import { renderLock, renderOwnerCard, renderPendingCards } from "./owner.js";
 import { renderQueueList } from "./queue.js";
 import { renderConn } from "./router.js";
 import { renderInitList } from "./turn-list.js";
+import { placeControls } from "./turn-view.js";
 import { feature } from "../systems/index.js";
 import { lifeState, lifeSummary, statusPanel } from "../systems/life.js";
 
@@ -137,4 +139,7 @@ export function renderDM() {
   $("#dPartyHP").title = ph
     ? "Players can see each other\u2019s HP. Tap to hide."
     : "Only you see players\u2019 HP. Tap to share it with the party.";
+  // keep the current turn and the buttons together, and pin the Now/Next bar
+  placeControls("dInit", "dTurnBar", true);
+  renderNowBar(true);
 }

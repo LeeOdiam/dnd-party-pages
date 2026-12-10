@@ -302,6 +302,7 @@
         <span class="pill" id="pCode"></span>
         <button class="btn-ghost btn-small" data-leave>Exit</button>
       </div>
+      <div class="nowbar hide" id="pNowBar"></div>
       <div class="roomtitle" id="pName" style="margin: 0 0 6px"></div>
       <div class="banner warn" data-offline></div>
       <div class="banner warn" data-nodm>
@@ -331,41 +332,52 @@
       <div class="card">
         <div class="card-head">
           <h2 id="pInitTitle">Initiative</h2>
-          <span id="pRound" class="round"></span>
+          <span class="row" style="flex: 0 0 auto; gap: 10px"
+            ><span id="pRound" class="round"></span
+            ><button
+              class="btn-ghost btn-small"
+              data-flip
+              title="Current turn at the top or the bottom"
+            >
+              ⇅
+            </button></span
+          >
         </div>
         <div class="list" id="pInit"></div>
-        <div id="pTurnPick"></div>
-        <div class="row" style="margin-top: 12px" id="pRollRow">
-          <input
-            id="pRollInput"
-            type="number"
-            inputmode="numeric"
-            placeholder="Your roll"
-            min="-20"
-            max="99"
-          />
-          <button class="btn-gold" id="pRollBtn" style="flex: 0 0 auto">
-            Send roll
-          </button>
+        <div class="turnbar" id="pTurnBar">
+          <div id="pTurnPick"></div>
+          <div class="row" style="margin-top: 12px" id="pRollRow">
+            <input
+              id="pRollInput"
+              type="number"
+              inputmode="numeric"
+              placeholder="Your roll"
+              min="-20"
+              max="99"
+            />
+            <button class="btn-gold" id="pRollBtn" style="flex: 0 0 auto">
+              Send roll
+            </button>
+          </div>
+          <div class="row" style="margin-top: 8px" id="pBonusRow">
+            <span class="muted" style="flex: 0 0 auto; font-size: 13px"
+              >Init bonus</span
+            >
+            <input
+              id="pBonus"
+              type="number"
+              inputmode="numeric"
+              placeholder="+0"
+              style="flex: 0 0 80px"
+            />
+            <button id="pRollMe" style="flex: 1">🎲 Roll for me</button>
+          </div>
+          <div
+            class="muted"
+            id="pRollNote"
+            style="font-size: 13px; margin-top: 6px"
+          ></div>
         </div>
-        <div class="row" style="margin-top: 8px" id="pBonusRow">
-          <span class="muted" style="flex: 0 0 auto; font-size: 13px"
-            >Init bonus</span
-          >
-          <input
-            id="pBonus"
-            type="number"
-            inputmode="numeric"
-            placeholder="+0"
-            style="flex: 0 0 80px"
-          />
-          <button id="pRollMe" style="flex: 1">🎲 Roll for me</button>
-        </div>
-        <div
-          class="muted"
-          id="pRollNote"
-          style="font-size: 13px; margin-top: 6px"
-        ></div>
       </div>
 
       <div class="card">
@@ -407,6 +419,7 @@
         <button class="btn-ghost btn-small" data-share>Share</button>
         <button class="btn-ghost btn-small" data-leave>Exit</button>
       </div>
+      <div class="nowbar hide" id="dNowBar"></div>
       <div id="dUndo" class="hide" style="margin: 4px 0 8px">
         <button
           class="btn-small btn-ghost"
@@ -436,6 +449,12 @@
             ><span id="dRound" class="round"></span
             ><button
               class="btn-ghost btn-small"
+              data-flip
+              title="Current turn at the top or the bottom"
+            >
+              ⇅</button
+            ><button
+              class="btn-ghost btn-small"
               id="dReorder"
               style="white-space: nowrap"
               title="Change the order (e.g. to settle a tie)"
@@ -454,16 +473,18 @@
         </div>
         <div id="dPicking"></div>
         <div class="list" id="dInit"></div>
+        <div class="turnbar" id="dTurnBar">
+          <div class="actions">
+            <button id="dPrev">◀ Back</button>
+            <button class="btn-gold" id="dTurn">Next turn ▶</button>
+          </div>
+          <div class="actions">
+            <button id="dAsk">📣 Ask for rolls</button>
+            <button class="btn-green" id="dStart">Start combat</button>
+            <button class="btn-red" id="dEnd">End combat</button>
+          </div>
+        </div>
         <div id="dHidden"></div>
-        <div class="actions">
-          <button id="dPrev">◀ Back</button>
-          <button class="btn-gold" id="dTurn">Next turn ▶</button>
-        </div>
-        <div class="actions">
-          <button id="dAsk">📣 Ask for rolls</button>
-          <button class="btn-green" id="dStart">Start combat</button>
-          <button class="btn-red" id="dEnd">End combat</button>
-        </div>
         <label>Add enemies / NPCs</label>
         <div class="row">
           <input id="eName" maxlength="16" placeholder="Name (e.g. Goblin)" />

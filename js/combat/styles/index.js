@@ -2,6 +2,7 @@
 
    {
      id, title                       'initiative', 'Initiative' (the card heading)
+     rounds                          false if the style has no rounds (no rotation, round lines or "next")
      usesRolls                       creatures have a number (roll or DEX); the DM can edit it and reorder ties
      rollLabel                       what that number is called in prompts: 'Initiative', 'DEX'
      rollBonus(id)                   (optional) extra added to a creature's number (Call of Cthulhu: readied gun +50)

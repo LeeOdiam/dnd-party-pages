@@ -319,6 +319,7 @@ export function giveSpotlight(id) {
 
 export const spotlightStyle = {
   id: "spotlight",
+  rounds: false, // no rounds: the list isn't rotated and has no round lines
   title: "Spotlight",
   usesRolls: false,
   order(entries) {

@@ -58,7 +58,8 @@ import {
   setJoinStatus,
 } from "./screens/profile.js";
 import { askQuestion } from "./screens/queue.js";
-import { showWait } from "./screens/router.js";
+import { route, showWait } from "./screens/router.js";
+import { listOrder, setListOrder } from "./screens/turn-view.js";
 import { SYSTEM_ORDER, systems } from "./systems/index.js";
 import { exposeForTests } from "./test-hook.js";
 
@@ -494,6 +495,19 @@ if (
     : "Tip: use your browser’s menu → “Add to Home Screen” to install it like an app.";
   tip.classList.remove("hide");
 })();
+
+// ⇅ on either screen: current turn at the bottom (default) or the top, on this phone
+document.querySelectorAll("[data-flip]").forEach((b) => {
+  b.onclick = () => {
+    setListOrder(listOrder() === "up" ? "down" : "up");
+    toast(
+      listOrder() === "up"
+        ? "Current turn at the bottom"
+        : "Current turn at the top",
+    );
+    route();
+  };
+});
 
 // a refused write has already shown its toast; don't also report it as an unhandled error
 window.addEventListener("unhandledrejection", (ev) => {

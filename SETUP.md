@@ -104,6 +104,14 @@ protect your data. To also stop the settings working from any other website:
 - **✋ I have a question** asks what kind: just raise your hand, quick question, rules question, or "I want to do something".
 - **"You're up next"** appears (and the phone buzzes on Android) when you're on deck.
 
+### The turn list
+- **Now/Next bar:** while combat is on, a bar pinned under the top of the screen shows the round, who's acting
+  now and who's next, for everyone. The DM's has a **Next turn** button too. Tap the bar to jump to the list.
+- The list **rotates** so the current turn is always beside the buttons, with a **Round N** line where the
+  next round starts. **⇅** chooses per phone: current turn at the **bottom** (the default, by your thumb, with
+  the buttons below the list) or at the **top** (buttons above). The DM's buttons stay on screen as the list scrolls.
+- Daggerheart has no rounds, so its list doesn't rotate; the bar shows who has the spotlight.
+
 ### DM tools
 - **Next turn / Back**, **Start / End combat**, **Ask for rolls**, **↕ Reorder** for ties.
 - **↶ Undo** at the top undoes your last action (next turn, adding or removing enemies, HP, conditions, end combat…).

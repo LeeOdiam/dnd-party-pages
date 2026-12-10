@@ -62,15 +62,16 @@ def _start_process():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     _state["web"] = srv
     _state["pw"] = sync_playwright().start()
+    # Google Chrome if it's installed, otherwise Playwright's own Chromium (make setup installs it)
     _state["browser"] = _state["pw"].chromium.launch(
-        executable_path=CHROME, args=["--no-sandbox", "--no-proxy-server"])
+        executable_path=CHROME if os.path.exists(CHROME) else None, args=["--no-sandbox", "--no-proxy-server"])
     _wait_port(WEB_PORT)
 
 
 def begin(name):
     """Start a test file: a fresh fake database, no open pages."""
     _start_process()
-    _state["name"], _state["fails"] = name, 0
+    _state["name"], _state["fails"], _state["list_order"] = name, 0, None
     errs.clear(); ans.clear()
     log = open(os.path.join(HERE, "logs", name + ".log"), "w")
     _state["db"] = subprocess.Popen(
@@ -107,6 +108,8 @@ def page(*args, permissions=None, storage=None, init=None):
     c = _state["browser"].new_context(viewport={"width": 390, "height": 844})
     if permissions: c.grant_permissions(permissions)
     c.add_init_script("window.PQ_FAKE_PORT=%d;" % DB_PORT)
+    if _state.get("list_order"):
+        storage = dict(storage or {}, **{"pq.listOrder": _state["list_order"]})
     if storage:
         c.add_init_script("".join("localStorage.setItem(%s,%s);" % (json.dumps(k), json.dumps(json.dumps(v))) for k, v in storage.items()))
     if init: c.add_init_script(init)
@@ -130,6 +133,12 @@ def close_pages():
         try: p.context.close()
         except Exception: pass
     _pages.clear()
+
+
+def list_order(v):
+    """Turn list layout for phones opened from now on: 'down' (current turn at the top) or 'up' (the app's
+    default). Tests that read the list top to bottom in turn order use list_order("down")."""
+    _state["list_order"] = v
 
 
 def _probe(p):

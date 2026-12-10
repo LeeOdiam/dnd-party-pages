@@ -775,3 +775,98 @@ label.check input {
 .item .tag {
   white-space: nowrap;
 }
+
+/* ---------- keeping the current turn in view ---------- */
+/* pinned under the top bar while combat is on */
+.nowbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+  padding: 8px 10px;
+  background: var(--panel2);
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+.nowbar .nowround {
+  flex: 0 0 auto;
+  color: var(--gold2);
+  font-weight: 700;
+  font-size: 13px;
+}
+.nowbar .nowname,
+.nowbar .nownext {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.nowbar .nownext {
+  flex: 0 1 auto;
+  max-width: 34%;
+  text-align: right;
+  font-size: 13px;
+}
+.nowbar small {
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.nowbar b,
+.nowbar .nownext span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nowbar button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+/* where the next round starts in the turn list */
+.round-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0;
+  color: var(--gold2);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.round-line::before,
+.round-line::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--gold);
+  opacity: 0.6;
+}
+/* the turn buttons stay beside the current turn while the list scrolls */
+.turnbar {
+  background: var(--panel);
+  z-index: 10;
+}
+.turnbar.dock-bottom {
+  position: sticky;
+  bottom: 0;
+  padding-bottom: 6px;
+}
+.turnbar.dock-top {
+  position: sticky;
+  top: 0;
+  padding-top: 2px;
+  margin-bottom: 8px;
+}
+body.has-nowbar .turnbar.dock-top {
+  top: var(--nowbar-h, 0px);
+}
+.turnbar:empty,
+.turnbar > .actions:empty {
+  display: none;
+}

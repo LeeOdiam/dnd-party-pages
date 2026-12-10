@@ -74,11 +74,24 @@ The screens and the Next button ask the style what to show and do.
 - **Undo:** wrap a DM action in `U('Label', fn)`; its first write becomes one undo step.
 - **Rules:** a new database path needs a rule in `database.rules.json`, or writes to it are refused.
 
-## After changing code
+## Developer commands
 
-1. `node tools/fix-imports.js` fixes every file's imports and reports any name that isn't
-   defined anywhere (run `npm install` in `tools/` once first).
-   Code is formatted with [Prettier](https://prettier.io) (default settings): `cd tools && npm run format`,
-   or use your editor's Prettier extension. `npm run check` checks imports and formatting without changing anything.
-2. New file under `js/`? Add it to `APP_FILES` in `sw.js` and bump `VERSION`.
-3. `pytest -n 8` (or `python3 tests/run_all.py`) runs every check in well under a minute; see `tests/README.md`.
+Everything goes through `make` (run `make` on its own to list the commands). First time: `make setup`
+(needs Python 3, [Poetry](https://python-poetry.org), Node.js and npm; the Python test tools go in Poetry's
+environment (`pyproject.toml`), the rest in the `node_modules` folders, nothing system-wide).
+
+| Command | What it does |
+|---|---|
+| `make test` | every test, 8 files at a time (`JOBS=4` to change) |
+| `make test-quick T=pf2e` | the core test plus files matching `pf2e`: for day-to-day work |
+| `make test-one T=daggerheart` | only files matching `daggerheart` |
+| `make check` | **before pushing**: imports, formatting, `sw.js`, rules JSON and every test |
+| `make format` | fix every file's imports and format the code with Prettier |
+| `make sw` | update `sw.js`'s offline file list after adding or removing a file under `js/` |
+| `make bump` | the same, plus a new service worker version (after changing icons or `manifest.json`) |
+| `make firebase` | rebuild `firebase.js` from `tools/firebase-entry.js` (to use another Firebase function) |
+| `make serve` | run the app at http://localhost:8000, against your real Firebase project |
+| `make rules` | copy `database.rules.json` to the clipboard and show where to paste it |
+
+After changing code: `make format`, then `make check`. If you added a database path, also update
+`database.rules.json` and `js/core/schema.js`, then `make rules` to publish the rules.
