@@ -111,6 +111,7 @@ for g in ["dnd5e", "pf2e", "daggerheart", "coc7", "cpred", "vtm5", "cosmere"]:
     bad = dm.evaluate("""g => loadBestiary(g).then(({data}) => data.list.filter(e =>
         !e.name || !e.fill || (e.short || e.name).length > 16 || !rollHP(String(e.fill.hp)) ||
         (e.fill.bonus != null && cleanRoll(e.fill.bonus) === null) ||
-        (e.fill.roll != null && cleanRoll(e.fill.roll) === null) || !ENEMY_EMOJIS.includes(e.fill.emoji)
+        (e.fill.roll != null && cleanRoll(e.fill.roll) === null) || !ENEMY_EMOJIS.includes(e.fill.emoji) ||
+        !e.stats || !Object.keys(e.stats).length
       ).map(e => e.name).concat(data.list.length ? [] : ['(empty)']))""", g)
     T("%s: every entry fits the form (bad: %s)" % (g, bad[:5]), bad == [])

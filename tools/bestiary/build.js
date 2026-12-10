@@ -7,10 +7,9 @@
 // The other games have no open monster data, so their foes are written by hand in this folder
 // (coc7.js, cpred.js, vtm5.js, cosmere.js).
 //
-// Each game gets two files:
-//   bestiary/<game>.json       what the lookup needs: name, a short description line, search words,
-//                              and `fill`, the values that go into the add-enemy form
-//   bestiary/full/<game>.json  every stat we have, keyed by the same id (not used by the app yet)
+// Each game gets one file, bestiary/<game>.json, one monster per line:
+//   name, short (the name cut to fit the 16-character box), meta (the description line), tags (search words),
+//   fill (the values that go into the add-enemy form) and stats (every stat we have; not used by the app yet)
 const fs = require("fs");
 const path = require("path");
 
@@ -184,18 +183,19 @@ function entry(game, o) {
   return e;
 }
 function write(game, info, list, full) {
-  fs.mkdirSync(path.join(OUT, "full"), { recursive: true });
   list.sort((a, b) => a.name.localeCompare(b.name) || (b.ed || "").localeCompare(a.ed || ""));
   const ids = new Set();
   for (const e of list) {
     if (ids.has(e.id)) throw new Error(game + ": duplicate id " + e.id);
     ids.add(e.id);
-    if (!full[e.id]) throw new Error(game + ": no full record for " + e.id);
+    if (!full[e.id]) throw new Error(game + ": no stats for " + e.id);
+    const { name, ...stats } = full[e.id];
+    e.stats = clean(stats);
   }
   const head = { game, label: info.label, credit: info.credit, license: info.license };
   if (info.editions) head.editions = info.editions;
-  // one entry per line: small, and diffs stay readable
-  const idx =
+  // one monster per line, so diffs stay readable
+  const out =
     "{" +
     Object.entries(head)
       .map(([k, v]) => JSON.stringify(k) + ":" + JSON.stringify(v))
@@ -203,13 +203,9 @@ function write(game, info, list, full) {
     ',\n"list":[\n' +
     list.map((e) => JSON.stringify(e)).join(",\n") +
     "\n]}\n";
-  fs.writeFileSync(path.join(OUT, game + ".json"), idx);
-  const fullOut = { ...head, monsters: Object.fromEntries(list.map((e) => [e.id, clean(full[e.id])])) };
-  fs.writeFileSync(path.join(OUT, "full", game + ".json"), JSON.stringify(fullOut) + "\n");
-  const kb = (f) => Math.round(fs.statSync(path.join(OUT, f)).size / 1024);
-  console.log(
-    game.padEnd(12) + String(list.length).padStart(5) + " foes   index " + kb(game + ".json") + " KB, full " + kb("full/" + game + ".json") + " KB",
-  );
+  fs.writeFileSync(path.join(OUT, game + ".json"), out);
+  const kb = Math.round(fs.statSync(path.join(OUT, game + ".json")).size / 1024);
+  console.log(game.padEnd(12) + String(list.length).padStart(5) + " foes  " + String(kb).padStart(5) + " KB");
 }
 
 /* ---------------------------------------------------------------- D&D 5e (SRD 5.1 and 5.2) */

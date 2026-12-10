@@ -79,8 +79,8 @@ in the form's terms, so the lookup code never checks which game is being played.
 | Daggerheart | the Daggerheart SRD (DPCGL) |
 | Call of Cthulhu, Cyberpunk RED, Vampire, Cosmere | generic foes written by hand in `tools/bestiary/<game>.js` (no open data exists) |
 
-`bestiary/full/<game>.json` keeps every stat we have (AC, saves, attacks, abilities, spells…) under the same
-ids, for later features; the app doesn't load it yet. An enemy group added from the list remembers the
+Each monster's `stats` holds every stat we have (AC, saves, attacks, abilities, spells…), for later features;
+the app doesn't use them yet. An enemy group added from the list remembers the
 monster's id (`ref`, e.g. `dnd5e:2024/skeleton`) in saved encounters. Credits and licences are in each
 list's `credit` field and shown in the lookup's footer. To refresh the lists: `make bestiary`. To add foes
 to a hand-written game, edit its file in `tools/bestiary/` and run `make bestiary`.
