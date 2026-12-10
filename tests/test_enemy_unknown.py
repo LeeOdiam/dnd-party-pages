@@ -28,7 +28,7 @@ T("numbering: the DM's goblin is plain Goblin, players' is Unknown 3", "Goblin" 
 dm.locator("#dInit .item", has_text="Werewolf Huma 1").locator("button.chip.add").click(); sync()
 dm.click("#sheetBody .cond:has-text('Prone')"); sync(); dm.click("#sheetClose"); sync()
 T("conditions in the log say Unknown too", any("Unknown 1 is now Prone" in m for m in log(dm)))
-ans["Mira"] = ["=0"]; row(dm, "#dInit", "Werewolf Huma 2").locator("button.hp").click(); sync()
+enemy_hp(dm, row(dm, "#dInit", "Werewolf Huma 2"), "=0")
 T("going down in the log says Unknown: %s" % [m for m in log(dm) if "down" in m], any("Unknown 2 is down" in m for m in log(dm)) and not any("Werewolf" in m for m in log(dm)))
 T("the Now/Next bar: DM sees real names, players Unknown", "Werewolf" not in th.text_content("#pNowBar"))
 

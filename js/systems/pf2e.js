@@ -540,6 +540,24 @@ export const pf2e = {
   ],
   health: {
     damageTypes: "flat", // "12 fire" against a monster: immunity 0, + weakness, − resistance
+    damageTypeList: [
+      "acid",
+      "bleed",
+      "bludgeoning",
+      "cold",
+      "electricity",
+      "fire",
+      "force",
+      "mental",
+      "piercing",
+      "poison",
+      "precision",
+      "slashing",
+      "sonic",
+      "spirit",
+      "vitality",
+      "void",
+    ],
     state: (uid) => {
       const d = deathOf(uid) || {},
         hp = phpOf(uid);

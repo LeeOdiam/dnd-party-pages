@@ -11,14 +11,12 @@ def add(p, query, name, count=1, ed=None):
     p.fill("#eCount", str(count)); p.click("#eAdd"); sync()
 row = lambda p, n: p.locator("#dInit .item", has_text=n).first
 def hp(p, n): return tuple(map(int, re.search(r"(-?\d+) / (\d+)", row(p, n).inner_text()).groups()))
-def dmg(p, n, text): ans["Mira"] = [text]; row(p, n).locator("button.hp").click(); sync()
+def dmg(p, n, text): enemy_hp(p, row(p, n), text)
 log = lambda p: [l["m"] for l in p.evaluate("Object.values(R().log||{})")]
 key_of = lambda p, n: p.evaluate("n => Object.entries(R().init.enemies).find(([k,e]) => dmView({key:k,...e}).name === n)[0]", n)
 
 code, P = make_room(gm="Mira", players=("Thorin", "Gale"))
 dm, th = P["Mira"], P["Thorin"]
-prompts = []
-dm.on("dialog", lambda d: prompts.append(d.message))
 
 # ---- 3: legendary actions and limited abilities ----
 add(dm, "adult red dragon", "Adult Red Dragon")
@@ -50,7 +48,10 @@ dm.evaluate("window.PQ_TEST_ROLL = null")
 # ---- 4: resistances in the HP prompt, typed damage ----
 add(dm, "skeleton", "Skeleton", ed="2014")
 dmg(dm, "Skeleton", "=20")
-T("4: the HP prompt lists its defenses", any("Immune: poison" in m and "Vulnerable: bludgeoning" in m and "12 fire" in m for m in prompts))
+row(dm, "Skeleton").locator("button.hp").click(); sync()
+T("4: the HP sheet lists its defenses", lambda: "Immune: poison" in dm.inner_text("#sheetBody") and "Vulnerable: bludgeoning" in dm.inner_text("#sheetBody"))
+T("4: and marks them in the damage types", "bludgeoning (weak)" in dm.inner_text("#sheetBody select") and "poison (immune)" in dm.inner_text("#sheetBody select"))
+dm.click("#sheetClose"); sync()
 dmg(dm, "Skeleton", "6 bludgeoning")
 T("4: vulnerable: 6 bludgeoning takes 12 (%s)" % (hp(dm, "Skeleton"),), hp(dm, "Skeleton")[0] == 8 and "Vulnerable to bludgeoning" in dm.inner_text("#toast"))
 dmg(dm, "Skeleton", "5 poison")

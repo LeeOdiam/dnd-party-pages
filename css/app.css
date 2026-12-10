@@ -1072,3 +1072,26 @@ body.has-nowbar .turnbar.dock-top {
 .looks.look3 {
   color: #ff8a86;
 }
+
+/* the DM's HP sheet for an enemy (js/combat/enemies.js hpSheet) */
+.hpnow b {
+  font-size: 20px;
+}
+.hpnow small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.hpnow .hpbar {
+  margin-top: 6px;
+}
+.hppreview {
+  font-size: 13px;
+  margin-top: 6px;
+}
+.hppreview.keep {
+  min-height: 18px;
+}
+.hppreview:empty:not(.keep) {
+  margin: 0;
+}

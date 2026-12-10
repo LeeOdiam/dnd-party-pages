@@ -441,6 +441,49 @@ export const daggerheart = {
     phrase: genericPhrase,
     turnBanner: (st) => downText(st, { dying: "💀 Choose a death move" }),
     enemyHP: {
+      // in the DM's HP sheet: the adversary's damage thresholds
+      panel(hp, run) {
+        if (!hp) return null;
+        // filled with the current ones, so changing one is a single edit
+        const a = h("input", {
+            type: "number",
+            inputmode: "numeric",
+            placeholder: "Major",
+            value: hp.major || "",
+            "data-keep": "thr-major",
+          }),
+          b = h("input", {
+            type: "number",
+            inputmode: "numeric",
+            placeholder: "Severe",
+            value: hp.severe || "",
+            "data-keep": "thr-severe",
+          });
+        return h(
+          "div",
+          { class: "row", style: "margin-top:8px" },
+          h(
+            "span",
+            { class: "muted", style: "flex:0 0 auto;font-size:13px" },
+            "Thresholds",
+          ),
+          a,
+          b,
+          h(
+            "button",
+            {
+              class: "btn-small",
+              style: "flex:0 0 auto",
+              onclick: () => {
+                if (!(+a.value > 0 && +b.value > 0))
+                  return toast("Type both thresholds.");
+                run("thr " + a.value + " " + b.value);
+              },
+            },
+            "Set",
+          ),
+        );
+      },
       help: (hp) =>
         "\nThresholds: thr 7 14" +
         (hp && hp.major

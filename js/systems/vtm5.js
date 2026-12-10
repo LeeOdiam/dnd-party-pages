@@ -207,6 +207,23 @@ export const vtm5 = {
     turnBanner: (st) => downText(st, { stable: "⚰️ You\u2019re in torpor" }),
     enemyHP: {
       help: () => "\nSuperficial damage (halved): s6",
+      // in the DM's HP sheet: superficial damage, halved
+      panel: (hp, run, amount) =>
+        hp
+          ? h(
+              "button",
+              {
+                class: "btn-small",
+                style: "width:100%;margin-top:6px",
+                onclick: () => {
+                  const n = amount();
+                  if (!(n > 0)) return toast("Enter an amount.");
+                  run("s" + n);
+                },
+              },
+              "Superficial (halved)",
+            )
+          : null,
       parse(t, hp) {
         const m = t.match(/^s(\d+)$/);
         if (!m) return null;

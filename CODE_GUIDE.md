@@ -105,8 +105,12 @@ the log) keeps the public name. "Reveal what it is" puts the real name back.
 - *Limited abilities:* list entries carry `abil` ([{ n, r: recharge min } or { n, u: uses a day }]) and
   `legend` (legendary actions per round, set up when the monster is added). Uses spent are DM-only
   (`secrets/<code>/abil`); at the start of the monster's turn the app rolls the d6 for used Recharge abilities.
-- *Typed damage:* entries carry `def` (immunities, resistances, weaknesses). In the HP prompt, "12 fire" applies
-  them the way the game's profile says (`health.damageTypes`: "multiply" for D&D, "flat" for Pathfinder).
+- *The HP sheet:* tapping an enemy's HP opens a sheet (`hpSheet` in `combat/enemies.js`): an amount, Damage / Heal /
+  Set / Max / Temp, the game's own controls (`health.enemyHP.panel`: Daggerheart thresholds, Vampire superficial
+  damage) and a box for typed commands ("7", "+5", "=20", "temp 8", "12 fire", "thr 7 14").
+- *Typed damage:* entries carry `def` (immunities, resistances, weaknesses). Picking a damage type in the HP sheet
+  (or typing "12 fire") applies them the way the game's profile says (`health.damageTypes`: "multiply" for D&D,
+  "flat" for Pathfinder; `health.damageTypeList` is what the sheet offers).
 - *Difficulty and XP:* the game's profile has `encounter` (see `systems/index.js`): D&D (2024 or 2014, from the
   rule set the DM picked in the lookup), Pathfinder threat and Daggerheart Battle Points. The party is the players
   in the room (the owner too, unless they're the DM) at a level the DM sets (kept on the DM's device).

@@ -153,45 +153,43 @@ export function typedDamage(def, n, words, mode) {
   return { n, note: null };
 }
 
-// for the HP prompt: "Immune: poison · Resists: cold · Vulnerable: bludgeoning"
-export function defText(def) {
+// for the HP sheet: "Immune: poison · Resists: cold · Vulnerable: bludgeoning"
+export function defSummary(def) {
   if (!def) return "";
-  const list = (l) =>
-    (l || []).map(
-      (d) => d.t + (d.v ? " " + d.v : "") + (d.x && d.x.length ? "*" : ""),
-    );
-  const parts = [
+  // "bludgeoning, piercing, slashing (not magic)": the ones a weapon can get past are grouped and say so
+  const list = (l) => {
+    const groups = new Map();
+    for (const d of l || []) {
+      const x = [
+        ...new Set((d.x || []).map((y) => String(y).toLowerCase())),
+      ].filter((y) => y !== "magical" && y !== "silvered");
+      const tail = x.length ? " (not " + x.join("/") + ")" : "";
+      if (!groups.has(tail)) groups.set(tail, []);
+      const t = d.t + (d.v ? " " + d.v : "");
+      if (!groups.get(tail).includes(t)) groups.get(tail).push(t);
+    }
+    return [...groups].map(([tail, ts]) => ts.join(", ") + tail);
+  };
+  return [
     ["Immune", list(def.imm)],
     ["Resists", list(def.res)],
     ["Vulnerable", list(def.vul)],
     ["Weak", list(def.weak)],
   ]
     .filter(([, l]) => l.length)
-    .map(([k, l]) => k + ": " + [...new Set(l)].join(", "));
-  if (!parts.length && !(def.notes || []).length) return "";
-  const cond = [
-    ...(def.imm || []),
-    ...(def.res || []),
-    ...(def.weak || []),
-  ].some((d) => d.x && d.x.length);
-  return (
-    "\n" +
-    parts.join(" · ") +
-    (cond
-      ? "\n* not against: " +
-        [
-          ...new Set(
-            [
-              ...(def.imm || []),
-              ...(def.res || []),
-              ...(def.weak || []),
-            ].flatMap((d) => d.x || []),
-          ),
-        ]
-          .slice(0, 6)
-          .join(", ")
-      : "") +
-    "\nAdd the damage type to apply these: 12 fire" +
-    (cond ? " (or 12 slashing magic)" : "")
-  );
+    .map(([k, l]) => k + ": " + l.join("; "))
+    .join(" · ");
 }
+
+// words that cancel a defense ("magic", "silver"…): the HP sheet offers them as ticks
+export const defExceptions = (def) =>
+  def
+    ? [
+        ...new Set(
+          [...(def.imm || []), ...(def.res || []), ...(def.weak || [])]
+            .flatMap((d) => d.x || [])
+            .map((x) => String(x).toLowerCase())
+            .filter((x) => x !== "magical" && x !== "silvered"),
+        ),
+      ].slice(0, 5)
+    : [];

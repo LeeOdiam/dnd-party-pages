@@ -1070,6 +1070,21 @@ export const dnd5e = {
   conds: [...CONDITIONS, { ...EXHAUSTION, max: 6, deathAt: 6 }],
   health: {
     damageTypes: "multiply", // "12 fire" against a monster: immune 0, resistant half, vulnerable double
+    damageTypeList: [
+      "acid",
+      "bludgeoning",
+      "cold",
+      "fire",
+      "force",
+      "lightning",
+      "necrotic",
+      "piercing",
+      "poison",
+      "psychic",
+      "radiant",
+      "slashing",
+      "thunder",
+    ],
     state: dndState,
     summary: dndSummary,
     panel: dndPanel,

@@ -85,7 +85,7 @@ ga.fill("#pStatus input[placeholder=d20]","15") if False else None
 # enemy concentration via DM HP edit
 dm.fill("#eName","Mage"); dm.fill("#eRoll","5"); dm.fill("#eHP","30"); dm.click("#eAdd"); sync()
 dm.click("#dInit .item:has-text('Mage') button.chip.add"); sync(); dm.click("#sheetBody .cond:has-text('Concentrating')"); sync(); dm.click("#sheetClose")
-ans["Mira"]=["26"]; dm.click("#dInit .item:has-text('Mage') button.hp"); sync()
+enemy_hp(dm, dm.locator("#dInit .item:has-text('Mage')"), "26")
 T("enemy takes 26 -> DC 13", "DC 13" in dm.inner_text("#dInit"))
 # ---------- 10 party HP ----------
 T("players don't see each other's HP by default", "40" not in ga.inner_text("#pInit"))
@@ -101,7 +101,7 @@ dm.fill("#eName","Bandit"); dm.fill("#eCount","2"); dm.fill("#eRoll","9"); dm.cl
 T("bandits added", "Bandit 2" in dm.inner_text("#dInit"))
 dm.click("#dUndoBtn"); sync()
 T("undo removes them", "Bandit" not in dm.inner_text("#dInit"))
-ans["Mira"]=["10"]; dm.click("#dInit .item:has-text('Mage') button.hp"); sync(); hp1=dm.inner_text("#dInit .item:has-text('Mage')")
+enemy_hp(dm, dm.locator("#dInit .item:has-text('Mage')"), "10"); hp1=dm.inner_text("#dInit .item:has-text('Mage')")
 dm.click("#dUndoBtn"); sync()
 T("undo enemy damage (4/30, hit for 10, undo -> 4/30)", "4 / 30" not in hp1 and "4 / 30" in dm.inner_text("#dInit .item:has-text('Mage')"))
 # ---------- 5 encounters ----------

@@ -26,9 +26,12 @@
        zeroDeath()             (optional) what 0 HP from the "track HP" prompt means, e.g. D&D's death saves
        damageTypes             (optional) how "12 fire" works against a monster from the list: "multiply" (D&D:
                                immune, resistant half, vulnerable double) or "flat" (Pathfinder: weakness +, resistance −)
-       enemyHP: {              (optional) extra commands in the DM's enemy HP prompt
+       damageTypeList          (optional) the damage types offered in the DM's HP sheet
+       enemyHP: {              (optional) extra commands in the DM's enemy HP sheet
          help(hp)              text added to the prompt
          parse(t, hp)          null to fall through, or { cur, note, dmg } / { save, msg }
+         panel(hp, run, amount) (optional) the game's own controls in the DM's HP sheet: run(command)
+                               applies a command, amount() is the number typed in the sheet
        }
      }
    }

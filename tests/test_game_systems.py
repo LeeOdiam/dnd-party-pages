@@ -254,7 +254,8 @@ th.click("#pTurnPick button:has-text(\"I’ll act\")"); sync()
 T("dh: once everyone's used theirs, tokens refill", dm.evaluate("R().init.currentId")=="p_"+thid and th.evaluate("tokensUsed(user.uid)")==1 and ga.evaluate("tokensUsed(user.uid)")==0)
 # adversary thresholds
 dm.fill("#eName","Bandit"); dm.click("#eAdd"); sync()
-ans["Mira"]=["=6","thr 7 14","15"]
-for _ in range(3): dm.locator("#dInit .item", has_text="Bandit").locator("button.hp").click(); sync()
-T("dh: adversary with thresholds: 15 damage marks 3 (6 -> 3)", dm.evaluate("Object.values(S.hp)[0].cur")==3)
+enemy_hp(dm, dm.locator("#dInit .item", has_text="Bandit"), "=6", "thr 7 14")
+T("dh: 'thr 7 14' sets thresholds 7 and 14 (not 71 and 4)", (lambda h: h["major"] == 7 and h["severe"] == 14)(dm.evaluate("Object.values(S.hp)[0]")))
+enemy_hp(dm, dm.locator("#dInit .item", has_text="Bandit"), "15")
+T("dh: adversary with thresholds: 15 damage marks 3 (6 -> 3)", until(lambda: dm.evaluate("Object.values(S.hp)[0].cur")==3))
 T("dh: player can't write another's stats", tryw(ga,"rooms/"+code,{"stats/"+thid+"/hope":6})=="denied")

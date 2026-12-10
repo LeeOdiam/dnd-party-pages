@@ -35,7 +35,7 @@ tools/node_modules/.installed: tools/package.json
 
 # ------------------------------------------------------------------ tests
 test: setup ## run every test, JOBS files at a time
-	$(PY) -m pytest -n $(JOBS) -q
+	$(PY) tests/run_all.py $(T)
 
 test-quick: setup ## the core test plus files matching T (e.g. make test-quick T=pf2e)
 	$(PY) tests/run_all.py --quick $(T)

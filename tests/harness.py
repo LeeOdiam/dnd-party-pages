@@ -12,6 +12,7 @@ A test file starts with `from harness import *` and then just does things:
   until(fn)       wait until fn() is truthy (for things that aren't database updates, e.g. a timer).
   T(label, ok)    record a check. `ok` can be a function: it's retried for a few seconds.
   tryw(p, path, upd)  try a raw database write as that phone: 'ALLOWED' or 'denied'.
+  enemy_hp(p, row, *cmds)  change an enemy's HP from the DM's HP sheet ('7', '+5', '=20', '12 fire'…).
   make_room(...)  create a room with players directly in the database (see below).
 
 Run one file:   python3 tests/test_core.py
@@ -184,6 +185,26 @@ def T(label, ok):
     if not ok: _state["fails"] += 1
     print(("PASS " if ok else "FAIL ") + label, flush=True)
     return ok
+
+
+def enemy_hp(p, row, *cmds):
+    """Change an enemy's HP from the DM's HP sheet, one command at a time, typed in its command box:
+    '7' damage, '+5' heal, '=20' set, 'max 30', 'temp 8', '12 fire', or the game's own ('thr 7 14', 's6').
+    row: the enemy's row in the turn list (a locator). The sheet closes after a change; if a command is
+    refused (bad input), it's closed here so the next one starts fresh."""
+    for c in cmds:
+        row.locator("button.hp").click()
+        # the sheet puts the cursor in its amount box a moment after opening; wait for that, or it can
+        # land between typing the command and pressing Enter
+        try: p.wait_for_function("document.activeElement && document.activeElement.matches('#sheetBody .hpamt')", timeout=2000)
+        except Exception: pass  # no amount box (a refused or odd state): type anyway
+        p.fill("#sheetBody input.hpcmd", c)
+        p.press("#sheetBody input.hpcmd", "Enter")
+        try:  # a change closes the sheet once it's saved; under load that can take a moment
+            p.wait_for_selector("#sheet", state="hidden", timeout=3000)
+        except Exception:  # refused (bad input): close it so the next command starts fresh
+            p.click("#sheetClose")
+        sync()
 
 
 def tryw(p, path, upd):
