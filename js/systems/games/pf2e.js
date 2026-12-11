@@ -4,9 +4,16 @@ import { initList } from "../../combat/order.js";
 import { W, quiet } from "../../core/db.js";
 import { diceOf, signed } from "../../core/dice.js";
 import { h, toast } from "../../core/dom.js";
-import { R, S, deathOf, meUid, phpOf } from "../../core/state.js";
+import { R, S, deathOf, meUid, phpOf, prof } from "../../core/state.js";
 import { rollDie } from "../../core/util.js";
-import { hpObj, lifeTemp, refreshLife, setLife, soak } from "../hp.js";
+import {
+  hpObj,
+  lifeTemp,
+  refreshLife,
+  restHeal,
+  setLife,
+  soak,
+} from "../hp.js";
 import {
   deadBox,
   downText,
@@ -658,8 +665,65 @@ const savesPf = {
     ["double", "full", "half", "none"][pfDegree(total, nat, dc)],
 };
 
+/* ---------- trackers (systems/trackers.js) and rests (combat/rest.js) ---------- */
+const trackersPf = [
+  { id: "slots", label: "Spell slots", slots: 10, unit: "Rank", r: "long" },
+  { id: "focus", label: "Focus Points", max: 1, r: "short1" },
+];
+const pfDown = (uid, id, upd) => {
+  const v = condsOf("p_" + uid)[id];
+  if (typeof v === "number")
+    upd["conds/p_" + uid + "/" + id] = v > 1 ? v - 1 : null;
+};
+const restPf = {
+  kinds: { short: "10-minute rest", long: "Night's rest" },
+  icons: { short: "☕", long: "🌙" },
+  what: {
+    short:
+      "Refocus: Focus Points and trackers that come back after a 10-minute rest. (Treat Wounds is a check: use the dice.)",
+    long: "8 hours: each player gets back their CON modifier (at least 1) × level in HP; fatigued ends; drained and doomed drop by 1; daily preparations refill trackers.",
+  },
+  ask: { long: true },
+  apply(kind, uid, upd, notes) {
+    if ((deathOf(uid) || {}).dead)
+      return (notes.push(prof(uid).name + " is dead"), false);
+    if (kind !== "long") return true;
+    if (condsOf("p_" + uid).fatigued)
+      upd["conds/p_" + uid + "/fatigued"] = null;
+    pfDown(uid, "drained", upd);
+    pfDown(uid, "doomed", upd);
+    return true;
+  },
+  prompt(kind, uid) {
+    const lv = stat(uid, "level", null);
+    return {
+      text:
+        "You get back your Constitution modifier (at least 1) × your level" +
+        (lv ? " (" + lv + ")" : "") +
+        " in HP.",
+      fields: [{ id: "hp", label: "HP back", min: 0, max: 999, def: lv || "" }],
+    };
+  },
+  finish(kind, uid, v) {
+    const hp = phpOf(uid),
+      upd = {},
+      n = v.hp || 0;
+    if (hp && n > 0) restHeal(uid, Math.max(0, hp.cur) + n, upd);
+    return { upd, trk: {}, log: "🌙 " + prof(uid).name + ": +" + n + " HP" };
+  },
+};
+
+// XP that adds up (systems/xp.js): 1,000 a level, spent when you level up
+const xpPf = {
+  next: (lv) => (lv >= 1 && lv < 20 ? 1000 : null),
+  from: () => 0,
+  spend: true,
+};
+
 export const pf2e = {
   id: "pf2e",
+  trackers: trackersPf,
+  rest: restPf,
   statBlock: statBlockPf,
   monsterSaves: savesPf,
   dice: PF_DICE,
@@ -683,6 +747,7 @@ export const pf2e = {
     fromMonster: (m) => m.stats && m.stats.ac,
   },
   level: { max: 20 },
+  xp: xpPf,
   sheet: [
     { id: "hp", label: "Max HP", kind: "php", min: 1, max: 999 },
     {

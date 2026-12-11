@@ -36,6 +36,9 @@ export function firebaseBackend(cfg) {
     remove: (p) => F.remove(r(p)),
     onDisconnectRemove: (p) => F.onDisconnect(r(p)).remove(),
     onConnected: (cb) => F.onValue(r(".info/connected"), (s) => cb(!!s.val())),
+    // how far this phone's clock is from the server's (the turn timer counts from server time)
+    onOffset: (cb) =>
+      F.onValue(r(".info/serverTimeOffset"), (s) => cb(s.val() || 0)),
   };
 }
 

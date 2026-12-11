@@ -12,6 +12,7 @@ import { passivesRow } from "../../combat/passives.js";
 import { W, quiet } from "../../core/db.js";
 import { diceOf, signed } from "../../core/dice.js";
 import { closeSheet, confirmTap, h, openSheet, toast } from "../../core/dom.js";
+import { privatePath } from "../../core/schema.js";
 import { R, S, deathOf, isDM, meUid, phpOf, prof } from "../../core/state.js";
 import { rollDie, store } from "../../core/util.js";
 import { openCharacter } from "../../rooms/character.js";
@@ -20,12 +21,16 @@ import {
   lifeSetHP,
   lifeTemp,
   refreshLife,
+  restHeal,
   setLife,
   soak,
   who,
 } from "../hp.js";
 import { roomEdition } from "../index.js";
+import { stat } from "../stats.js";
+import { trackersOf, trackersRow } from "../trackers.js";
 import { levelRow } from "../widgets.js";
+import { xpRow } from "../xp.js";
 
 /* =========================================================
    CONDITIONS, PLAYER HP AND DEATH SAVES
@@ -616,6 +621,8 @@ export function dndPanel(uid) {
     ac = defenseRow(uid),
     pv = passivesRow(uid);
   if (lv) wrap.append(lv);
+  const xr = xpRow(uid);
+  if (xr) wrap.append(xr);
   if (ac) wrap.append(ac);
   if (pv) wrap.append(pv);
 
@@ -942,6 +949,9 @@ export function dndPanel(uid) {
       ),
     );
   }
+  // spell slots and counters (this player and the DM)
+  const tk = trackersRow(uid);
+  if (tk) wrap.append(tk);
   return wrap;
 }
 
@@ -1318,8 +1328,123 @@ const saves5e = {
   result: (total, nat, dc) => (total >= dc ? "half" : "full"),
 };
 
+/* ---------- trackers (systems/trackers.js) and rests (combat/rest.js) ---------- */
+// ready-made trackers; their names and refills follow the room's rules (both: the 2024 ones)
+const trackers5e = () => {
+  const y24 = roomEdition() !== "2014";
+  return [
+    { id: "slots", label: "Spell slots", slots: 9, unit: "Level", r: "long" },
+    {
+      id: "insp",
+      label: y24 ? "Heroic Inspiration" : "Inspiration",
+      max: 1,
+      r: "none",
+    },
+    {
+      id: "hd",
+      label: "Hit Dice",
+      max: (uid) => stat(uid, "level", null),
+      r: "hd",
+    },
+    { id: "rage", label: "Rage", r: y24 ? "short1" : "long" },
+    { id: "ki", label: y24 ? "Focus Points" : "Ki", r: "short" },
+    { id: "cd", label: "Channel Divinity", r: y24 ? "short1" : "short" },
+    { id: "bard", label: "Bardic Inspiration", r: "long" },
+    { id: "wild", label: "Wild Shape", r: y24 ? "short1" : "short" },
+  ];
+};
+const rest5e = {
+  kinds: { short: "Short rest", long: "Long rest" },
+  icons: { short: "☕", long: "🌙" },
+  what: {
+    short:
+      "An hour. Each player spends Hit Dice and types the HP they get back. Trackers that come back after any rest refill. Not for anyone at 0 HP.",
+    long: "Full HP, temp HP gone, death saves reset, Exhaustion −1, trackers refill (Hit Dice: half back with the 2014 rules). Not for anyone at 0 HP.",
+  },
+  hdLabel: "Hit Dice: back after a long rest (2014: half)",
+  halfHD: () => roomEdition() === "2014",
+  ask: { short: true },
+  // the DM's side for one player: false when they get nothing from it
+  apply(kind, uid, upd, notes) {
+    const st = dndState(uid),
+      hp = phpOf(uid);
+    if (st === "dead") return (notes.push(prof(uid).name + " is dead"), false);
+    if (st !== "ok" || (hp && hp.cur <= 0))
+      return (notes.push(prof(uid).name + " is at 0 HP: no rest"), false);
+    if (kind !== "long") return true;
+    restHeal(uid, hp ? hp.max : 0, upd, 0);
+    if (deathOf(uid)) upd["death/" + uid] = null;
+    const ex = condsOf("p_" + uid).exhaustion;
+    if (ex) upd["conds/p_" + uid + "/exhaustion"] = ex > 1 ? ex - 1 : null;
+    return true;
+  },
+  // the player's part of a short rest: the HP their Hit Dice gave back
+  prompt(kind, uid) {
+    const hd = (((S.priv || {})[uid] || {}).trk || {}).hd;
+    return {
+      text: "Roll the Hit Dice you spend (each + your CON modifier) and type the HP you get back.",
+      fields: [
+        { id: "hp", label: "HP back", min: 0, max: 999, def: "" },
+        ...(hd
+          ? [
+              {
+                id: "hd",
+                label: "Hit Dice spent (" + hd.left + " left)",
+                min: 0,
+                max: hd.left,
+                def: 0,
+              },
+            ]
+          : []),
+      ],
+    };
+  },
+  finish(kind, uid, v) {
+    const hp = phpOf(uid),
+      upd = {},
+      trk = {},
+      n = v.hp || 0;
+    if (hp && n > 0) restHeal(uid, Math.max(0, hp.cur) + n, upd);
+    const hd = (((S.priv || {})[uid] || {}).trk || {}).hd;
+    if (hd && v.hd) trk.hd = Math.max(0, hd.left - v.hd);
+    return {
+      upd,
+      trk,
+      log:
+        "☕ " +
+        prof(uid).name +
+        ": +" +
+        n +
+        " HP" +
+        (v.hd ? " (" + v.hd + " Hit Dice)" : ""),
+    };
+  },
+};
+
+/* ---------- XP that adds up (systems/xp.js): the XP each level needs, the same in 2014 and 2024 ---------- */
+const XP5E = [
+  0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000,
+  120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000,
+];
+const xp5e = {
+  next: (lv) => (lv >= 1 && lv < 20 ? XP5E[lv] : null),
+  from: (lv) => XP5E[Math.max(0, Math.min(19, lv - 1))],
+  // a Hit Dice tracker sized to the level gets one more
+  levelUp(uid, lv, upd, out) {
+    const hd = trackersOf(uid).hd;
+    if (hd && hd.max === lv - 1)
+      out[privatePath(S.code, uid) + "/trk/hd"] = {
+        ...hd,
+        max: lv,
+        left: Math.min(lv, hd.left + 1),
+      };
+  },
+};
+
 export const dnd5e = {
   id: "dnd5e",
+  trackers: trackers5e,
+  rest: rest5e,
   statBlock: statBlock5e,
   monsterSaves: saves5e,
   name: "D&D 5e",
@@ -1358,6 +1483,7 @@ export const dnd5e = {
     },
   ],
   level: { max: 20 },
+  xp: xp5e,
   sheet: [
     {
       id: "hp",

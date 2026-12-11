@@ -12,3 +12,4 @@ package-mode = false
 playwright = "^1.47"
 pytest = "^8.0"
 pytest-xdist = "^3.6"
+pillow = "^11"

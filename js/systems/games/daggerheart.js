@@ -13,7 +13,7 @@ import {
   lifeLabel,
   standardPanel,
 } from "../life.js";
-import { C, setStats, stat } from "../stats.js";
+import { C, fearPool, setStats, stat } from "../stats.js";
 import { addCond, amountRow, boxes, counter, removeCond } from "../widgets.js";
 
 /* ---------- Daggerheart: HP slots, thresholds, armor, stress, hope, death moves ---------- */
@@ -610,8 +610,97 @@ function statBlockDh(m) {
   };
 }
 
+/* ---------- rests (combat/rest.js): each player picks two downtime moves (the same one twice is fine);
+   the GM gains 1d4 Fear after a short rest, 1d4 + the number of PCs after a long one (the SRD's Downtime) ---------- */
+const DH_MOVES = {
+  short: [
+    ["tend", "Tend to Wounds: clear 1d4 + tier HP"],
+    ["stress", "Clear Stress: clear 1d4 + tier Stress"],
+    ["armor", "Repair Armor: clear 1d4 + tier Armor Slots"],
+    ["prep", "Prepare: gain a Hope"],
+    ["prep2", "Prepare with others: gain 2 Hope"],
+  ],
+  long: [
+    ["tend", "Tend to All Wounds: clear all HP"],
+    ["stress", "Clear All Stress"],
+    ["armor", "Repair All Armor"],
+    ["prep", "Prepare: gain a Hope"],
+    ["prep2", "Prepare with others: gain 2 Hope"],
+    ["project", "Work on a Project (with the GM)"],
+  ],
+};
+const restDh = {
+  kinds: { short: "Short rest", long: "Long rest" },
+  icons: { short: "☕", long: "🌙" },
+  what: {
+    short:
+      "About an hour. Each player picks two downtime moves (Tend to Wounds, Clear Stress, Repair Armor, Prepare: 1d4 + tier each). You gain 1d4 Fear.",
+    long: "Several hours. Each player picks two downtime moves (clear all HP, all Stress or all armor, Prepare, a project). You gain 1d4 + the number of PCs in Fear.",
+  },
+  ask: { short: true, long: true },
+  apply: (kind, uid, upd, notes) =>
+    (deathOf(uid) || {}).dead
+      ? (notes.push(prof(uid).name + " is dead"), false)
+      : true,
+  gm(kind, upd, notes, n) {
+    const d = rollDie(4),
+      gain = d + (kind === "long" ? n : 0),
+      now = Math.min(12, fearPool() + gain);
+    upd["pools/fear"] = now || null;
+    notes.push("😈 The GM gains " + gain + " Fear (" + now + " now)");
+  },
+  prompt: (kind) => ({
+    text: "Pick two downtime moves (the same one twice is fine).",
+    fields: [1, 2].map((i) => ({
+      id: "m" + i,
+      label: "Move " + i,
+      kind: "select",
+      options: DH_MOVES[kind],
+      def: DH_MOVES[kind][0][0],
+    })),
+  }),
+  finish(kind, uid, v) {
+    const tier = dhTier(stat(uid, "level", 1)),
+      s = {
+        hpMarked: stat(uid, "hpMarked", 0),
+        stressMarked: stat(uid, "stressMarked", 0),
+        armorMarked: stat(uid, "armorMarked", 0),
+        hope: stat(uid, "hope", 0),
+      },
+      did = [];
+    const clear = (k, what) => {
+      const n = kind === "long" ? s[k] : Math.min(s[k], rollDie(4) + tier);
+      s[k] -= n;
+      did.push(what + " (" + n + ")");
+    };
+    for (const m of [v.m1, v.m2]) {
+      if (m === "tend") clear("hpMarked", "HP cleared");
+      else if (m === "stress") clear("stressMarked", "Stress cleared");
+      else if (m === "armor") clear("armorMarked", "Armor Slots cleared");
+      else if (m === "prep" || m === "prep2") {
+        const g = m === "prep2" ? 2 : 1;
+        s.hope = Math.min(stat(uid, "hopeMax", 6), s.hope + g);
+        did.push("+" + g + " Hope");
+      } else if (m === "project") did.push("worked on a project");
+    }
+    const upd = {};
+    for (const [k, n] of Object.entries(s))
+      if (n !== stat(uid, k, 0)) upd["stats/" + uid + "/" + k] = n;
+    return {
+      upd,
+      trk: {},
+      log:
+        (kind === "long" ? "🌙 " : "☕ ") +
+        prof(uid).name +
+        ": " +
+        did.join(", "),
+    };
+  },
+};
+
 export const daggerheart = {
   id: "daggerheart",
+  rest: restDh,
   statBlock: statBlockDh,
   name: "Daggerheart",
   // Battle Points: no party level needed, and no XP in Daggerheart

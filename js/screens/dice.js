@@ -1,4 +1,4 @@
-/* The dice roller: 🎲 at the top of the player's and the DM's screens. Tap dice or type "2d6+3", choose who
+/* The dice roller: a floating 🎲 on the player's and the DM's screens (drag it anywhere). Tap dice or type "2d6+3", choose who
    sees it (the table: a line in the combat log; or just me), and roll. A single d20 can roll with advantage or
    disadvantage. Games with their own dice add a roll of their own (the profile's dice: Daggerheart's Duality
    dice, Vampire pools with Hunger dice, Call of Cthulhu's d100, Cyberpunk's d10, Pathfinder against a DC).
@@ -15,7 +15,7 @@ import {
   rollDice,
   rollLine,
 } from "../core/dice.js";
-import { $$, h, openSheet, refreshSheet, toast } from "../core/dom.js";
+import { $, h, openSheet, refreshSheet, toast } from "../core/dom.js";
 import { logEvent } from "../core/log.js";
 import { S, isDM, meUid, prof } from "../core/state.js";
 import { store } from "../core/util.js";
@@ -31,8 +31,85 @@ export function openDice() {
   openSheet("🎲 Dice", diceSheet);
 }
 
+/* ---------- the floating button: tap to open, drag to move; each phone remembers where ----------
+   Saved as fractions of the room left on screen, so it lands in the same place after turning the phone. */
+const FAB_KEY = "pq.diceFab",
+  EDGE = 8, // kept this far inside the screen
+  SLOP = 6; // a press that moves less than this is a tap
+
+function placeFab(fab, pos) {
+  const size = fab.offsetWidth || 56,
+    w = window.innerWidth,
+    hgt = window.innerHeight,
+    room = (n) => Math.max(1, n - size);
+  // first time: bottom right, above the question bar
+  let x = pos ? pos.x * room(w) : w - size - 16,
+    y = pos ? pos.y * room(hgt) : hgt - size - 96;
+  x = Math.max(EDGE, Math.min(w - size - EDGE, x));
+  y = Math.max(EDGE, Math.min(hgt - size - EDGE, y));
+  fab.style.left = Math.round(x) + "px";
+  fab.style.top = Math.round(y) + "px";
+}
+
 export function wireDice() {
-  $$("[data-dice]").forEach((b) => (b.onclick = openDice));
+  const fab = $("#diceFab");
+  if (!fab) return;
+  placeFab(fab, store.get(FAB_KEY, null));
+  let start = null,
+    moved = false;
+  fab.addEventListener("pointerdown", (ev) => {
+    if (ev.button > 0) return;
+    start = {
+      px: ev.clientX,
+      py: ev.clientY,
+      x: fab.offsetLeft,
+      y: fab.offsetTop,
+      id: ev.pointerId,
+    };
+    moved = false;
+    try {
+      fab.setPointerCapture(ev.pointerId);
+    } catch {}
+  });
+  fab.addEventListener("pointermove", (ev) => {
+    if (!start || ev.pointerId !== start.id) return;
+    const dx = ev.clientX - start.px,
+      dy = ev.clientY - start.py;
+    if (!moved && Math.hypot(dx, dy) < SLOP) return;
+    moved = true;
+    fab.classList.add("dragging");
+    const size = fab.offsetWidth || 56;
+    fab.style.left =
+      Math.max(EDGE, Math.min(window.innerWidth - size - EDGE, start.x + dx)) +
+      "px";
+    fab.style.top =
+      Math.max(EDGE, Math.min(window.innerHeight - size - EDGE, start.y + dy)) +
+      "px";
+  });
+  const end = () => {
+    if (!start) return;
+    start = null;
+    fab.classList.remove("dragging");
+    if (!moved) return;
+    const size = fab.offsetWidth || 56;
+    store.set(FAB_KEY, {
+      x: fab.offsetLeft / Math.max(1, window.innerWidth - size),
+      y: fab.offsetTop / Math.max(1, window.innerHeight - size),
+    });
+  };
+  fab.addEventListener("pointerup", end);
+  fab.addEventListener("pointercancel", end);
+  // a drag ends with a click too: only a tap (or Enter / Space) opens the dice
+  fab.addEventListener("click", () => {
+    if (moved) {
+      moved = false;
+      return;
+    }
+    openDice();
+  });
+  window.addEventListener("resize", () =>
+    placeFab(fab, store.get(FAB_KEY, null)),
+  );
 }
 
 // a result: { total, unit, note, detail, line } → shown here, kept in the list, and to the table if chosen

@@ -9,6 +9,7 @@ import { initList } from "../combat/order.js";
 import { entOf } from "../combat/styles/common.js";
 import { style } from "../combat/styles/index.js";
 import { surpriseTag } from "../combat/surprise.js";
+import { timerChip } from "../combat/timer.js";
 import { dmEditRoll, dmMove, dmRemoveEntry } from "../combat/turns.js";
 import { avatar, h, openSheet } from "../core/dom.js";
 import { R, app, dmView, meUid, prof } from "../core/state.js";
@@ -88,6 +89,7 @@ export function renderInitList(container, opts) {
       mine ? h("span", { class: "tag" }, "you") : null,
       v.shownAs ? unknownTag(v) : null,
       surpriseTag(e.id),
+      current ? timerChip() : null, // ⏱ the turn timer, when the DM has one on
       e.boss
         ? h(
             "span",

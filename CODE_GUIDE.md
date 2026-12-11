@@ -28,7 +28,9 @@ js/
                         library.js: saved characters on the device (one room each, synced with the room)
   screens/              one file per screen (home, profile, lobby, player, dm) plus shared lists and the
                         bars pinned to the top (now-bar.js: Now/Next and the DM's question bar);
-                        dice.js: the dice roller (🎲 at the top, for everyone); rules.js: the DM's 📘 Rules
+                        dice.js: the dice roller (the floating 🎲, for everyone); rules.js: the DM's 📘 Rules;
+                        backup.js: 💾 Backup, everything kept on the phone to a file and back;
+                        handouts.js: 📜 Handouts, the DM's letters and pictures for players
   combat/
     order.js, turns.js  who's in the turn order; Next / Back / Start / End
     styles/             one file per turn style (see "Turn styles" below)
@@ -39,10 +41,12 @@ js/
     statblock.js        a monster's stat block for the DM (HP sheet, lookup ⓘ, generator lines)
     area.js             💥 Damage several: one amount to several targets, saves, one undo step
     surprise.js         😮 Surprise (D&D): 2014 loses the first turn, 2024 disadvantage on initiative
+    rest.js             🌙 Rest: the DM rests the party; players finish theirs on a card (rest/<uid>)
+    timer.js            ⏱ the turn timer: the DM's choice, a countdown on the current turn for everyone
     bestiary.js         the monster lookup on the add-enemy name box
     forms.js            the enemy's sheet: changing its form, Unknown to players
     abilities.js        Recharge and 3/Day abilities on enemy rows; the recharge roll at its turn
-    difficulty.js       how hard the fight is; XP when it ends
+    difficulty.js       how hard the fight is; XP when it ends (given to the players: systems/xp.js)
     reminders.js        the DM's round reminders
     conditions.js       conditions, timers, concentration, reactions, legendary actions
     defense.js          AC (Daggerheart: Evasion / Difficulty) beside initiative; showing enemies' to players
@@ -52,6 +56,8 @@ js/
     index.js            the list of games and the profile format
     life.js             asks the current game about health; the shared status panel
     hp.js, stats.js, widgets.js   shared HP helpers, extra stats, small UI pieces
+    trackers.js         a player's trackers: spell slots and counters (private to the player and the DM)
+    xp.js               XP that adds up: the XP line in My character, Level up, the DM's Give XP
 tests/                  browser tests against a fake database (see tests/README.md)
 tools/fix-imports.js    regenerates every file's import lines
 tools/update-sw.js      keeps sw.js's offline file list in step with js/
@@ -170,6 +176,36 @@ the log) keeps the public name. "Reveal what it is" puts the real name back.
   skips them in round 1 (`skipSurprised`, in `dmStartInner` and `dmNext`). 2024: players' Roll for me rolls twice
   and keeps the lower (a player who had rolled is asked again); enemies roll again when combat starts and keep
   the lower, from the bonus saved when they were added (`secrets/<code>/ibonus`) or the monster list's.
+- *Trackers:* `systems/trackers.js`, at the end of every game's panel (My character, and the DM's player sheet).
+  Spell slots (`g: 'slots'`, ids `s1`…) and counters, in `private/<code>/<uid>/trk/<id>` `{ n, max, left, r, o }`:
+  private like the passives, so only that player and the DM see them, and they go with a saved character (`trk`
+  in `rooms/library.js`). The profile's `trackers` are the ready-made ones; `r` says when it comes back
+  (`refilled()`): after any rest, a long rest, one after a short rest, Hit Dice (half with the 2014 rules) or by
+  hand. Up to 10 are pips, more a −/+ counter.
+- *XP:* `systems/xp.js` and the profile's `xp` (D&D, Pathfinder). Each player's total is `stats/<uid>/xp` (the
+  rules allow 0 to 9,999,999 there; other stats stop at 999). `giveXP` adds to the ticked players as one undo step
+  and one log line: from the end-of-fight sheet (`openXPSheet` in `combat/difficulty.js`, split between those
+  ticked) and the DM's 🏆 Give XP. My character shows it once it exists (`xpRow`); Level up is a tap, never
+  automatic (`xp.spend`: Pathfinder takes the 1,000 off; D&D's `levelUp` grows a Hit Dice tracker). Saved
+  characters get an XP number (`sheetFields`).
+- *Turn timer:* `combat/timer.js`. `settings/turnTimer` is how long a turn has (seconds; none: off).
+  `init/turn` = `{ id, at }` says when the current turn started: the DM's phone writes it whenever it sees
+  `init/currentId` change (`syncTurnClock`, from the DM's render), so every turn style gets a clock without
+  writing one. `timerChip()` goes on the current row, the Now bar and the player's "It's your turn" banner; one
+  ticker repaints them every half second from server time (`onOffset`: Firebase's `.info/serverTimeOffset`).
+  At 0 it shows Time's up and the overtime, and the current player's phone buzzes once. It never moves on.
+- *Handouts:* `screens/handouts.js`. Outside `rooms/` so they can be private: `handouts/<code>/<id>` (title,
+  text, `to`), `handoutImg/<code>/<id>` (the picture, shrunk to 1280 px JPEG, fetched when opened) and
+  `hidx/<code>/<all|uid>/<id>` (when it was shared with whom). The rules let a player read a handout only when
+  `hidx` lists it for them or for all; players watch those two lists and fetch what's new. The DM watches
+  `handouts/<code>`. Saving again re-shares (players see it as new); what's been opened is kept per phone
+  (`pq.hoSeen.<code>`). A replaced seat takes its handouts along (`moveHandouts`); deleting the room deletes
+  all three.
+- *Rests:* `combat/rest.js` and the profile's `rest`. The DM's 🌙 Rest (out of combat) writes everything the
+  rules make automatic in one `WR` as one undo step (`undoGroup`; undo covers `private/` too): the game's
+  `apply` for each player, tracker refills, `gm` (Daggerheart's Fear) and `rest/<uid> = 'short' | 'long'` for
+  those `ask`ed. A player with `rest/<uid>` gets a card (`#pRest`) from `prompt`; Done writes `finish`'s changes
+  and clears it, Skip just clears it (players may only delete their own; only the DM can set one).
 - *Dice roller:* `screens/dice.js`. To the table writes one log line (players can add log lines); just me writes
   nothing. Players default to the table, the DM to just me (`pq.diceTo.<dm|player>`). The profile's `dice` add the
   game's own rolls (see `systems/index.js`).
@@ -181,6 +217,11 @@ numbers where the room has none (`seedRoom`); after that the room is the truth a
 (`syncLinked`, on every room change). Players in a room from before get one made from the room (`adoptFromRoom`)
 unless they joined as just a name and picture (`pq.persona.<code>`). Leaving, removal and a deleted room free it
 (`unlinkRoom`). The DM's difficulty uses the players' average level unless the DM sets one.
+- *Backup:* `screens/backup.js` (💾 on the home screen). A file of `pq.chars`, `pq.myMonsters.<game>`,
+  `pq.encounters` and a few settings (`SETTINGS`; nothing about one room). Restoring checks every character
+  (`cleanChar`: only fields and values the app makes) and adds what's missing: same character id, monster name
+  or identical encounter is skipped, a setting only fills a gap, and a character comes back linked to its room
+  only if this phone's account is in that room and has no character there.
 - *AC:* the game's profile has `defense` (D&D and Pathfinder: AC; Daggerheart: Evasion for players, Difficulty
   for adversaries). Players' is in `stats/<uid>`; an enemy's in the DM-only `secrets/<code>/ac/<key>`, filled from
   the list entry (`defense.fromMonster`). Showing it to players copies it onto the enemy's public record (`ac`):

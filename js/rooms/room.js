@@ -1,5 +1,4 @@
 /* Creating, entering, watching and leaving a room. */
-import { passiveList } from "../combat/passives.js";
 import { B, ensureAuth } from "../core/backend.js";
 import { quiet } from "../core/db.js";
 import { $, $$, closeSheet, confirmTap, joinLink, toast } from "../core/dom.js";
@@ -18,6 +17,10 @@ import {
 import { safeColor, store } from "../core/util.js";
 import { getRole } from "./accounts.js";
 import { unlinkRoom, watchCharacter } from "./library.js";
+import {
+  maybeWatchHandouts,
+  stopWatchingHandouts,
+} from "../screens/handouts.js";
 import { showHome } from "../screens/home.js";
 import { afterRoomChange, renderConn, route } from "../screens/router.js";
 import { parseGameChoice } from "../systems/index.js";
@@ -120,6 +123,7 @@ export function startWatching() {
         maybeWatchRoom();
         maybeWatchSecrets();
         maybeWatchPrivate();
+        maybeWatchHandouts();
         route();
       },
       (e) => console.warn("meta", e),
@@ -136,6 +140,7 @@ export function startWatching() {
         S.member = v;
         maybeWatchRoom();
         maybeWatchPrivate();
+        maybeWatchHandouts();
         route();
       },
       (e) => console.warn("member", e),
@@ -207,13 +212,13 @@ export function maybeWatchSecrets() {
   }
 }
 
-/* Private numbers (D&D passives, private/<code>): the DM watches everyone's, a player in the room only their own.
-   Only in games that have them. Re-checked whenever the room, your place in it or the DM changes. */
+/* Private numbers (passives, trackers: private/<code>): the DM watches everyone's, a player in the room only their
+   own. Every game (trackers are in all of them). Re-checked whenever the room, your place in it or the DM changes. */
 export function maybeWatchPrivate() {
   const uid = meUid(),
     dm = isDM(),
     want =
-      !S.code || !S.meta || !passiveList()
+      !S.code || !S.meta
         ? null
         : dm
           ? privateRoot(S.code)
@@ -259,6 +264,7 @@ export function stopWatching() {
   });
   S.unsubs = [];
   stopWatchingPrivate();
+  stopWatchingHandouts();
   if (S.secretUnsub) {
     try {
       S.secretUnsub();

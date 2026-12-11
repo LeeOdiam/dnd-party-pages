@@ -12,6 +12,7 @@ import {
 } from "../rooms/accounts.js";
 import { unlinkRoom } from "../rooms/library.js";
 import { enterRoom, stopWatching } from "../rooms/room.js";
+import { openBackup } from "./backup.js";
 import { showChars } from "./characters.js";
 import { openProfile, setJoinStatus } from "./profile.js";
 import { showWait } from "./router.js";
@@ -169,6 +170,7 @@ export function wireHome() {
   $("#btnJoin").onclick = () => openProfile("join");
 
   $("#btnChars").onclick = () => showChars();
+  $("#btnBackup").onclick = openBackup;
 
   $("#btnHost").onclick = async () => {
     await authReady;

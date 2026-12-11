@@ -24,8 +24,14 @@ import {
   remindersSheet,
   renderReminders,
 } from "../combat/reminders.js";
+import { canRest, openRest } from "../combat/rest.js";
 import { style } from "../combat/styles/index.js";
 import { openSurprise, surprisedMap } from "../combat/surprise.js";
+import {
+  openTimer,
+  renderTimerButton,
+  syncTurnClock,
+} from "../combat/timer.js";
 import { dmEnd, dmNext, dmPrev, dmStart } from "../combat/turns.js";
 import { W, quiet } from "../core/db.js";
 import {
@@ -51,6 +57,7 @@ import {
 } from "../core/state.js";
 import { doUndo, renderUndo } from "../core/undo.js";
 import { kick } from "../rooms/admin.js";
+import { handoutList, openHandouts } from "./handouts.js";
 import { renderNowBar } from "./now-bar.js";
 import { renderLock, renderOwnerCard, renderPendingCards } from "./owner.js";
 import { clearQuestions, nextQuestion, renderQueueList } from "./queue.js";
@@ -61,6 +68,7 @@ import { placeControls } from "./turn-view.js";
 import { SYS, feature } from "../systems/index.js";
 import { lifeState, lifeSummary, statusPanel } from "../systems/life.js";
 import { stat } from "../systems/stats.js";
+import { hasXP, openGiveXP } from "../systems/xp.js";
 
 // the monster list, for the enemy rows' Change form buttons: draw again once it has downloaded
 const redraw = () => currentScreen === "dm" && renderDM();
@@ -200,6 +208,9 @@ export function renderDM() {
   renderDifficulty($("#dDiff"));
   renderReminders($("#dRemind"));
   renderXPBanner($("#dXP"));
+  // ⏱ the turn timer: its button, and init/turn kept in step with the current turn
+  renderTimerButton($("#dTimer"));
+  syncTurnClock();
   $("#dNotes").classList.toggle("hide", !remindersOn());
   $("#dLook").textContent = enemyLookOn()
     ? "🩸 Players see enemy health"
@@ -223,6 +234,12 @@ export function renderDM() {
   }
   $("#dPassive").classList.toggle("hide", !passiveList());
   const ph = !!(R().settings || {}).partyHP;
+  // under the players: 🌙 Rest (out of combat) and 🏆 Give XP in the games that have them, 📜 Handouts
+  $("#dRest").classList.toggle("hide", !canRest());
+  $("#dGiveXP").classList.toggle("hide", !hasXP());
+  $("#dHandouts").textContent =
+    "📜 Handouts" +
+    (handoutList().length ? " (" + handoutList().length + ")" : "");
   $("#dPartyHP").textContent = ph ? "❤️ Party sees HP" : "❤️ HP hidden";
   $("#dPartyHP").title = ph
     ? "Players can see each other\u2019s HP. Tap to hide."
@@ -251,6 +268,10 @@ export function wireDM() {
 
   $("#dEnc").onclick = () => openSheet("Encounters", encounterSheet);
   $("#dArea").onclick = openArea;
+  $("#dRest").onclick = openRest;
+  $("#dTimer").onclick = openTimer;
+  $("#dHandouts").onclick = openHandouts;
+  $("#dGiveXP").onclick = openGiveXP;
 
   $("#dNext").onclick = nextQuestion;
 

@@ -36,6 +36,7 @@
       </button>
       <button class="btn-big" id="btnHost">Create a room (host)</button>
       <button class="btn-big" id="btnChars">🧙 My characters</button>
+      <button class="btn-ghost btn-big" id="btnBackup">💾 Backup</button>
       <button class="btn-ghost btn-big hide" id="btnHosts">
         👑 Manage hosts
       </button>
@@ -318,14 +319,6 @@
         <span class="dot" data-conn></span>
         <div id="pMe" class="row" style="flex: 1; gap: 8px"></div>
         <span class="pill" id="pCode"></span>
-        <button
-          class="btn-ghost btn-small"
-          data-dice
-          title="Dice"
-          aria-label="Dice"
-        >
-          🎲
-        </button>
         <button class="btn-ghost btn-small" data-leave>Exit</button>
       </div>
       <div class="nowbar hide" id="pNowBar"></div>
@@ -343,6 +336,8 @@
         🎲 The DM wants your initiative roll
       </div>
       <div class="banner warn" id="pSurprise"></div>
+      <div class="banner remind ho-banner" id="pHandout"></div>
+      <div class="card hide rest-card" id="pRest" aria-live="polite"></div>
 
       <div class="card">
         <div class="card-head">
@@ -418,6 +413,7 @@
         </div>
         <div class="list" id="pQueue"></div>
       </div>
+      <div class="card hide" id="pHandouts"></div>
       <div data-log></div>
       <div data-ownercard></div>
       <button
@@ -428,6 +424,16 @@
         Leave this campaign
       </button>
     </section>
+    <!-- the dice roller: a floating button inside a room, drag it anywhere (js/screens/dice.js) -->
+    <button
+      class="dicefab"
+      id="diceFab"
+      type="button"
+      aria-label="Dice"
+      title="Dice: tap to roll, drag to move"
+    >
+      🎲
+    </button>
     <div class="handbar" id="handbar">
       <div class="inner">
         <div class="pos" id="handPos"></div>
@@ -448,14 +454,6 @@
         </div>
         <button class="btn-small" data-lock>🔓 Open</button>
         <button class="btn-ghost btn-small" data-share>Share</button>
-        <button
-          class="btn-ghost btn-small"
-          data-dice
-          title="Dice"
-          aria-label="Dice"
-        >
-          🎲
-        </button>
         <button class="btn-ghost btn-small" data-leave>Exit</button>
       </div>
       <!-- pinned to the top together: someone's hand is up, and whose turn it is -->
@@ -534,6 +532,9 @@
           <div class="actions">
             <button id="dAsk">📣 Ask for rolls</button>
             <button class="hide" id="dSurprise">😮 Surprise</button>
+            <button class="btn-ghost" id="dTimer" title="Turn timer">
+              ⏱ Timer
+            </button>
             <button class="btn-green" id="dStart">Start combat</button>
             <button class="btn-red" id="dEnd">End combat</button>
           </div>
@@ -654,6 +655,24 @@
           ></span>
         </div>
         <div class="list" id="dPlayers"></div>
+        <div class="actions" id="dPartyRow">
+          <button
+            class="hide"
+            id="dRest"
+            title="The party rests: short or long"
+          >
+            🌙 Rest
+          </button>
+          <button class="hide" id="dGiveXP" title="Give the players XP">
+            🏆 Give XP
+          </button>
+          <button
+            id="dHandouts"
+            title="Letters, maps, pictures for the players"
+          >
+            📜 Handouts
+          </button>
+        </div>
       </div>
       <div data-log></div>
       <div data-ownercard></div>

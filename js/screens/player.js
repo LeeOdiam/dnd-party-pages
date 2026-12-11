@@ -1,8 +1,10 @@
 /* The player screen. */
 import { initList } from "../combat/order.js";
+import { renderRestCard } from "../combat/rest.js";
 import { speedOf } from "../combat/styles/common.js";
 import { style } from "../combat/styles/index.js";
 import { surpriseNote } from "../combat/surprise.js";
+import { timerChip } from "../combat/timer.js";
 import { W, quiet } from "../core/db.js";
 import { $, $$, avatar, buzz, h, keepRebuild } from "../core/dom.js";
 import { renderLog } from "../core/log.js";
@@ -13,6 +15,7 @@ import {
   openCharacter,
   rollMyInitiative,
 } from "../rooms/character.js";
+import { renderPlayerHandouts } from "./handouts.js";
 import { renderNowBar } from "./now-bar.js";
 import { renderOwnerCard } from "./owner.js";
 import { askQuestion, renderQueueList } from "./queue.js";
@@ -90,6 +93,10 @@ export function renderPlayer() {
   }
   $("#pTurn").textContent =
     st.myTurnText && mySt === "ok" ? st.myTurnText : turnBanner(mySt);
+  if (myTurn) {
+    const tc = timerChip(); // ⏱ how long the turn has left
+    if (tc) $("#pTurn").append(" ", tc);
+  }
   $("#pTurn").classList.toggle("on", myTurn);
   if (myTurn && !S.wasMyTurn) buzz([200, 100, 200]);
   S.wasMyTurn = myTurn;
@@ -114,6 +121,10 @@ export function renderPlayer() {
   const sn = surpriseNote(meUid());
   $("#pSurprise").textContent = sn || "";
   $("#pSurprise").classList.toggle("on", !!sn);
+  // a rest the DM started: what this player rolls or picks for it
+  renderRestCard($("#pRest"));
+  // handouts: a banner for a new one, and the card to open them again
+  renderPlayerHandouts();
   const q = queue();
   $("#pQCount").textContent = q.length + " waiting";
   renderQueueList($("#pQueue"));

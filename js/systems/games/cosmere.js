@@ -6,7 +6,7 @@ import { h, toast } from "../../core/dom.js";
 import { logEvent } from "../../core/log.js";
 import { deathOf, phpOf, prof } from "../../core/state.js";
 import { randKey, rollDie } from "../../core/util.js";
-import { hpObj, setLife } from "../hp.js";
+import { hpObj, restHeal, setLife } from "../hp.js";
 import {
   deadBox,
   downText,
@@ -291,8 +291,75 @@ function statBlockCos(m) {
   };
 }
 
+/* ---------- rests (combat/rest.js): a short rest's recovery die goes to health and/or focus (the player's
+   choice); a long rest brings back all health and focus, takes 1 off Exhausted and heals flesh wounds ---------- */
+const restCos = {
+  kinds: { short: "Short rest", long: "Long rest" },
+  icons: { short: "☕", long: "🌙" },
+  what: {
+    short:
+      "An hour or more. Each player rolls their recovery die and adds it to health, focus, or both.",
+    long: "Eight hours with sleep: all health and focus back, Exhausted −1, flesh wounds heal. Trackers refill.",
+  },
+  ask: { short: true },
+  apply(kind, uid, upd, notes) {
+    if ((deathOf(uid) || {}).dead)
+      return (notes.push(prof(uid).name + " is dead"), false);
+    if (kind !== "long") return true;
+    const hp = phpOf(uid),
+      fm = stat(uid, "focusMax", null),
+      c = condsOf("p_" + uid);
+    if (hp) restHeal(uid, hp.max, upd);
+    if (hp && hp.cur <= 0 && c.unconscious)
+      upd["conds/p_" + uid + "/unconscious"] = null;
+    if (typeof fm === "number" && stat(uid, "focus", 0) < fm)
+      upd["stats/" + uid + "/focus"] = fm;
+    if (c.exhausted)
+      upd["conds/p_" + uid + "/exhausted"] =
+        c.exhausted > 1 ? c.exhausted - 1 : null;
+    for (const k of Object.keys(c))
+      if (k.startsWith("x_inj_fle")) upd["conds/p_" + uid + "/" + k] = null;
+    return true;
+  },
+  prompt: () => ({
+    text: "Roll your recovery die and split it between health and focus.",
+    fields: [
+      { id: "hp", label: "Health back", min: 0, max: 99, def: "" },
+      { id: "focus", label: "Focus back", min: 0, max: 99, def: 0 },
+    ],
+  }),
+  finish(kind, uid, v) {
+    const hp = phpOf(uid),
+      fm = stat(uid, "focusMax", null),
+      upd = {};
+    if (hp && v.hp > 0) {
+      restHeal(uid, Math.max(0, hp.cur) + v.hp, upd);
+      if (hp.cur <= 0 && condsOf("p_" + uid).unconscious)
+        upd["conds/p_" + uid + "/unconscious"] = null;
+    }
+    if (v.focus > 0) {
+      const f = stat(uid, "focus", 0) + v.focus;
+      upd["stats/" + uid + "/focus"] =
+        typeof fm === "number" ? Math.min(fm, f) : f;
+    }
+    return {
+      upd,
+      trk: {},
+      log:
+        "☕ " +
+        prof(uid).name +
+        ": +" +
+        (v.hp || 0) +
+        " health, +" +
+        (v.focus || 0) +
+        " focus",
+    };
+  },
+};
+
 export const cosmere = {
   id: "cosmere",
+  rest: restCos,
   statBlock: statBlockCos,
   name: "Cosmere RPG",
   gm: "GM",

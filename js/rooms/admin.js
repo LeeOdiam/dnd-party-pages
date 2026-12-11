@@ -21,6 +21,7 @@ import {
 } from "../core/state.js";
 import { unlinkRoom } from "./library.js";
 import { enterRoom, leaveRoom, stopWatching } from "./room.js";
+import { moveHandouts } from "../screens/handouts.js";
 
 // owner
 export function setDM(uid) {
@@ -37,6 +38,10 @@ export async function closeRoom() {
       ["rooms/" + code]: null,
       ["secrets/" + code]: null,
       [privateRoot(code)]: null,
+      // handouts, their pictures and who has them (screens/handouts.js)
+      ["handouts/" + code]: null,
+      ["handoutImg/" + code]: null,
+      ["hidx/" + code]: null,
       ["userRooms/" + uid + "/" + code]: null,
     });
   } catch (e) {
@@ -102,6 +107,8 @@ export function approve(uid, replaceUid) {
       const priv = (S.priv || {})[replaceUid];
       if (isDM() && priv) outside[privatePath(S.code, uid)] = priv;
       outside[privatePath(S.code, replaceUid)] = null;
+      // so do handouts that were for them alone (the DM's phone knows them)
+      if (isDM()) moveHandouts(replaceUid, uid, outside);
     }
   }
   WR({ ...inRoom(upd), ...outside });

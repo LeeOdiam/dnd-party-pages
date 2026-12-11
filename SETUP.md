@@ -95,6 +95,9 @@ protect your data. To also stop the settings working from any other website:
   starts you fresh; the DM can give you your old spot back (lock the room, then "Is <name>").
 
 ### Characters
+- **💾 Backup** (home screen): your characters, your monsters and saved encounters are kept on this phone only.
+  **Save a backup file** now and then (it downloads a small file), and **Restore from a file** on a new phone or
+  after clearing the browser. Restoring adds what the phone doesn't have and never changes or deletes anything.
 - **🧙 My characters** (home screen): make characters before you join, with their game, level and the numbers
   from your character sheet (HP, AC, initiative bonus, D&D passives; each says where it is on D&D Beyond).
   They're kept on this phone. The list shows each one's game, level and which room it's in.
@@ -110,9 +113,22 @@ protect your data. To also stop the settings working from any other website:
 - **AC** (Daggerheart: **Evasion**): set it in My character. Everyone at the table sees it as 🛡 beside your
   initiative. The DM can change it too (a Shield spell, new armour).
 - **Passive scores** (D&D): your passive Perception, Insight and Investigation. Only you and the DM can see them.
+- **🏆 XP** (D&D, Pathfinder): from the first XP the DM gives you, My character shows your total and how much
+  the next level needs. When you have enough, **⭐ Level up** (it never happens by itself). Pathfinder spends
+  1,000 XP a level; D&D keeps counting. Tap the number to correct it. Saved with your character.
+- **🎒 Trackers** (bottom of My character): spell slots and anything you count. **＋ Add** has ready-made ones for
+  your game (D&D: spell slots, Heroic Inspiration, Hit Dice, Rage, Focus Points, Channel Divinity, Bardic
+  Inspiration, Wild Shape; Pathfinder: spell slots by rank, Focus Points), or name your own and say when it comes
+  back: after a long rest, after any rest, one after a short rest, or by hand. Tap a pip to use it, tap an empty one
+  to get it back (more than 10: − and +). Only you and the DM see them, and they're saved with your character.
+- **📜 Handouts:** when the DM shares one with you, a banner says so; **Open** shows it (tap a picture to see it
+  bigger). Your handouts stay in the **Handouts** card to open again.
+- **A rest:** when the DM rests the party, a card asks for your part: D&D short rest, the HP your Hit Dice gave
+  back; Pathfinder night's rest, your HP back; Daggerheart, your two downtime moves (the app rolls them); Cosmere
+  short rest, how your recovery die is split. **Done** or **Skip**.
 
 ### Players at the table
-- **🎲 Dice** (top of the screen, for everyone): tap dice or type `2d6+3`, roll with advantage or disadvantage on a
+- **🎲 Dice** (the round button floating over the screen, for everyone; drag it out of the way): tap dice or type `2d6+3`, roll with advantage or disadvantage on a
   single d20, and choose **📢 To the table** (a line in the combat log) or **🤫 Just me**. Games with dice of their
   own have them too: Daggerheart's Duality dice (with Hope or Fear), Vampire dice pools with Hunger dice,
   Call of Cthulhu's d100 with bonus and penalty dice, Cyberpunk's d10 with criticals, Pathfinder against a DC.
@@ -133,6 +149,10 @@ protect your data. To also stop the settings working from any other website:
 - **↶ Undo** at the top undoes your last action (next turn, adding or removing enemies, HP, conditions, end combat…).
 - **Enemies:** name, picture, bonus, initiative (blank = roll each one), how many, HP (number or dice like 2d6+3),
   and **🫥 Hidden** to keep them secret until you reveal them. Enemy HP is only ever visible to the DM.
+- **🏆 XP** (D&D, Pathfinder): when a fight ends, **Share XP** offers the defeated enemies' XP; tick who gets it
+  and **Give** adds it to each player's total (or only post it to the log, if you level by milestones).
+  **🏆 Give XP** under the players gives XP any time: a quest, a milestone, a fight the app didn't count, to
+  each player or split between them. **Undo** takes it back.
 - **📋 Encounters:** save the enemies you've added as an encounter (e.g. before the session) and add them again
   with one tap. Saved on the DM's device.
 - **🎲 Make an encounter** (top of 📋 Encounters; D&D, Pathfinder, Daggerheart, Cosmere): pick a difficulty
@@ -162,6 +182,20 @@ protect your data. To also stop the settings working from any other website:
   with the game (the Game list has all three); the DM can change it later. It decides the monster list (one book,
   or both with the switch), how hard fights are rated and the encounter generator, surprise, the lair action
   button (2014 only) and the Exhaustion text. Rooms from before play both, as they did.
+- **⏱ Timer** (beside Ask for rolls): how long each turn has, from 30 seconds to 5 minutes, or off. Everyone sees
+  the countdown on the current turn (and in the Now bar); at 0 it says **Time's up** and counts the time over, and
+  that player's phone buzzes. It never skips anyone: you decide when to move on. **↻ Restart** gives the
+  current turn a fresh clock.
+- **📜 Handouts** (under the players): a letter, a map, a riddle. Give it a title, text and a picture if you like
+  (shrunk to keep the free database small), then share it with **everyone**, **some players**, or **not yet** (prepare them before the session and share
+  when the moment comes). Only the players you chose can open it. **✎** changes it or who has it, **🔔** shows it
+  again, **✕** deletes it.
+- **🌙 Rest** (Players card, out of combat; D&D, Pathfinder, Daggerheart, Cosmere): pick the short or long rest
+  and who rests (everyone by default). The app does what the rules make automatic: D&D long rest full HP, temp HP
+  gone, death saves reset, Exhaustion −1 (nobody at 0 HP rests); Pathfinder night's rest ends fatigued and lowers
+  drained and doomed; Cosmere long rest brings back all health and focus, lowers Exhausted and heals flesh wounds;
+  Daggerheart gives you Fear (1d4, or 1d4 + the number of players after a long rest). Trackers refill (D&D 2014:
+  half the Hit Dice). Players finish their part on their phones. **Undo** takes it all back.
 - **🏰 Add lair action:** adds a lair action at initiative 20 that loses ties.
 - **Conditions** (tap ＋ Condition or ✎ Edit on any row): the 15 conditions, Exhaustion levels, concentration,
   reaction used, and for enemies **⚜ legendary actions** (tap the ⚜ badge to spend one; they refill on its turn).

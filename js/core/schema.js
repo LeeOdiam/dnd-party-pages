@@ -11,11 +11,13 @@
      rolls/<uid>            initiative roll (or DEX, or tiebreak)
      init                   active, round, currentId, rollcall, order[], enemies/<key>, picking, gm,
                             surprised/<p_uid|e_key> and surprise ('2014' | '2024': the rule) (D&D surprise)
+                            turn { id, at }: when the current turn started, for the turn timer (combat/timer.js)
                             (an enemy: name, emoji, roll, boss, rel, look 0-4 when enemyLook is on,
                             ac once the DM shows it to players)
      php/<uid>              player HP { cur, max, temp }
      death/<uid>            down / dying state (fields depend on the game)
      stats/<uid>/<name>     other numbers a game tracks (Sanity, Stress, Hunger…, and AC / Evasion)
+                            (-999 to 999; xp, the XP total, up to 9,999,999: systems/xp.js)
      conds/<p_uid|e_key>/<id>     conditions (true, a level, or a custom label)
      ctimers/<p_uid|e_key>/<id>   condition timers { left, anchor, at }
      react/<p_uid|e_key>    reaction used this round
@@ -24,8 +26,9 @@
      tokens/<uid>           Daggerheart spotlight tokens used
      pools                  fear (Daggerheart)
      settings               partyHP, tracker, gmPass, enemyLook (players see how hurt enemies look),
-                            enemyAC (players see every enemy's AC)
+                            enemyAC (players see every enemy's AC), turnTimer (seconds a turn has; none: off)
      log/<id>               public combat log { t, m }
+     rest/<uid>             'short' | 'long': the DM's rest is waiting for this player's part (combat/rest.js)
    secrets/<code>/          DM-only: enemies/<key> (hidden enemies; a hidden enemy's legendary actions
                             wait in its record as `legend` until it's revealed), hp/<key> (enemy HP),
                             ac/<key> (its AC; Daggerheart: Difficulty),
@@ -35,8 +38,13 @@
                             notes/<id> (the DM's round reminders { round, text, done }),
                             ibonus/<key> (the initiative bonus it was added with: 2024 surprise rolls again)
    private/<code>/<uid>/<id>  a player's own numbers only they and the DM can read (D&D passives:
-                            perception, insight, investigation). Outside rooms/, because everyone in a room
+                            perception, insight, investigation), and trk/<id> (their trackers: spell slots,
+                            Rage… { n name, max, left, r refill, g 'slots', o order }, systems/trackers.js). Outside rooms/, because everyone in a room
                             can read all of it; cleared and moved with the player's other data (privatePath)
+   handouts/<code>/<id>     the DM's handouts { t, x, img, at, to: 'all' | 'none' | {uid: true} } (screens/handouts.js)
+   handoutImg/<code>/<id>   a handout's picture (JPEG data URL)
+   hidx/<code>/<all|uid>/<id>   when it was shared, and with whom: a player may read a handout listed for them
+                            or for all (database.rules.json). All three go when the room is deleted
    userRooms/<uid>/<code>   the rooms in someone's "My rooms" list
    admins, hosts, invites   accounts (see SETUP.md)
 
@@ -61,6 +69,7 @@ export const ROOM_NODES = [
   "legend",
   "tokens",
   "pools",
+  "rest",
   "settings",
   "log",
 ];
@@ -77,6 +86,7 @@ export const PLAYER_DATA = [
   { node: "ctimers", key: "p_", scope: "character" },
   { node: "react", key: "p_", scope: "character" },
   { node: "speed", key: "p_", scope: "character" },
+  { node: "rest", key: "uid", scope: "character" },
   { node: "hands", key: "uid", scope: "seat" },
   { node: "qtype", key: "uid", scope: "seat" },
   { node: "tokens", key: "uid", scope: "seat" },

@@ -8,6 +8,7 @@ import { R, S, app, dmView, inUids } from "../core/state.js";
 import { store } from "../core/util.js";
 import { SYS } from "../systems/index.js";
 import { stat } from "../systems/stats.js";
+import { everyone, giveXP, hasXP, ticked, whoTicks } from "../systems/xp.js";
 
 export const fmt = (n) => Math.round(n).toLocaleString("en-US");
 
@@ -206,9 +207,11 @@ export function renderXPBanner(el) {
 }
 
 export function openXPSheet(cap) {
+  if (!cap.pick) cap.pick = everyone(); // who gets it: every player at first
   openSheet("🏆 Combat over: XP", () => {
     const wrap = h("div"),
-      size = Math.max(1, cap.party.size);
+      who = ticked(cap.pick),
+      size = Math.max(1, who.length || cap.party.size);
     const total = cap.rows.filter((r) => r.on).reduce((a, r) => a + r.xp, 0),
       each = cap.award(total, size);
     wrap.append(
@@ -222,7 +225,7 @@ export function openXPSheet(cap) {
       wrap.append(
         h(
           "label",
-          { class: "check", style: "margin:4px 0" },
+          { class: "check xp-foe", style: "margin:4px 0" },
           h("input", {
             type: "checkbox",
             checked: r.on,
@@ -235,6 +238,30 @@ export function openXPSheet(cap) {
         ),
       ),
     );
+    if (hasXP())
+      wrap.append(
+        h(
+          "div",
+          { class: "rest-who-head muted", style: "margin-top:10px" },
+          "Who gets it",
+        ),
+        whoTicks(cap.pick, refreshSheet),
+      );
+    const line =
+      "🏆 " +
+      fmt(each) +
+      " XP each (" +
+      fmt(total) +
+      " XP for " +
+      size +
+      " player" +
+      (size > 1 ? "s" : "") +
+      ")";
+    const done = (msg) => {
+      app.lastXP = null;
+      closeSheet();
+      toast(msg);
+    };
     wrap.append(
       h(
         "div",
@@ -254,29 +281,35 @@ export function openXPSheet(cap) {
             (size > 1 ? "s" : ""),
         ),
       ),
+      // games with XP that adds up: it goes onto each player's total; else just the log line
+      hasXP()
+        ? h(
+            "button",
+            {
+              class: "btn-gold btn-big",
+              id: "xpShare",
+              disabled: !total || !who.length,
+              onclick: () =>
+                giveXP(who, each, fmt(total) + " XP for " + size).then(
+                  (ok) => ok && done("🏆 " + fmt(each) + " XP each"),
+                ),
+            },
+            "🏆 Give " + fmt(each) + " XP each",
+          )
+        : "", // (append() would write out a null)
       h(
         "button",
         {
-          class: "btn-gold btn-big",
+          class: hasXP() ? "btn-ghost" : "btn-gold btn-big",
+          id: "xpPost",
           disabled: !total,
+          style: hasXP() ? "width:100%;margin-top:8px" : "",
           onclick: () => {
-            logEvent(
-              "🏆 " +
-                fmt(each) +
-                " XP each (" +
-                fmt(total) +
-                " XP for " +
-                size +
-                " player" +
-                (size > 1 ? "s" : "") +
-                ")",
-            );
-            app.lastXP = null;
-            closeSheet();
-            toast("XP posted to the combat log");
+            logEvent(line);
+            done("XP posted to the combat log");
           },
         },
-        "Post to the combat log",
+        hasXP() ? "Only post it to the combat log" : "Post to the combat log",
       ),
     );
     return wrap;

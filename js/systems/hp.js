@@ -2,7 +2,7 @@
 import { W, quiet } from "../core/db.js";
 import { currentScreen, refreshSheet, toast } from "../core/dom.js";
 import { logEvent } from "../core/log.js";
-import { app, isDM, meUid, phpOf, prof } from "../core/state.js";
+import { app, deathOf, isDM, meUid, phpOf, prof } from "../core/state.js";
 import { renderPlayer } from "../screens/player.js";
 import { SYS } from "./index.js";
 import { lifePhrase, lifeState } from "./life.js";
@@ -78,6 +78,19 @@ export function lifeSetHP(uid) {
     cur > 0 && st !== "dead" ? null : undefined,
     null,
   );
+}
+
+/* A rest's healing, added to a multi-path update: HP to cur (0..max), temp HP to temp when given. Coming back
+   from 0 HP ends dying / being down, as healing does (not for the dead). */
+export function restHeal(uid, cur, upd, temp) {
+  const hp = phpOf(uid);
+  if (!hp) return;
+  const c = Math.max(0, Math.min(hp.max, Math.round(cur))),
+    t = temp == null ? hp.temp || 0 : temp;
+  if (c === hp.cur && t === (hp.temp || 0)) return;
+  upd["php/" + uid] = hpObj(c, hp.max, t);
+  const d = deathOf(uid);
+  if (c > 0 && hp.cur <= 0 && d && !d.dead) upd["death/" + uid] = null;
 }
 
 export function hpObj(cur, max, temp) {

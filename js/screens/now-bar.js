@@ -7,6 +7,7 @@
 import { initList } from "../combat/order.js";
 import { picking } from "../combat/styles/fastslow.js";
 import { style } from "../combat/styles/index.js";
+import { timerChip } from "../combat/timer.js";
 import { $, avatar, currentScreen, h } from "../core/dom.js";
 import { R, S, dmView, meUid, prof, queue } from "../core/state.js";
 import { QTYPES, nextQuestion } from "./queue.js";
@@ -77,7 +78,7 @@ export function renderNowBar(dm) {
   const s = state[dm];
   s.show = !!main && (I.active || st.rounds === false);
   if (s.show) {
-    const parts = [main, sub];
+    const parts = [main, timerChip(), sub];
     if (st.rounds !== false && I.round && !picking())
       parts.unshift(h("span", { class: "nowround" }, "R" + I.round));
     bar.replaceChildren(...parts.filter(Boolean));

@@ -6,9 +6,9 @@
    - Leaving, being removed or the room being deleted frees it (unlinkRoom).
    - A player already in a room from before saved characters gets one made from the room (adoptFromRoom),
      unless they joined as "just a name and picture" (pq.persona.<code>), as DMs usually do.
-   A character: { id, name, emoji, color, photo, game, nums: { level, hp, bonus, def, <sheet ids> },
+   A character: { id, name, emoji, color, photo, game, nums: { level, hp, bonus, def, <sheet ids> }, trk (trackers),
                   passives: { <id>: n }, cur (HP now), room, roomName, seeded (room it was copied into), dead } */
-import { passiveOf } from "../combat/passives.js";
+import { passiveOf, privateOf } from "../combat/passives.js";
 import { WR, quiet } from "../core/db.js";
 import { privatePath } from "../core/schema.js";
 import { R, S, inRoom, isDM, meUid, members, phpOf } from "../core/state.js";
@@ -51,6 +51,16 @@ export function sheetFields(game) {
       max: p.level.max,
     });
   for (const f of p.sheet || []) out.push(f);
+  if (p.xp)
+    out.push({
+      id: "xp",
+      label: "XP",
+      kind: "stat",
+      key: "xp",
+      min: 0,
+      max: 9999999,
+      hint: "Experience points so far",
+    });
   if (p.defense)
     out.push({
       id: "def",
@@ -139,6 +149,8 @@ export function roomNumbers(c, uid, stats = {}) {
     } else if (f.kind === "stat") stats[f.key] = v;
     else if (f.kind === "private") priv[f.id] = v;
   }
+  // its trackers (systems/trackers.js), private like the passives
+  if (c.trk && Object.keys(c.trk).length) priv.trk = c.trk;
   return { upd, stats, priv };
 }
 
@@ -147,8 +159,7 @@ export function seedRoom() {
   if (!playing()) return;
   const c = charInRoom(S.code);
   if (!c || c.seeded === S.code || c.game !== SYS().id) return;
-  const hasPassives = sheetFields(c.game).some((f) => f.kind === "private");
-  if (hasPassives && !S.priv) return; // wait until this phone has read its private numbers
+  if (!S.priv) return; // wait until this phone has read its private numbers (passives, trackers)
   const uid = meUid(),
     code = S.code,
     upd = {},
@@ -158,7 +169,9 @@ export function seedRoom() {
   for (const [k, v] of Object.entries(stats))
     if (stat(uid, k, null) == null) upd["stats/" + uid + "/" + k] = v;
   for (const [k, v] of Object.entries(priv))
-    if (passiveOf(uid, k) == null)
+    if (k === "trk") {
+      if (!privateOf(uid).trk) outside[privatePath(code, uid) + "/trk"] = v;
+    } else if (passiveOf(uid, k) == null)
       outside[privatePath(code, uid) + "/" + k] = v;
   const b = (c.nums || {}).bonus;
   if (typeof b === "number" && typeof charStore.get().bonus !== "number")
@@ -192,6 +205,12 @@ function fromRoom(c) {
     roomName: (S.meta && S.meta.name) || c.roomName || null,
     dead: lifeState(uid) === "dead",
   };
+  // trackers: the room's, once this phone has read them
+  if (S.priv) {
+    const t = privateOf(uid).trk;
+    if (t) n.trk = JSON.parse(JSON.stringify(t));
+    else delete n.trk;
+  }
   for (const f of sheetFields(c.game)) {
     if (f.kind === "php") {
       const hp = phpOf(uid);

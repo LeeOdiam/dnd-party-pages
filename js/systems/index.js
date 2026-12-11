@@ -62,6 +62,29 @@
        result(total, nat, dc)  'full' | 'half' | 'none' | 'double'
        double                  offer Double in the sheet (Pathfinder's critical failure)
      }
+     xp: {                     (optional) XP that adds up (systems/xp.js): stats/<uid>/xp
+       next(level)             the XP for the next level (null at the top)
+       from(level)             where this level's bar starts (D&D: its threshold)
+       spend                   Level up takes the XP off (Pathfinder: 1,000 a level)
+       levelUp(uid, lv, upd, out)  (optional) more to change at a new level (room-relative upd, root out)
+     }
+     trackers: [ … ]           (optional) ready-made trackers in ＋ Add (systems/trackers.js), or a function
+                               returning them (D&D's names follow the room's rules): { id, label, max (or
+                               max(uid)), r: 'long' | 'short' | 'short1' | 'hd' | 'none' }, or spell slots:
+                               { id: 'slots', label, slots: 9, unit: 'Level', r: 'long' }. Any game can have
+                               trackers the player names; without this there are no ready-made ones
+     rest: {                   (optional) the DM's 🌙 Rest (combat/rest.js); without it, no rests and trackers
+                               only refill by hand
+       kinds, icons, what      { short, long }: names ('Short rest' / "Night's rest"), icons, what each does
+       apply(kind, uid, upd, notes)  the DM's part for one player (room-relative writes into upd); false when
+                               they can't rest (push why onto notes)
+       ask: { short?, long? }  which rests ask each player something on their phone (rest/<uid>)
+       prompt(kind, uid)       { text, fields: [{ id, label, min, max, def } | { id, label, kind: 'select',
+                               options: [[value, label]], def }] }
+       finish(kind, uid, values)  { upd (room-relative), trk: { trackerId: left }, log }: the player's answer
+       gm(kind, upd, notes, n) (optional) the GM's part (Daggerheart's Fear); n: how many rested
+       halfHD(), hdLabel       (optional) Hit Dice: half back after a long rest; the refill's name in the form
+     }
      editions: [ … ]           (optional) the game's rule sets, each a Game list entry: { id, label }, id null for
                                "both" (D&D: 2014 + 2024, 2024, 2014). The room's is meta/edition (roomEdition()).
      conds: [ … ],             condition catalogue, built with C() from stats.js.

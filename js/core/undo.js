@@ -11,6 +11,8 @@ export function valAt(abs) {
   let o;
   if (parts[0] === "rooms" && parts[1] === S.code) o = S.room;
   else if (parts[0] === "secrets" && parts[1] === S.code) o = S.secretRaw;
+  // the DM watches every player's private numbers (rooms/room.js), so those can be undone too
+  else if (parts[0] === "private" && parts[1] === S.code && S.priv) o = S.priv;
   else return undefined;
   for (const p of parts.slice(2)) {
     if (o == null || typeof o !== "object") return null;

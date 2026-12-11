@@ -56,6 +56,9 @@ export function show(id) {
   currentScreen = id;
   $$(".screen").forEach((s) => s.classList.toggle("on", s.id === id));
   $("#handbar").classList.toggle("on", id === "player");
+  // the floating dice button, inside a room
+  const fab = $("#diceFab");
+  if (fab) fab.classList.toggle("on", id === "player" || id === "dm");
 }
 
 export function confirmTap(btn, label, fn) {

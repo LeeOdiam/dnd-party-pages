@@ -11,7 +11,9 @@ import { R, S, inUids, isDM, meUid, phpOf, prof } from "../core/state.js";
 import { openCharacter } from "../rooms/character.js";
 import { setLife } from "./hp.js";
 import { SYS, feature } from "./index.js";
+import { trackersRow } from "./trackers.js";
 import { levelRow } from "./widgets.js";
+import { xpRow } from "./xp.js";
 
 /* ---------- shared: dead box for non-D&D systems ---------- */
 export function deadBox(uid, wrap, permanent) {
@@ -123,6 +125,8 @@ export function standardPanel(uid, fill) {
     ac = defenseRow(uid),
     pv = passivesRow(uid);
   if (lv) wrap.append(lv);
+  const xr = xpRow(uid);
+  if (xr) wrap.append(xr);
   if (ac) wrap.append(ac);
   if (pv) wrap.append(pv);
   const chips = condChips("p_" + uid, canEditConds("p_" + uid), prof(uid).name);
@@ -171,6 +175,9 @@ export function standardPanel(uid, fill) {
       ),
     );
   }
+  // spell slots and counters (this player and the DM)
+  const tk = trackersRow(uid);
+  if (tk) wrap.append(tk);
   return wrap;
 }
 

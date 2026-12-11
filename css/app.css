@@ -134,7 +134,8 @@ button:disabled {
   flex: 1;
 }
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: var(--text);
   background: #120e1a;
@@ -145,7 +146,8 @@ select {
   min-height: 46px;
 }
 input:focus,
-select:focus {
+select:focus,
+textarea:focus {
   outline: 2px solid var(--gold);
   border-color: transparent;
 }
@@ -1604,4 +1606,313 @@ body.has-nowbar .turnbar.dock-top {
 .tag.surprised {
   background: #4a3410;
   color: #ffcf8a;
+}
+
+/* the floating dice button (js/screens/dice.js): above the page and the Now bar, under open sheets */
+.dicefab {
+  position: fixed;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--gold);
+  font-size: 28px;
+  line-height: 1;
+  box-shadow: 0 4px 14px #0009;
+  z-index: 35;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.dicefab.on {
+  display: flex;
+}
+.dicefab.dragging {
+  cursor: grabbing;
+  transform: scale(1.08);
+  opacity: 0.9;
+}
+
+/* trackers: spell slots and counters (js/systems/trackers.js) */
+.trk {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.trk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.trk-empty {
+  font-size: 13px;
+  margin-top: 4px;
+}
+.trk-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+.trk-name {
+  flex: 1 1 120px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.trk-name small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.trk-slots {
+  margin-top: 6px;
+}
+.trk-slots .trk-line {
+  margin-top: 4px;
+  flex-wrap: nowrap;
+}
+.trk-slots .trk-line > small {
+  color: var(--muted);
+  width: 16px;
+  text-align: right;
+  flex: 0 0 auto;
+}
+.trk-pips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.trk-pips .pip {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  min-width: 26px;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  background: transparent;
+}
+.trk-pips .pip.on {
+  background: var(--gold);
+}
+.trk-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.trk-count b {
+  min-width: 56px;
+  text-align: center;
+}
+.trk-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.trk-picks button {
+  margin: 0;
+  font-size: 13px;
+  padding: 6px 10px;
+  min-height: 36px;
+  background: var(--panel2);
+}
+.trk-picks button.on {
+  border: 1px solid var(--gold);
+}
+.trk-form label:not(.check) {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin: 8px 0 3px;
+}
+.trk-slotform {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+/* rests (js/combat/rest.js) */
+.rest-what {
+  font-size: 13px;
+  margin: 4px 0 10px;
+}
+.rest-who-head {
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+.rest-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-bottom: 10px;
+}
+.rest-card {
+  border-color: var(--gold);
+}
+.rest-text {
+  font-size: 14px;
+  margin: 4px 0 2px;
+}
+
+/* XP that adds up (js/systems/xp.js) */
+.xpbar {
+  height: 6px;
+  border-radius: 3px;
+  background: #120e1a;
+  margin: 6px 0 4px;
+  overflow: hidden;
+}
+.xpbar i {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+}
+.xp-note {
+  font-size: 12px;
+}
+.xp-up {
+  width: 100%;
+  margin-top: 4px;
+}
+.counter .cval:disabled {
+  opacity: 1;
+}
+
+/* backup and restore (js/screens/backup.js) */
+.backup-here {
+  font-size: 14px;
+}
+#backupSave {
+  margin-top: 12px;
+}
+.backup-found {
+  margin-top: 12px;
+  border-color: var(--gold);
+}
+
+/* the turn timer (js/combat/timer.js) */
+.turntimer {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #120e1a;
+  border: 1px solid var(--gold);
+  color: var(--gold);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.turntimer.low {
+  border-color: #ff8a86;
+  color: #ff8a86;
+}
+.turntimer.over {
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+}
+.nowbar .turntimer {
+  flex: 0 0 auto;
+}
+.timer-choices {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.timer-choices button {
+  margin: 0;
+  background: var(--panel2);
+}
+.timer-choices button.on {
+  background: var(--gold);
+  color: #1b1408;
+  font-weight: 700;
+}
+
+/* handouts (js/screens/handouts.js) */
+.ho-banner:not(.on) {
+  display: none;
+}
+.ho-item {
+  width: 100%;
+  margin: 0 0 6px;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ho-item .name {
+  flex: 1;
+  min-width: 0;
+}
+.ho-when {
+  font-size: 12px;
+  flex: 0 0 auto;
+}
+.ho-dm {
+  margin-bottom: 6px;
+}
+.ho-view .ho-img,
+.ho-pic .ho-img {
+  display: block;
+  max-width: 100%;
+  border-radius: 10px;
+  margin: 0 auto 10px;
+}
+.ho-view .ho-img.zoom {
+  max-width: none;
+  width: 200%;
+}
+.ho-view {
+  overflow-x: auto;
+}
+.ho-text {
+  white-space: pre-wrap;
+  font-size: 16px;
+  line-height: 1.5;
+  background: #f3ead6;
+  color: #2a2014;
+  border-radius: 10px;
+  padding: 14px 16px;
+  font-family: Georgia, "Times New Roman", serif;
+}
+.ho-who {
+  font-size: 12px;
+  margin-top: 8px;
+}
+.ho-loading {
+  font-size: 13px;
+  margin: 8px 0;
+}
+.ho-form label:not(.check) {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin: 10px 0 4px;
+}
+.ho-form textarea {
+  box-sizing: border-box;
+  resize: vertical;
+}
+.ho-pic {
+  text-align: center;
+}
+#hoSave {
+  margin-top: 12px;
 }
