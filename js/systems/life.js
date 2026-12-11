@@ -5,7 +5,7 @@ import {
   toggleReaction,
 } from "../combat/conditions.js";
 import { confirmTap, h } from "../core/dom.js";
-import { R, isDM, meUid, phpOf, prof } from "../core/state.js";
+import { R, S, inUids, isDM, meUid, phpOf, prof } from "../core/state.js";
 import { openCharacter } from "../rooms/character.js";
 import { setLife } from "./hp.js";
 import { SYS, feature } from "./index.js";
@@ -70,6 +70,29 @@ export const lifeSummary = (uid, showHP) =>
 export const statusPanel = (uid) => currentHealth().panel(uid);
 export const lifePhrase = (prev, death) => currentHealth().phrase(prev, death);
 export const turnBanner = (st) => currentHealth().turnBanner(st);
+
+/* On the GM's phone, after every room change: a player who has just gone down to dying during combat
+   (whoever recorded it) is passed to the game's health.knockedOut, if it has one (Pathfinder moves their
+   initiative). Only changes seen while the GM is watching count: opening the room or reloading never does. */
+let lastStates = null,
+  lastRoom = null;
+export function watchKnockouts() {
+  const ko = currentHealth().knockedOut;
+  if (!ko) {
+    lastStates = null;
+    return;
+  }
+  const now = {};
+  for (const uid of inUids()) now[uid] = lifeState(uid);
+  const before = lastRoom === S.code ? lastStates : null;
+  // remembered first: the game's own write comes straight back here
+  lastStates = now;
+  lastRoom = S.code;
+  if (!before || !(R().init || {}).active) return;
+  for (const [uid, st] of Object.entries(now))
+    if (st === "dying" && (before[uid] === "ok" || before[uid] === "stable"))
+      ko(uid);
+}
 
 // HP bar for list rows (games that track plain HP)
 export function hpSummary(uid, showHP) {

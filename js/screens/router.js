@@ -8,6 +8,7 @@ import { renderDM } from "./dm.js";
 import { renderLobby } from "./lobby.js";
 import { renderPlayer } from "./player.js";
 import { gm } from "../systems/index.js";
+import { watchKnockouts } from "../systems/life.js";
 
 /* ---------- routing ---------- */
 export function route() {
@@ -80,7 +81,10 @@ export function gmWords(root) {
 export function afterRoomChange() {
   maybeWatchSecrets();
   if (isDM()) pruneLog();
-  if (isDM() && S.meta.phase === "game") syncOrder();
+  if (isDM() && S.meta.phase === "game") {
+    watchKnockouts(); // e.g. Pathfinder: a knocked-out player's initiative moves
+    syncOrder();
+  }
   route();
 }
 

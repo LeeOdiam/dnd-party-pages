@@ -292,7 +292,6 @@ export async function createRoom(profile) {
   if (rn) meta.name = rn;
   await B.set("rooms/" + code + "/meta", meta);
   $("#roomName").value = "";
-  await B.set("ownerRooms/" + uid + "/" + code, B.TS).catch(quiet);
   await enterRoom(code, profile);
 }
 

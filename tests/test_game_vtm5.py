@@ -23,3 +23,7 @@ ga.click("#pTurnPick button:has-text('Close combat')"); sync()
 dm.fill("#eName","Ghoul"); dm.click("#eAdd"); sync()
 o=order(dm)
 T("vtm: close combat, then ranged, then the rest: %s"%o, o[:2]==["Gale","Thorin"])
+# an enemy's Dex + Wits is its tie-break as it is: no die added
+dm.fill("#eName","Ghast"); dm.fill("#eBonus","7"); dm.click("#eAdd"); sync()
+rolls=dm.evaluate("Object.fromEntries(Object.values(R().init.enemies).map(e=>[e.name,e.roll]))")
+T("vtm: enemy tie-breaks are Dex+Wits with no die: %s"%rolls, rolls.get("Ghast")==7 and rolls.get("Ghoul")==0)

@@ -24,6 +24,8 @@
        phrase(prev, death)     combat-log text for a change in down/dying state (or null)
        turnBanner(state)       the "it's your turn" banner text for that state
        zeroDeath()             (optional) what 0 HP from the "track HP" prompt means, e.g. D&D's death saves
+       knockedOut(uid)         (optional) runs on the GM's phone when a player goes down to 'dying' during combat,
+                               whoever recorded it (Pathfinder: their initiative moves before the attacker)
        damageTypes             (optional) how "12 fire" works against a monster from the list: "multiply" (D&D:
                                immune, resistant half, vulnerable double) or "flat" (Pathfinder: weakness +, resistance −)
        damageTypeList          (optional) the damage types offered in the DM's HP sheet

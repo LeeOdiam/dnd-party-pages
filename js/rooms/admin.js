@@ -1,4 +1,5 @@
 /* Owner/DM actions on the room and its members. */
+import { clearFightGroups } from "../combat/enemies.js";
 import { B } from "../core/backend.js";
 import { W, quiet } from "../core/db.js";
 import { $$, confirmTap, errText, toast } from "../core/dom.js";
@@ -12,7 +13,7 @@ import {
   members,
   normOrder,
 } from "../core/state.js";
-import { leaveRoom, stopWatching } from "./room.js";
+import { enterRoom, leaveRoom, stopWatching } from "./room.js";
 
 // owner
 export function setDM(uid) {
@@ -23,17 +24,20 @@ export async function closeRoom() {
   const code = S.code,
     uid = meUid(),
     nm = (S.meta && S.meta.name) || "Room " + code;
-  stopWatching();
+  stopWatching(); // or this phone would see its own delete before the database has accepted it
   try {
     await B.update("", {
       ["rooms/" + code]: null,
       ["secrets/" + code]: null,
-      ["ownerRooms/" + uid + "/" + code]: null,
       ["userRooms/" + uid + "/" + code]: null,
     });
   } catch (e) {
+    // refused: the room is still there, so stay in it and say why
     toast(errText(e));
+    enterRoom(code, null).catch(quiet);
+    return;
   }
+  clearFightGroups(code);
   leaveRoom(nm + " was deleted.");
 }
 
@@ -52,9 +56,14 @@ export function toggleLock() {
 }
 
 export function kick(uid) {
-  W(
-    clearPlayerData(uid, { ["members/" + uid]: null, ["photos/" + uid]: null }),
-  );
+  const upd = clearPlayerData(uid, {
+    ["members/" + uid]: null,
+    ["photos/" + uid]: null,
+  });
+  // removing the DM: no one is DM until the owner picks someone
+  // (the rules only give DM rights to a DM who is still in the room)
+  if (isOwner() && S.meta && S.meta.dm === uid) upd["meta/dm"] = null;
+  W(upd);
 }
 
 export function approve(uid, replaceUid) {

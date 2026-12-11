@@ -232,7 +232,7 @@ def make_room(system="dnd5e", gm="Mira", players=("Thorin", "Gale"), phase="game
     if system != "dnd5e": meta["system"] = system
     if gm: meta["dm"] = people[gm]
     if name: meta["name"] = name
-    ch = {"rooms/%s/meta" % code: meta, "ownerRooms/OWNER1/%s" % code: now}
+    ch = {"rooms/%s/meta" % code: meta}
     for i, (n, u) in enumerate(people.items()):
         ch["rooms/%s/members/%s" % (code, u)] = {"name": n, "emoji": "🧙", "color": "#7c5cff", "photo": False, "status": "in", "joined": now + i}
         ch["userRooms/%s/%s" % (u, code)] = {"at": now}

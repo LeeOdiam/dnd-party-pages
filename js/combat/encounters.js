@@ -1,9 +1,9 @@
 /* Saved encounters (kept on the DM’s device). */
-import { addGroup } from "./enemies.js";
+import { addGroup, fightGroups } from "./enemies.js";
 import { WR, quiet } from "../core/db.js";
 import { closeSheet, confirmTap, h, refreshSheet, toast } from "../core/dom.js";
 import { logEvent } from "../core/log.js";
-import { R, S } from "../core/state.js";
+import { R } from "../core/state.js";
 import { U } from "../core/undo.js";
 import { cleanName, store } from "../core/util.js";
 
@@ -16,7 +16,7 @@ export const encStore = {
 export function encounterSheet() {
   const wrap = h("div"),
     list = encStore.all();
-  const groups = S.fightGroups || [];
+  const groups = fightGroups(); // added in this room's current fight
   wrap.append(
     h(
       "p",
@@ -122,7 +122,7 @@ export function encounterSheet() {
             onclick: () => {
               const name = cleanName(nameIn.value).slice(0, 30) || "Encounter";
               const l = encStore.all();
-              l.push({ name, groups: JSON.parse(JSON.stringify(groups)) });
+              l.push({ name, groups: groups.map(({ gid, ...g }) => g) });
               encStore.save(l);
               nameIn.value = "";
               toast("Saved “" + name + "”");

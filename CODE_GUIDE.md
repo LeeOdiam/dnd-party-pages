@@ -114,7 +114,8 @@ the log) keeps the public name. "Reveal what it is" puts the real name back.
 
 **The DM's fight tools** (all use the monster each enemy was added as: `secrets/<code>/refs/<key>`, else its name):
 - *Limited abilities:* list entries carry `abil` ([{ n, r: recharge min } or { n, u: uses a day }]) and
-  `legend` (legendary actions per round, set up when the monster is added). Uses spent are DM-only
+  `legend` (legendary actions per round, set up when the monster is added; a hidden enemy's wait in its DM-only
+  record until it's revealed, so players can't tell it's there). Uses spent are DM-only
   (`secrets/<code>/abil`); at the start of the monster's turn the app rolls the d6 for used Recharge abilities.
 - *The HP sheet:* tapping an enemy's HP opens a sheet (`hpSheet` in `combat/enemy-hp.js`): an amount, Damage / Heal /
   Set / Max / Temp, the game's own controls (`health.enemyHP.panel`: Daggerheart thresholds, Vampire superficial

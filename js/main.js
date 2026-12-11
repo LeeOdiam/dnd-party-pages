@@ -78,5 +78,3 @@ window.addEventListener("unhandledrejection", (ev) => {
 })();
 
 exposeForTests();
-
-exposeForTests();

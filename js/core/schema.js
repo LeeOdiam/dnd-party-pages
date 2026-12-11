@@ -22,13 +22,14 @@
      pools                  fear (Daggerheart)
      settings               partyHP, tracker, gmPass, enemyLook (players see how hurt enemies look)
      log/<id>               public combat log { t, m }
-   secrets/<code>/          DM-only: enemies/<key> (hidden enemies), hp/<key> (enemy HP),
+   secrets/<code>/          DM-only: enemies/<key> (hidden enemies; a hidden enemy's legendary actions
+                            wait in its record as `legend` until it's revealed), hp/<key> (enemy HP),
                             masks/<key> (the real name and picture of an enemy players see as "Unknown"),
                             refs/<key> (which monster from the list it is, e.g. "dnd5e:2024/skeleton"),
                             abil/<key>/<i> (uses spent of its limited abilities: Recharge, 3/Day),
                             notes/<id> (the DM's round reminders { round, text, done })
    userRooms/<uid>/<code>   the rooms in someone's "My rooms" list
-   ownerRooms, admins, hosts, invites     accounts (see SETUP.md)
+   admins, hosts, invites   accounts (see SETUP.md)
 
    Players are keyed by uid; when players and enemies share a node, keys are p_<uid> / e_<key>. */
 

@@ -6,9 +6,10 @@ import { ENEMY_EMOJIS } from "../core/constants.js";
 import { WR, quiet } from "../core/db.js";
 import { $, avatar, h, toast } from "../core/dom.js";
 import { logEvent } from "../core/log.js";
+import { clearEnemyData } from "../core/schema.js";
 import { PUBLIC_UNKNOWN, R, S, app, dmView } from "../core/state.js";
 import { U, UNDO } from "../core/undo.js";
-import { cleanName, cleanRoll, randKey, rollDie } from "../core/util.js";
+import { cleanName, cleanRoll, randKey, rollDie, store } from "../core/util.js";
 import { SYS, feature } from "../systems/index.js";
 
 export function rollHP(str) {
@@ -92,12 +93,7 @@ export function renderHidden() {
           {
             class: "iconbtn",
             title: "Remove",
-            onclick: () =>
-              WR({
-                ["secrets/" + S.code + "/enemies/" + e.key]: null,
-                ["secrets/" + S.code + "/hp/" + e.key]: null,
-                ["secrets/" + S.code + "/masks/" + e.key]: null,
-              }),
+            onclick: () => removeHidden(e.key),
           },
           "✕",
         ),
@@ -106,6 +102,26 @@ export function renderHidden() {
   });
   box.append(l);
 }
+
+// a hidden enemy, and everything stored about it (its HP, mask, monster, abilities…)
+export function removeHidden(key) {
+  WR(
+    clearEnemyData(S.code, key, R(), S.secretRaw, {
+      ["secrets/" + S.code + "/enemies/" + key]: null,
+    }),
+  ).catch(quiet);
+}
+
+/* The groups the DM has added in this room's current fight, for "Save the enemies you've added" (encounters.js).
+   Kept on this device per room, so they survive leaving the room or reloading mid-fight; cleared when the
+   fight ends or the room is deleted. */
+const groupsKey = (code) => "pq.fightGroups." + code;
+export const fightGroups = () => store.get(groupsKey(S.code), []);
+export const clearFightGroups = (code = S.code) => store.del(groupsKey(code));
+export const setFightGroups = (list) => store.set(groupsKey(S.code), list);
+const rememberGroup = (g) => setFightGroups([...fightGroups(), g]);
+const forgetGroup = (gid) =>
+  setFightGroups(fightGroups().filter((x) => x.gid !== gid));
 
 // a saved encounter can be added in a room playing another game: only use thresholds from this game's list
 const thrGame = (g) => !g.ref || g.ref.startsWith(SYS().id + ":");
@@ -143,13 +159,18 @@ export function addGroup(g, upd, hidden) {
   const where = isHidden
     ? "secrets/" + S.code + "/enemies/"
     : "rooms/" + S.code + "/init/enemies/";
+  // games whose turn order isn't rolled (Vampire's Dex + Wits tie-break…) add no die: the number is the bonus
+  const noDie = !style().usesRolls;
   const rolled = [],
     hps = [];
   for (let i = 1; i <= count; i++) {
     const roll =
       g.fixed != null
         ? g.fixed
-        : Math.max(-20, Math.min(99, d20s[i - 1] + (g.bonus || 0)));
+        : Math.max(
+            -20,
+            Math.min(99, (noDie ? 0 : d20s[i - 1]) + (g.bonus || 0)),
+          );
     rolled.push(roll);
     const key = randKey() + i;
     upd[where + key] = {
@@ -159,11 +180,15 @@ export function addGroup(g, upd, hidden) {
     };
     // which monster from the list it is (for its stat block, resistances, abilities, XP)
     saveRef(key, g.ref);
-    if (g.legend && feature("legendary"))
-      upd["rooms/" + S.code + "/legend/" + key] = {
-        max: g.legend,
-        left: g.legend,
-      };
+    // legendary actions are public, so a hidden enemy keeps the number in its DM-only record until it's revealed
+    if (g.legend && feature("legendary")) {
+      if (isHidden) upd[where + key].legend = g.legend;
+      else
+        upd["rooms/" + S.code + "/legend/" + key] = {
+          max: g.legend,
+          left: g.legend,
+        };
+    }
     if (g.mask)
       upd["secrets/" + S.code + "/masks/" + key] = {
         name: names[i - 1],
@@ -205,6 +230,11 @@ export function reveal(list) {
     const tier = lookTier((S.hp || {})[e.key]);
     if (enemyLookOn() && tier != null)
       upd["rooms/" + S.code + "/init/enemies/" + e.key].look = tier;
+    if (e.legend && feature("legendary"))
+      upd["rooms/" + S.code + "/legend/" + e.key] = {
+        max: e.legend,
+        left: e.legend,
+      };
     upd["secrets/" + S.code + "/enemies/" + e.key] = null;
   });
   WR(upd).then(() => {
@@ -258,7 +288,7 @@ export const addLair = U("Add lair action", () => {
     return toast("There\u2019s already a lair action in initiative.");
   const upd = {};
   addGroup({ lair: true }, upd);
-  (S.fightGroups = S.fightGroups || []).push({ lair: true });
+  rememberGroup({ lair: true });
   WR(upd)
     .then(() => toast("🏰 Lair action added at initiative 20 (loses ties)"))
     .catch(quiet);
@@ -307,7 +337,8 @@ export function wireAddEnemy() {
     }
     const upd = {},
       r = addGroup(g, upd);
-    (S.fightGroups = S.fightGroups || []).push(g);
+    g.gid = randKey(); // so undoing the add can find it again in the saved list
+    rememberGroup(g);
     toast(
       (r.hidden ? "Hidden: " : "") +
         (g.fixed === null
@@ -329,10 +360,7 @@ export function wireAddEnemy() {
     const pr = WR(upd); // records the undo step
     const lastU = UNDO[UNDO.length - 1];
     if (lastU && lastU.label === "Add enemies" && !lastU.after)
-      lastU.after = () => {
-        const i = S.fightGroups.indexOf(g);
-        if (i >= 0) S.fightGroups.splice(i, 1);
-      };
+      lastU.after = () => forgetGroup(g.gid);
     pr.then(() => {
       if (!r.hidden && (R().init || {}).active)
         logEvent(

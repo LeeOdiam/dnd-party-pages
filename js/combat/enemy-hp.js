@@ -372,7 +372,8 @@ export function hpCommand(key, name, v) {
     return toast(
       "Didn\u2019t understand that. Try 7, +5, =20, max 30 or temp 8.",
     );
-  cur = Math.max(-9999, Math.min(99999, cur));
+  // HP stops at 0 (as players' does), so healing a downed enemy starts from 0
+  cur = Math.max(0, Math.min(99999, cur));
   const o = { cur, max };
   if (temp > 0) o.temp = Math.min(99999, temp);
   if (hp && hp.major) {

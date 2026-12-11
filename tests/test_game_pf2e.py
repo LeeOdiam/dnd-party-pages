@@ -36,3 +36,27 @@ T("pf2: custom condition saved", "Persistent bleed 1d6" in ga.inner_text("#sheet
 ga.click("#sheetClose"); sync()
 T("pf2: player can't write a bogus condition value", tryw(ga,"rooms/"+code,{"conds/p_"+gid+"/clumsy":500})=="denied")
 T("pf2: bogus system rejected", tryw(own,"rooms/"+code,{"meta/system":"gurps"})=="denied")
+
+# ---------- knocked out mid-combat: initiative moves before the attacker, whoever records it ----------
+close_pages()
+own, dm, th, ga, code = setup("pf2e", "GM")
+track(th, 20)
+gid, tid = uid(ga), uid(th)
+ev(dm, "W({['rolls/%s']: 15, ['rolls/%s']: 10})" % (gid, tid))
+dm.fill("#eName", "Goblin"); dm.fill("#eRoll", "20"); dm.click("#eAdd"); sync()
+dm.click("#dStart"); sync()
+T("pf2: Goblin, Gale, Thorin; the Goblin acts: %s" % order(dm), order(dm) == ["Goblin", "Gale", "Thorin"])
+th.evaluate("""() => { window._toasts = []; const t = document.querySelector('#toast');
+  new MutationObserver(() => _toasts.push(t.textContent)).observe(t, {childList: true, characterData: true, subtree: true}); }""")
+dmg(th, 25)  # Thorin records the Goblin's hit on his own phone
+T("pf2: player-recorded knock-out moves Thorin before the Goblin: %s" % order(dm), lambda: order(dm) == ["Thorin", "Goblin", "Gale"])
+T("pf2: and Thorin sees no 'Not allowed': %s" % th.evaluate("_toasts"), not any("Not allowed" in t for t in th.evaluate("_toasts")))
+ev(dm, "W({['php/%s']: {cur: 10, max: 10}})" % gid)
+ev(dm, "pf2Damage('%s', 20, false)" % gid)  # the GM records Gale going down, still on the Goblin's turn
+T("pf2: GM-recorded knock-out moves Gale before the Goblin: %s" % order(dm), lambda: order(dm) == ["Thorin", "Gale", "Goblin"])
+ev(dm, "dmMove('p_%s', 1)" % gid)
+T("pf2: GM puts Gale back after the Goblin: %s" % order(dm), order(dm) == ["Thorin", "Goblin", "Gale"])
+dm.reload()
+dm.wait_for_function("window.PQ_FAKE && PQ_FAKE.connected() && document.querySelector('#dm').offsetParent")
+sync()
+T("pf2: reloading the GM's page doesn't move anyone: %s" % order(dm), order(dm) == ["Thorin", "Goblin", "Gale"])

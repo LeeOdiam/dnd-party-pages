@@ -26,21 +26,24 @@ export function pf2KnockOut(uid, crit) {
   const d = deathOf(uid) || {},
     wounded = d.wounded || 0;
   const dying = (crit ? 2 : 1) + wounded;
-  const death =
-    dying >= pf2DeathAt(uid) ? { dead: true, wounded } : { dying, wounded };
-  // initiative moves to just before the creature that knocked you out
+  // the initiative move happens on the GM's phone (pf2MoveBeforeAttacker), whoever records the knock-out
+  return dying >= pf2DeathAt(uid)
+    ? { dead: true, wounded }
+    : { dying, wounded };
+}
+
+// knocked out during combat: your initiative moves to just before the creature whose turn it is (the attacker).
+// The profile's health.knockedOut: runs on the GM's phone, which can change the turn order.
+export function pf2MoveBeforeAttacker(uid) {
   const I = R().init || {};
-  if (I.active && I.currentId && I.currentId !== "p_" + uid) {
-    const L = initList().map((e) => ({ id: e.id, r: e.roll })),
-      me = L.findIndex((e) => e.id === "p_" + uid);
-    if (me >= 0) {
-      const [m] = L.splice(me, 1);
-      const ci = L.findIndex((e) => e.id === I.currentId);
-      L.splice(Math.max(0, ci), 0, m);
-      W({ "init/order": L }).catch(quiet);
-    }
-  }
-  return death;
+  if (!I.active || !I.currentId || I.currentId === "p_" + uid) return;
+  const L = initList().map((e) => ({ id: e.id, r: e.roll })),
+    me = L.findIndex((e) => e.id === "p_" + uid);
+  if (me < 0) return;
+  const [m] = L.splice(me, 1);
+  const ci = L.findIndex((e) => e.id === I.currentId);
+  L.splice(Math.max(0, ci), 0, m);
+  W({ "init/order": L }).catch(quiet);
 }
 
 export function pf2Damage(uid, amt, crit) {
@@ -585,5 +588,6 @@ export const pf2e = {
     phrase: genericPhrase,
     turnBanner: (st) =>
       downText(st, { dying: "💀 Your turn: make a recovery check" }),
+    knockedOut: pf2MoveBeforeAttacker,
   },
 };

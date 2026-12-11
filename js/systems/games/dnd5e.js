@@ -1066,8 +1066,7 @@ export const dnd5e = {
     reaction: true,
     rollBonus: true,
   },
-  conds: null, // uses the D&D list defined with the death-save rules
-  conds: [...CONDITIONS, { ...EXHAUSTION, max: 6, deathAt: 6 }],
+  conds: [...CONDITIONS, { ...EXHAUSTION, max: 6, deathAt: 6 }], // the D&D list defined with the death-save rules
   health: {
     damageTypes: "multiply", // "12 fire" against a monster: immune 0, resistant half, vulnerable double
     damageTypeList: [

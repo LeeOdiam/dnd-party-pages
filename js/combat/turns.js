@@ -1,6 +1,7 @@
 /* Moving through turns, starting and ending combat. */
 import { condInfo, condsOf } from "./conditions.js";
 import { captureFightXP, clearFallen, noteFallen } from "./difficulty.js";
+import { clearFightGroups, fightGroups, setFightGroups } from "./enemies.js";
 import { initList } from "./order.js";
 import { entOf } from "./styles/common.js";
 import { rollMode, style } from "./styles/index.js";
@@ -9,7 +10,7 @@ import { toast } from "../core/dom.js";
 import { logEvent } from "../core/log.js";
 import { clearEnemyData } from "../core/schema.js";
 import { R, S, app, entityName, normOrder, prof } from "../core/state.js";
-import { U } from "../core/undo.js";
+import { U, UNDO } from "../core/undo.js";
 import { cleanRoll } from "../core/util.js";
 import { sysConds } from "../systems/index.js";
 
@@ -183,12 +184,18 @@ export const dmEnd = U("End combat", () => {
   const upd = { ["secrets/" + S.code]: null };
   for (const [k, v] of Object.entries(rel))
     upd["rooms/" + S.code + "/" + k] = v;
+  const code = S.code,
+    groups = fightGroups(); // the enemies added for this fight (encounters.js), back if it's undone
   WR(upd)
     .then(() => {
       logEvent("🏁 Combat ended");
       clearFallen();
+      clearFightGroups(code);
     })
     .catch(quiet);
+  const lastU = UNDO[UNDO.length - 1];
+  if (lastU && lastU.label === "End combat" && !lastU.after)
+    lastU.after = () => setFightGroups(groups);
 });
 
 export const dmRemoveEntry = U(
