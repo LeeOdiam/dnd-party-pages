@@ -1,6 +1,6 @@
 /* Your character in a room (remembered per campaign on this device). */
 import { COLORS, EMOJIS } from "../core/constants.js";
-import { W, quiet } from "../core/db.js";
+import { W, WR, quiet } from "../core/db.js";
 import {
   $,
   avatar,
@@ -11,8 +11,8 @@ import {
   toast,
 } from "../core/dom.js";
 import { logEvent } from "../core/log.js";
-import { clearPlayerData } from "../core/schema.js";
-import { R, S, meUid, members, phpOf } from "../core/state.js";
+import { clearPlayerData, privatePath } from "../core/schema.js";
+import { R, S, inRoom, meUid, members, phpOf } from "../core/state.js";
 import {
   cleanName,
   cleanRoll,
@@ -189,7 +189,8 @@ export function saveCharacter(isNew, rawName) {
     ["photos/" + uid]: d.photo || null,
   };
   if (isNew) clearPlayerData(uid, upd, "character");
-  W(upd)
+  // a new character starts without the old one's private numbers (passives), which live outside the room
+  (isNew ? WR({ ...inRoom(upd), [privatePath(S.code, uid)]: null }) : W(upd))
     .then(() => {
       if (isNew) {
         charStore.set({});

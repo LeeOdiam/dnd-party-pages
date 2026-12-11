@@ -9,10 +9,11 @@
      qtype/<uid>            kind of question: 'quick' | 'rules' | 'action'
      rolls/<uid>            initiative roll (or DEX, or tiebreak)
      init                   active, round, currentId, rollcall, order[], enemies/<key>, picking, gm
-                            (an enemy: name, emoji, roll, boss, rel, look 0-4 when enemyLook is on)
+                            (an enemy: name, emoji, roll, boss, rel, look 0-4 when enemyLook is on,
+                            ac once the DM shows it to players)
      php/<uid>              player HP { cur, max, temp }
      death/<uid>            down / dying state (fields depend on the game)
-     stats/<uid>/<name>     other numbers a game tracks (Sanity, Stress, Hunger…)
+     stats/<uid>/<name>     other numbers a game tracks (Sanity, Stress, Hunger…, and AC / Evasion)
      conds/<p_uid|e_key>/<id>     conditions (true, a level, or a custom label)
      ctimers/<p_uid|e_key>/<id>   condition timers { left, anchor, at }
      react/<p_uid|e_key>    reaction used this round
@@ -20,14 +21,19 @@
      legend/<key>           legendary actions { max, left }
      tokens/<uid>           Daggerheart spotlight tokens used
      pools                  fear (Daggerheart)
-     settings               partyHP, tracker, gmPass, enemyLook (players see how hurt enemies look)
+     settings               partyHP, tracker, gmPass, enemyLook (players see how hurt enemies look),
+                            enemyAC (players see every enemy's AC)
      log/<id>               public combat log { t, m }
    secrets/<code>/          DM-only: enemies/<key> (hidden enemies; a hidden enemy's legendary actions
                             wait in its record as `legend` until it's revealed), hp/<key> (enemy HP),
+                            ac/<key> (its AC; Daggerheart: Difficulty),
                             masks/<key> (the real name and picture of an enemy players see as "Unknown"),
                             refs/<key> (which monster from the list it is, e.g. "dnd5e:2024/skeleton"),
                             abil/<key>/<i> (uses spent of its limited abilities: Recharge, 3/Day),
                             notes/<id> (the DM's round reminders { round, text, done })
+   private/<code>/<uid>/<id>  a player's own numbers only they and the DM can read (D&D passives:
+                            perception, insight, investigation). Outside rooms/, because everyone in a room
+                            can read all of it; cleared and moved with the player's other data (privatePath)
    userRooms/<uid>/<code>   the rooms in someone's "My rooms" list
    admins, hosts, invites   accounts (see SETUP.md)
 
@@ -95,6 +101,10 @@ export function movePlayerData(from, to, room, upd) {
   return upd;
 }
 
+// A player's private data (outside the room: see above), and the whole room's, as root paths.
+export const privateRoot = (code) => "private/" + code;
+export const privatePath = (code, uid) => privateRoot(code) + "/" + uid;
+
 // Everything stored about one enemy, as root paths (some live in the DM-only secrets).
 export function clearEnemyData(code, key, room, secrets, upd) {
   const id = "e_" + key;
@@ -103,7 +113,7 @@ export function clearEnemyData(code, key, room, secrets, upd) {
       upd["rooms/" + code + "/" + node + "/" + id] = null;
   if ((room.legend || {})[key] != null)
     upd["rooms/" + code + "/legend/" + key] = null;
-  for (const node of ["hp", "masks", "refs", "abil"])
+  for (const node of ["hp", "ac", "masks", "refs", "abil"])
     if (((secrets || {})[node] || {})[key] != null)
       upd["secrets/" + code + "/" + node + "/" + key] = null;
   return upd;

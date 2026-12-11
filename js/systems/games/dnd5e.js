@@ -7,6 +7,8 @@ import {
   condsOf,
   toggleReaction,
 } from "../../combat/conditions.js";
+import { defenseRow } from "../../combat/defense.js";
+import { passivesRow } from "../../combat/passives.js";
 import { W, quiet } from "../../core/db.js";
 import { closeSheet, confirmTap, h, openSheet, toast } from "../../core/dom.js";
 import { R, S, deathOf, isDM, meUid, phpOf, prof } from "../../core/state.js";
@@ -592,6 +594,11 @@ export function dndPanel(uid) {
     ),
   );
   wrap.append(hpLine);
+  // AC, and the passives only this player and the DM see
+  const ac = defenseRow(uid),
+    pv = passivesRow(uid);
+  if (ac) wrap.append(ac);
+  if (pv) wrap.append(pv);
 
   if (st === "dead") {
     wrap.append(
@@ -1059,6 +1066,17 @@ export const dnd5e = {
   turn: "initiative",
   hpName: "HP",
   initLabel: "Initiative",
+  defense: {
+    key: "ac",
+    label: "AC",
+    enemyLabel: "AC",
+    fromMonster: (m) => m.stats && m.stats.ac,
+  },
+  passives: [
+    { id: "perception", name: "Perception", icon: "👁" },
+    { id: "insight", name: "Insight", icon: "💭" },
+    { id: "investigation", name: "Investigation", icon: "🔎" },
+  ],
   features: {
     concentration: true,
     legendary: true,

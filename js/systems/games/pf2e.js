@@ -392,6 +392,12 @@ export const pf2e = {
   turn: "initiative",
   hpName: "HP",
   initLabel: "Initiative",
+  defense: {
+    key: "ac",
+    label: "AC",
+    enemyLabel: "AC",
+    fromMonster: (m) => m.stats && m.stats.ac,
+  },
   features: { reaction: true, rollBonus: true },
   conds: [
     C(

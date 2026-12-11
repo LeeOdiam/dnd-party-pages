@@ -151,6 +151,9 @@
               },
               "look": {
                 ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4"
+              },
+              "ac": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99"
               }
             }
           },
@@ -312,6 +315,9 @@
           "enemyLook": {
             ".validate": "newData.isBoolean()"
           },
+          "enemyAC": {
+            ".validate": "newData.isBoolean()"
+          },
           "$other": {
             ".validate": "false"
           }
@@ -471,6 +477,25 @@
             "severe": {
               ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999"
             }
+          }
+        },
+        "ac": {
+          "$id": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99"
+          }
+        }
+      }
+    },
+    "private": {
+      "$code": {
+        ".read": "auth != null && (root.child('rooms').child($code).child('meta').child('dm').val() === auth.uid && root.child('rooms').child($code).child('members').child(auth.uid).child('status').val() === 'in')",
+        ".write": "auth != null && root.child('rooms').child($code).child('meta').child('owner').val() === auth.uid",
+        ".validate": "$code.matches(/^[0-9]{6}$/)",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && ((auth.uid === $uid && (!newData.exists() || root.child('rooms').child($code).child('members').child($uid).child('status').val() === 'in')) || (root.child('rooms').child($code).child('meta').child('dm').val() === auth.uid && root.child('rooms').child($code).child('members').child(auth.uid).child('status').val() === 'in'))",
+          "$k": {
+            ".validate": "$k.matches(/^[a-z]{1,20}$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 99"
           }
         }
       }

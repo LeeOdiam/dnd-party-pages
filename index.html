@@ -545,6 +545,14 @@
             autocomplete="off"
             placeholder="HP (e.g. 15 or 2d6+3), optional"
           />
+          <input
+            id="eAC"
+            class="hide"
+            type="number"
+            inputmode="numeric"
+            placeholder="AC"
+            style="flex: 0 0 80px"
+          />
         </div>
         <label class="check"
           ><input type="checkbox" id="eHidden" /> 🫥 Hidden: keep them secret
@@ -579,6 +587,8 @@
           <button id="dLair">🏰 Add lair action</button>
           <button id="dNotes">⏰ Reminders</button>
           <button id="dLook">🩸 Enemy health</button>
+          <button class="hide" id="dAC">🛡 Enemy AC</button>
+          <button class="hide" id="dPassive">👁 Passive check</button>
         </div>
       </div>
 

@@ -7,6 +7,13 @@
      initDie,                  (optional) die for rolled initiative, default 20
      hpName,                   'HP' or 'Health'
      features: { … },          concentration, legendary, lair, reaction, rollBonus
+     defense: {                (optional) the number attacks have to beat, shown beside initiative (combat/defense.js)
+       key, label              the player's stat (stats/<uid>/<key>) and its name: 'ac', 'AC' / 'evasion', 'Evasion'
+       enemyLabel              an enemy's: 'AC' / 'Difficulty'
+       fromMonster(m)          its value for a monster from the list
+     }
+     passives: [ … ]           (optional) passive scores players enter and the DM checks quietly (combat/passives.js):
+                               { id: 'perception', name: 'Perception', icon }
      encounter: {              (optional) how hard a fight is, for the DM, from monsters in the list
        level                   whether it needs the party's level (the DM sets it)
        rate(foes, party)       { label, tone: easy|ok|hard|deadly, detail }; foes: monster list entries,

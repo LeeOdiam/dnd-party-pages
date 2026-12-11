@@ -1,12 +1,18 @@
 /* Owner/DM actions on the room and its members. */
 import { clearFightGroups } from "../combat/enemies.js";
 import { B } from "../core/backend.js";
-import { W, quiet } from "../core/db.js";
+import { W, WR, quiet } from "../core/db.js";
 import { $$, confirmTap, errText, toast } from "../core/dom.js";
-import { clearPlayerData, movePlayerData } from "../core/schema.js";
+import {
+  clearPlayerData,
+  movePlayerData,
+  privatePath,
+  privateRoot,
+} from "../core/schema.js";
 import {
   R,
   S,
+  inRoom,
   isDM,
   isOwner,
   meUid,
@@ -29,6 +35,7 @@ export async function closeRoom() {
     await B.update("", {
       ["rooms/" + code]: null,
       ["secrets/" + code]: null,
+      [privateRoot(code)]: null,
       ["userRooms/" + uid + "/" + code]: null,
     });
   } catch (e) {
@@ -63,11 +70,13 @@ export function kick(uid) {
   // removing the DM: no one is DM until the owner picks someone
   // (the rules only give DM rights to a DM who is still in the room)
   if (isOwner() && S.meta && S.meta.dm === uid) upd["meta/dm"] = null;
-  W(upd);
+  // with their private numbers (passives), which live outside the room
+  WR({ ...inRoom(upd), [privatePath(S.code, uid)]: null });
 }
 
 export function approve(uid, replaceUid) {
-  const upd = { ["members/" + uid + "/status"]: "in" };
+  const upd = { ["members/" + uid + "/status"]: "in" },
+    outside = {};
   if (replaceUid) {
     const old = members()[replaceUid],
       I = R().init || {};
@@ -87,9 +96,13 @@ export function approve(uid, replaceUid) {
           );
       }
       if (isOwner() && S.meta.dm === replaceUid) upd["meta/dm"] = uid;
+      // private numbers (passives) move too when this phone can read them (the DM's); else they're re-entered
+      const priv = (S.priv || {})[replaceUid];
+      if (isDM() && priv) outside[privatePath(S.code, uid)] = priv;
+      outside[privatePath(S.code, replaceUid)] = null;
     }
   }
-  W(upd);
+  WR({ ...inRoom(upd), ...outside });
 }
 
 export function deny(uid) {

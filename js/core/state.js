@@ -38,6 +38,9 @@ export const S = {
   sheet: null,
   saving: false,
   secretUnsub: null,
+  priv: null, // private/<code>: everyone's for the DM, else { <my uid>: mine } (D&D passives)
+  privPath: null,
+  privUnsub: null,
   knownEnemies: null,
   newTimer: null,
   wasMyTurn: false,
@@ -46,6 +49,12 @@ export const S = {
 };
 
 export const base = () => "rooms/" + S.code;
+
+// room paths ("members/x") as paths from the root, for one WR() that also writes outside the room
+export const inRoom = (upd) =>
+  Object.fromEntries(
+    Object.entries(upd).map(([k, v]) => [base() + "/" + k, v]),
+  );
 
 export const R = () => S.room || {};
 

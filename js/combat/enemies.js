@@ -1,5 +1,6 @@
 /* Adding, revealing and naming enemies. Their HP (and how hurt they look to players): enemy-hp.js. */
 import { pickedExtras, resetLookup, saveRef, setupLookup } from "./bestiary.js";
+import { acForRecord, cleanAC, defBadge, defense, enemyAC } from "./defense.js";
 import { addHP, enemyLookOn, lookTier } from "./enemy-hp.js";
 import { style } from "./styles/index.js";
 import { ENEMY_EMOJIS } from "../core/constants.js";
@@ -82,6 +83,7 @@ export function renderHidden() {
           addHP(h("div"), n, e.key, v.name);
           return n;
         })(),
+        defBadge({ kind: "enemy", key: e.key }, true),
         h("div", { class: "roll" }, String(e.roll)),
         h(
           "button",
@@ -161,6 +163,8 @@ export function addGroup(g, upd, hidden) {
     : "rooms/" + S.code + "/init/enemies/";
   // games whose turn order isn't rolled (Vampire's Dex + Wits tie-break…) add no die: the number is the bonus
   const noDie = !style().usesRolls;
+  // AC only in games that have it, and not from a saved encounter's monster from another game's list
+  const ac = defense() && thrGame(g) ? cleanAC(g.ac) : null;
   const rolled = [],
     hps = [];
   for (let i = 1; i <= count; i++) {
@@ -196,6 +200,11 @@ export function addGroup(g, upd, hidden) {
       };
     if (g.boss) upd[where + key].boss = true;
     if (g.rel) upd[where + key].rel = g.rel;
+    // AC (Daggerheart: Difficulty): DM-only, and on the record players see while the DM shows every enemy's
+    if (ac != null) {
+      upd["secrets/" + S.code + "/ac/" + key] = ac;
+      if (!isHidden && acForRecord(ac) != null) upd[where + key].ac = ac;
+    }
     const hp = hpRoll();
     if (hp !== null) {
       const o = { cur: hp, max: hp };
@@ -230,6 +239,8 @@ export function reveal(list) {
     const tier = lookTier((S.hp || {})[e.key]);
     if (enemyLookOn() && tier != null)
       upd["rooms/" + S.code + "/init/enemies/" + e.key].look = tier;
+    const ac = acForRecord(enemyAC(e.key));
+    if (ac != null) upd["rooms/" + S.code + "/init/enemies/" + e.key].ac = ac;
     if (e.legend && feature("legendary"))
       upd["rooms/" + S.code + "/legend/" + e.key] = {
         max: e.legend,
@@ -335,6 +346,14 @@ export function wireAddEnemy() {
       toast("HP should be a number like 15 or dice like 2d6+3.");
       return;
     }
+    const acIn = $("#eAC").value.trim();
+    if (defense() && acIn) {
+      g.ac = cleanAC(acIn);
+      if (g.ac == null)
+        return toast(
+          defense().enemyLabel + " should be a number from 0 to 99.",
+        );
+    }
     const upd = {},
       r = addGroup(g, upd);
     g.gid = randKey(); // so undoing the add can find it again in the saved list
@@ -347,6 +366,7 @@ export function wireAddEnemy() {
         (r.hps.length ? " · HP " + r.hps.join(", ") : ""),
     );
     $("#eHP").value = "";
+    $("#eAC").value = "";
     $("#eName").value = "";
     $("#eRoll").value = "";
     $("#eCount").value = 1;

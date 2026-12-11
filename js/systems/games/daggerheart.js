@@ -389,6 +389,13 @@ export const daggerheart = {
   turn: "spotlight",
   hpName: "HP",
   initLabel: "Spotlight",
+  // players' Evasion; an adversary's Difficulty
+  defense: {
+    key: "evasion",
+    label: "Evasion",
+    enemyLabel: "Difficulty",
+    fromMonster: (m) => m.stats && m.stats.difficulty,
+  },
   features: {},
   conds: [
     C(

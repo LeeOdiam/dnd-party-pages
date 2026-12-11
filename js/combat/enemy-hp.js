@@ -3,6 +3,7 @@
    and how hurt it looks to players when the DM shares that. */
 import { monsterOfKey } from "./bestiary.js";
 import { concentrationAfterDamage } from "./conditions.js";
+import { enemyACPanel } from "./defense.js";
 import { WR, quiet } from "../core/db.js";
 import { $, closeSheet, h, openSheet, toast } from "../core/dom.js";
 import { logEvent } from "../core/log.js";
@@ -253,6 +254,9 @@ export function hpSheet(key, name) {
         ),
       ),
     );
+  // its AC (Daggerheart: Difficulty), and whether players see it
+  const acp = enemyACPanel(key);
+  if (acp) wrap.append(acp);
   // or type it, the old way: also the game's own commands
   const cmd = h("input", {
     class: "hpcmd",

@@ -1,6 +1,7 @@
 /* The turn order list shown on both screens. */
 import { abilityChips } from "../combat/abilities.js";
 import { canEditConds, condChips } from "../combat/conditions.js";
+import { defBadge } from "../combat/defense.js";
 import { unknownTag } from "../combat/enemies.js";
 import { LOOKS, addHP, enemyLookOn } from "../combat/enemy-hp.js";
 import { formButton, openForms } from "../combat/forms.js";
@@ -134,13 +135,17 @@ export function renderInitList(container, opts) {
         { class: "iconbtn", title: "Remove", onclick: () => dmRemoveEntry(e) },
         "✕",
       );
+    // AC beside the initiative number: players' for everyone, enemies' for the DM (and players once shown)
+    const ac = defBadge(e, !!opts.dm);
     if (!st.usesRolls) {
+      if (ac) row.append(ac);
       if (ctl && ctl.control) row.append(ctl.control);
       if (opts.dm) row.append(removeBtn());
     } else if (opts.dm) {
       if (ctl && ctl.control) row.append(ctl.control);
       row.append(
         ...[
+          ac,
           h(
             "button",
             { class: "roll", title: "Edit roll", onclick: () => dmEditRoll(e) },
@@ -173,6 +178,7 @@ export function renderInitList(container, opts) {
       );
     } else {
       if (ctl && ctl.control) nameEl.append(ctl.control);
+      if (ac) row.append(ac);
       if (!enemy) row.append(h("div", { class: "roll" }, String(e.roll)));
     }
     container.append(row);

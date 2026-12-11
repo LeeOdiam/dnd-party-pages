@@ -1,10 +1,20 @@
 /* Creating, entering, watching and leaving a room. */
+import { passiveList } from "../combat/passives.js";
 import { B, ensureAuth } from "../core/backend.js";
 import { quiet } from "../core/db.js";
 import { $, $$, closeSheet, confirmTap, joinLink, toast } from "../core/dom.js";
 import { logEvent } from "../core/log.js";
-import { clearPlayerData } from "../core/schema.js";
-import { S, app, base, isDM, isOwner, meUid, prof } from "../core/state.js";
+import { clearPlayerData, privatePath, privateRoot } from "../core/schema.js";
+import {
+  S,
+  app,
+  base,
+  inRoom,
+  isDM,
+  isOwner,
+  meUid,
+  prof,
+} from "../core/state.js";
 import { safeColor, store } from "../core/util.js";
 import { getRole } from "./accounts.js";
 import { showHome } from "../screens/home.js";
@@ -106,6 +116,7 @@ export function startWatching() {
         if (v) S.seenMeta = true;
         maybeWatchRoom();
         maybeWatchSecrets();
+        maybeWatchPrivate();
         route();
       },
       (e) => console.warn("meta", e),
@@ -121,6 +132,7 @@ export function startWatching() {
         }
         S.member = v;
         maybeWatchRoom();
+        maybeWatchPrivate();
         route();
       },
       (e) => console.warn("member", e),
@@ -192,6 +204,49 @@ export function maybeWatchSecrets() {
   }
 }
 
+/* Private numbers (D&D passives, private/<code>): the DM watches everyone's, a player in the room only their own.
+   Only in games that have them. Re-checked whenever the room, your place in it or the DM changes. */
+export function maybeWatchPrivate() {
+  const uid = meUid(),
+    dm = isDM(),
+    want =
+      !S.code || !S.meta || !passiveList()
+        ? null
+        : dm
+          ? privateRoot(S.code)
+          : S.member && S.member.status === "in"
+            ? privatePath(S.code, uid)
+            : null;
+  if (want === S.privPath) return;
+  stopWatchingPrivate();
+  if (!want) return;
+  S.privPath = want;
+  S.privUnsub = B.watch(
+    want,
+    (v) => {
+      S.priv = dm ? v || {} : { [uid]: v || {} };
+      route();
+    },
+    () => {
+      // no longer allowed (e.g. no longer the DM): look again at the next change
+      S.privUnsub = null;
+      S.privPath = null;
+      S.priv = null;
+    },
+  );
+}
+
+function stopWatchingPrivate() {
+  if (S.privUnsub) {
+    try {
+      S.privUnsub();
+    } catch {}
+  }
+  S.privUnsub = null;
+  S.privPath = null;
+  S.priv = null;
+}
+
 export function stopWatching() {
   S.unsubs.forEach((u) => {
     try {
@@ -199,6 +254,7 @@ export function stopWatching() {
     } catch {}
   });
   S.unsubs = [];
+  stopWatchingPrivate();
   if (S.secretUnsub) {
     try {
       S.secretUnsub();
@@ -234,7 +290,6 @@ export function leaveRoom(msg) {
 
 export async function leaveVoluntarily() {
   const uid = meUid(),
-    b = base(),
     status = S.member && S.member.status;
   const wasOwner = isOwner(),
     wasDM = isDM(),
@@ -253,7 +308,8 @@ export async function leaveVoluntarily() {
   };
   if (status === "in") clearPlayerData(uid, upd);
   try {
-    await B.update(b, upd);
+    // with your private numbers (passives), which live outside the room
+    await B.update("", { ...inRoom(upd), [privatePath(code, uid)]: null });
   } catch {}
   leaveRoom(
     "You left " +

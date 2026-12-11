@@ -30,6 +30,7 @@ export function initList() {
           boss: !!e.boss,
           rel: e.rel || 0,
           look: e.look,
+          ac: e.ac, // shown to players (combat/defense.js)
         };
     return st.order(entries);
   }
@@ -54,6 +55,7 @@ export function initList() {
       base: e.roll,
       lair: !!e.lair,
       look: e.look,
+      ac: e.ac, // shown to players (combat/defense.js)
     };
   const list = [],
     placed = new Set();

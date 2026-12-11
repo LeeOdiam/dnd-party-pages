@@ -10,6 +10,7 @@ import {
   saveRef,
   searchBestiary,
 } from "./bestiary.js";
+import { enemyACOn, monsterAC, shownAC } from "./defense.js";
 import { enemyNames, rollHP } from "./enemies.js";
 import { lookUpd } from "./enemy-hp.js";
 import { style } from "./styles/index.js";
@@ -263,6 +264,13 @@ export const changeForm = U("Change form", (key, to, mode) => {
   if (f.emoji) upd[base + "/emoji"] = f.emoji;
   if ((style().enemyForm || {}).rel)
     upd[recordPath(key) + "/rel"] = f.rel >= 2 ? Math.min(9, f.rel) : null;
+  // its AC follows the form; players see the new one if they could see the old one (or every enemy's)
+  const ac = monsterAC(to);
+  if (ac != null) {
+    upd["secrets/" + S.code + "/ac/" + key] = ac;
+    if (!isHidden(key) && (shownAC(key) != null || enemyACOn()))
+      upd["rooms/" + S.code + "/init/enemies/" + key + "/ac"] = ac;
+  }
   const hp = (S.hp || {})[key];
   let note = "";
   if (mode === "new" || !hp) {

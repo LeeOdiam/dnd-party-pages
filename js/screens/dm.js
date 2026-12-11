@@ -6,11 +6,18 @@ import {
   myMonstersSheet,
 } from "../combat/bestiary.js";
 import { condChips } from "../combat/conditions.js";
+import {
+  defBadge,
+  defense,
+  enemyACOn,
+  toggleEnemyAC,
+} from "../combat/defense.js";
 import { renderDifficulty, renderXPBanner } from "../combat/difficulty.js";
 import { encounterSheet } from "../combat/encounters.js";
 import { addLair, renderHidden } from "../combat/enemies.js";
 import { enemyLookOn, toggleEnemyLook } from "../combat/enemy-hp.js";
 import { initList } from "../combat/order.js";
+import { openPassiveCheck, passiveList } from "../combat/passives.js";
 import {
   remindersOn,
   remindersSheet,
@@ -85,6 +92,9 @@ export function renderDM() {
   if (ef.bonus) $("#eBonus").placeholder = ef.bonus;
   $("#eRoll").classList.toggle("hide", !ef.roll);
   if (ef.roll) $("#eRoll").placeholder = ef.roll;
+  const def = defense();
+  $("#eAC").classList.toggle("hide", !def);
+  if (def) $("#eAC").placeholder = def.enemyLabel;
   if (!S.eHintDefault) S.eHintDefault = $("#eHint").innerHTML;
   $("#eHint").innerHTML = (st.enemyHint && st.enemyHint()) || S.eHintDefault;
   renderInitList($("#dInit"), { dm: true });
@@ -122,6 +132,7 @@ export function renderDM() {
       p.name,
       S.meta.owner === u ? h("span", { class: "tag" }, "owner") : null,
       lifeSummary(u, true),
+      defBadge({ kind: "player", uid: u }, true),
       typeof rolls[u] === "number"
         ? h("span", { class: "life" }, "🎲 Rolled " + rolls[u])
         : I.rollcall
@@ -183,6 +194,21 @@ export function renderDM() {
   $("#dLook").title = enemyLookOn()
     ? "Players see how hurt enemies look (Unhurt, Bloodied…), never their HP. Tap to hide."
     : "Tap to let players see how hurt enemies look (Unhurt, Bloodied…), never their HP.";
+  // every enemy's AC for players (one enemy at a time: its HP sheet)
+  $("#dAC").classList.toggle("hide", !def);
+  if (def) {
+    $("#dAC").textContent = enemyACOn()
+      ? "🛡 Players see enemy " + def.enemyLabel
+      : "🛡 Enemy " + def.enemyLabel + " hidden";
+    $("#dAC").title = enemyACOn()
+      ? "Players see every enemy's " +
+        def.enemyLabel +
+        ", including new ones. Tap to hide them all."
+      : "Tap to show players every enemy's " +
+        def.enemyLabel +
+        ". To show just one, use its HP sheet.";
+  }
+  $("#dPassive").classList.toggle("hide", !passiveList());
   const ph = !!(R().settings || {}).partyHP;
   $("#dPartyHP").textContent = ph ? "❤️ Party sees HP" : "❤️ HP hidden";
   $("#dPartyHP").title = ph
@@ -236,6 +262,8 @@ export function wireDM() {
   $("#dMine").onclick = () => openSheet("⭐ My monsters", myMonstersSheet);
   $("#dNotes").onclick = () => openSheet("⏰ Round reminders", remindersSheet);
   $("#dLook").onclick = () => toggleEnemyLook();
+  $("#dAC").onclick = () => toggleEnemyAC();
+  $("#dPassive").onclick = openPassiveCheck;
 
   $("#dLair").onclick = addLair;
 

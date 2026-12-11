@@ -4,58 +4,60 @@
 import * as m0 from "./combat/abilities.js";
 import * as m1 from "./combat/bestiary.js";
 import * as m2 from "./combat/conditions.js";
-import * as m3 from "./combat/difficulty.js";
-import * as m4 from "./combat/encounters.js";
-import * as m5 from "./combat/enemies.js";
-import * as m6 from "./combat/enemy-hp.js";
-import * as m7 from "./combat/forms.js";
-import * as m8 from "./combat/order.js";
-import * as m9 from "./combat/reminders.js";
-import * as m10 from "./combat/styles/common.js";
-import * as m11 from "./combat/styles/declare.js";
-import * as m12 from "./combat/styles/fastslow.js";
-import * as m13 from "./combat/styles/index.js";
-import * as m14 from "./combat/styles/initiative.js";
-import * as m15 from "./combat/styles/spotlight.js";
-import * as m16 from "./combat/styles/stat.js";
-import * as m17 from "./combat/turns.js";
-import * as m18 from "./core/backend.js";
-import * as m19 from "./core/constants.js";
-import * as m20 from "./core/db.js";
-import * as m21 from "./core/dom.js";
-import * as m22 from "./core/fuzzy.js";
-import * as m23 from "./core/log.js";
-import * as m24 from "./core/schema.js";
-import * as m25 from "./core/state.js";
-import * as m26 from "./core/undo.js";
-import * as m27 from "./core/util.js";
-import * as m28 from "./rooms/accounts.js";
-import * as m29 from "./rooms/admin.js";
-import * as m30 from "./rooms/character.js";
-import * as m31 from "./rooms/room.js";
-import * as m32 from "./screens/dm.js";
-import * as m33 from "./screens/home.js";
-import * as m34 from "./screens/lobby.js";
-import * as m35 from "./screens/now-bar.js";
-import * as m36 from "./screens/owner.js";
-import * as m37 from "./screens/player.js";
-import * as m38 from "./screens/profile.js";
-import * as m39 from "./screens/queue.js";
-import * as m40 from "./screens/router.js";
-import * as m41 from "./screens/turn-list.js";
-import * as m42 from "./screens/turn-view.js";
-import * as m43 from "./systems/games/coc7.js";
-import * as m44 from "./systems/games/cosmere.js";
-import * as m45 from "./systems/games/cpred.js";
-import * as m46 from "./systems/games/daggerheart.js";
-import * as m47 from "./systems/games/dnd5e.js";
-import * as m48 from "./systems/games/pf2e.js";
-import * as m49 from "./systems/games/vtm5.js";
-import * as m50 from "./systems/hp.js";
-import * as m51 from "./systems/index.js";
-import * as m52 from "./systems/life.js";
-import * as m53 from "./systems/stats.js";
-import * as m54 from "./systems/widgets.js";
+import * as m3 from "./combat/defense.js";
+import * as m4 from "./combat/difficulty.js";
+import * as m5 from "./combat/encounters.js";
+import * as m6 from "./combat/enemies.js";
+import * as m7 from "./combat/enemy-hp.js";
+import * as m8 from "./combat/forms.js";
+import * as m9 from "./combat/order.js";
+import * as m10 from "./combat/passives.js";
+import * as m11 from "./combat/reminders.js";
+import * as m12 from "./combat/styles/common.js";
+import * as m13 from "./combat/styles/declare.js";
+import * as m14 from "./combat/styles/fastslow.js";
+import * as m15 from "./combat/styles/index.js";
+import * as m16 from "./combat/styles/initiative.js";
+import * as m17 from "./combat/styles/spotlight.js";
+import * as m18 from "./combat/styles/stat.js";
+import * as m19 from "./combat/turns.js";
+import * as m20 from "./core/backend.js";
+import * as m21 from "./core/constants.js";
+import * as m22 from "./core/db.js";
+import * as m23 from "./core/dom.js";
+import * as m24 from "./core/fuzzy.js";
+import * as m25 from "./core/log.js";
+import * as m26 from "./core/schema.js";
+import * as m27 from "./core/state.js";
+import * as m28 from "./core/undo.js";
+import * as m29 from "./core/util.js";
+import * as m30 from "./rooms/accounts.js";
+import * as m31 from "./rooms/admin.js";
+import * as m32 from "./rooms/character.js";
+import * as m33 from "./rooms/room.js";
+import * as m34 from "./screens/dm.js";
+import * as m35 from "./screens/home.js";
+import * as m36 from "./screens/lobby.js";
+import * as m37 from "./screens/now-bar.js";
+import * as m38 from "./screens/owner.js";
+import * as m39 from "./screens/player.js";
+import * as m40 from "./screens/profile.js";
+import * as m41 from "./screens/queue.js";
+import * as m42 from "./screens/router.js";
+import * as m43 from "./screens/turn-list.js";
+import * as m44 from "./screens/turn-view.js";
+import * as m45 from "./systems/games/coc7.js";
+import * as m46 from "./systems/games/cosmere.js";
+import * as m47 from "./systems/games/cpred.js";
+import * as m48 from "./systems/games/daggerheart.js";
+import * as m49 from "./systems/games/dnd5e.js";
+import * as m50 from "./systems/games/pf2e.js";
+import * as m51 from "./systems/games/vtm5.js";
+import * as m52 from "./systems/hp.js";
+import * as m53 from "./systems/index.js";
+import * as m54 from "./systems/life.js";
+import * as m55 from "./systems/stats.js";
+import * as m56 from "./systems/widgets.js";
 
 export function exposeForTests() {
   if (!window.PQ_BACKEND_FACTORY) return;
@@ -115,12 +117,14 @@ export function exposeForTests() {
     m52,
     m53,
     m54,
+    m55,
+    m56,
   ];
   const define = (k, get) => {
     if (!(k in window))
       Object.defineProperty(window, k, { get, configurable: true });
   };
   for (const M of all) for (const k of Object.keys(M)) define(k, () => M[k]);
-  const app = m25.app;
+  const app = m27.app;
   for (const k of Object.keys(app)) define(k, () => app[k]);
 }

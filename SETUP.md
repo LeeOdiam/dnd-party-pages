@@ -99,6 +99,9 @@ protect your data. To also stop the settings working from any other website:
 - **✎ Edit** changes your character's name or picture. **🆕 New** (or the button that appears when your
   character dies) creates a fresh character in that campaign.
 - **Init bonus** + **🎲 Roll for me** rolls initiative for you. The bonus is remembered per campaign.
+- **AC** (Daggerheart: **Evasion**): set it in My character. Everyone at the table sees it as 🛡 beside your
+  initiative. The DM can change it too (a Shield spell, new armour).
+- **Passive scores** (D&D): your passive Perception, Insight and Investigation. Only you and the DM can see them.
 
 ### Players at the table
 - **✋ I have a question** asks what kind: just raise your hand, quick question, rules question, or "I want to do something".
@@ -126,6 +129,13 @@ protect your data. To also stop the settings working from any other website:
 - **Concentration:** when a concentrating creature takes damage, the app asks for a Constitution save
   (DC 10 or half the damage). Dropping to 0 HP ends it.
 - **❤️ HP hidden / Party sees HP:** choose whether players can see each other's HP.
+- **🛡 AC** (D&D, Pathfinder; Daggerheart: Difficulty): picking a monster from the list fills in its AC, or type it
+  in the AC box. You always see it beside its initiative. Players see it once you show it: one enemy at a time
+  (**👁 Show players** in its HP sheet), or every enemy at once with **🛡 Enemy AC**, which also covers enemies
+  you add or reveal while it's on.
+- **👁 Passive check** (D&D): pick Perception, Insight or Investigation and type the DC, and it lists who notices.
+  Tap **±0** on a player for advantage (+5) or disadvantage (−5). It only happens on your phone: nothing is
+  saved or logged, so nobody is tipped off.
 - **📜 Combat log:** rounds, knock-outs, death saves, conditions and more. It never mentions hidden enemies
   or enemy HP.
 

@@ -38,6 +38,8 @@ js/
     difficulty.js       how hard the fight is; XP when it ends
     reminders.js        the DM's round reminders
     conditions.js       conditions, timers, concentration, reactions, legendary actions
+    defense.js          AC (Daggerheart: Evasion / Difficulty) beside initiative; showing enemies' to players
+    passives.js         D&D passive scores (private to the player and the DM) and the DM's quiet check
   systems/
     games/              one file per game (see "Games" below)
     index.js            the list of games and the profile format
@@ -131,6 +133,14 @@ the log) keeps the public name. "Reveal what it is" puts the real name back.
   on each enemy's public record whenever its HP changes; the HP itself stays DM-only.
 - *Round reminders:* `secrets/<code>/notes`, shown at the top of the DM's turn list when their round starts.
 - *My monsters:* the DM's own, kept on the device (`pq.myMonsters.<game>`), first in the lookup.
+- *AC:* the game's profile has `defense` (D&D and Pathfinder: AC; Daggerheart: Evasion for players, Difficulty
+  for adversaries). Players' is in `stats/<uid>`; an enemy's in the DM-only `secrets/<code>/ac/<key>`, filled from
+  the list entry (`defense.fromMonster`). Showing it to players copies it onto the enemy's public record (`ac`):
+  per enemy from its HP sheet, or every enemy while `settings/enemyAC` is on. See `combat/defense.js`.
+- *Passive checks (D&D):* the profile's `passives`. Players' scores live in `private/<code>/<uid>`, outside
+  `rooms/` because everyone in a room can read all of it; only that player and the DM can read them. The DM's
+  check runs on the DM's phone alone: it writes nothing. A player's private data is cleared and moved with the rest
+  of their data (`privatePath` in `core/schema.js`), so writes that clear a player use `WR` with `inRoom()`.
 
 The lists aren't cached when the app installs (only the DM needs them): a phone saves a list the first
 time it's used, so it then works offline.

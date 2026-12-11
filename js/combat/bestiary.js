@@ -2,6 +2,7 @@
    game's list (bestiary/<game>.json, built by tools/bestiary/build.js) and fill in the form from the
    one picked: name, picture, initiative bonus (or DEX), HP dice, and the game's extras (Daggerheart
    thresholds and Relentless, Cosmere bosses). */
+import { cleanAC, defense, monsterAC } from "./defense.js";
 import { rollHP } from "./enemies.js";
 import { style } from "./styles/index.js";
 import { B } from "../core/backend.js";
@@ -153,6 +154,8 @@ export function saveFormAsMonster() {
   if (ef.boss && $("#eBoss").checked) fill.boss = true;
   const x = pickedExtras();
   if (x.thr) fill.thr = x.thr;
+  const ac = cleanAC($("#eAC").value);
+  if (defense() && ac != null) fill.ac = ac;
   const game = lookupGame(),
     list = myMonsters(game).filter((e) => e.name !== name);
   const bits = ["⭐ My monster"];
@@ -448,6 +451,8 @@ export function pick(data, e) {
   if (ef.bonus && f.bonus != null) set("#eBonus", f.bonus);
   if (ef.roll && f.roll != null) set("#eRoll", f.roll);
   if (ef.rel && f.rel) set("#eRel", f.rel);
+  const ac = monsterAC(e); // AC (Daggerheart: Difficulty), in games that have it
+  if (ac != null) set("#eAC", ac);
   if (ef.boss) {
     $("#eBoss").checked = !!f.boss;
     filled["#eBoss"] = true;
