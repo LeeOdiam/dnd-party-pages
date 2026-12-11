@@ -133,7 +133,7 @@ protect your data. To also stop the settings working from any other website:
   in the AC box. You always see it beside its initiative. Players see it once you show it: one enemy at a time
   (**👁 Show players** in its HP sheet), or every enemy at once with **🛡 Enemy AC**, which also covers enemies
   you add or reveal while it's on.
-- **👁 Passive check** (D&D): pick Perception, Insight or Investigation and type the DC, and it lists who notices.
+- **👁 Passive check** (D&D, at the top of the Initiative card, in or out of combat): pick Perception, Insight or Investigation and type the DC, and it lists who notices.
   Tap **±0** on a player for advantage (+5) or disadvantage (−5). It only happens on your phone: nothing is
   saved or logged, so nobody is tipped off.
 - **📜 Combat log:** rounds, knock-outs, death saves, conditions and more. It never mentions hidden enemies
