@@ -34,30 +34,32 @@ import * as m29 from "./core/util.js";
 import * as m30 from "./rooms/accounts.js";
 import * as m31 from "./rooms/admin.js";
 import * as m32 from "./rooms/character.js";
-import * as m33 from "./rooms/room.js";
-import * as m34 from "./screens/dm.js";
-import * as m35 from "./screens/home.js";
-import * as m36 from "./screens/lobby.js";
-import * as m37 from "./screens/now-bar.js";
-import * as m38 from "./screens/owner.js";
-import * as m39 from "./screens/player.js";
-import * as m40 from "./screens/profile.js";
-import * as m41 from "./screens/queue.js";
-import * as m42 from "./screens/router.js";
-import * as m43 from "./screens/turn-list.js";
-import * as m44 from "./screens/turn-view.js";
-import * as m45 from "./systems/games/coc7.js";
-import * as m46 from "./systems/games/cosmere.js";
-import * as m47 from "./systems/games/cpred.js";
-import * as m48 from "./systems/games/daggerheart.js";
-import * as m49 from "./systems/games/dnd5e.js";
-import * as m50 from "./systems/games/pf2e.js";
-import * as m51 from "./systems/games/vtm5.js";
-import * as m52 from "./systems/hp.js";
-import * as m53 from "./systems/index.js";
-import * as m54 from "./systems/life.js";
-import * as m55 from "./systems/stats.js";
-import * as m56 from "./systems/widgets.js";
+import * as m33 from "./rooms/library.js";
+import * as m34 from "./rooms/room.js";
+import * as m35 from "./screens/characters.js";
+import * as m36 from "./screens/dm.js";
+import * as m37 from "./screens/home.js";
+import * as m38 from "./screens/lobby.js";
+import * as m39 from "./screens/now-bar.js";
+import * as m40 from "./screens/owner.js";
+import * as m41 from "./screens/player.js";
+import * as m42 from "./screens/profile.js";
+import * as m43 from "./screens/queue.js";
+import * as m44 from "./screens/router.js";
+import * as m45 from "./screens/turn-list.js";
+import * as m46 from "./screens/turn-view.js";
+import * as m47 from "./systems/games/coc7.js";
+import * as m48 from "./systems/games/cosmere.js";
+import * as m49 from "./systems/games/cpred.js";
+import * as m50 from "./systems/games/daggerheart.js";
+import * as m51 from "./systems/games/dnd5e.js";
+import * as m52 from "./systems/games/pf2e.js";
+import * as m53 from "./systems/games/vtm5.js";
+import * as m54 from "./systems/hp.js";
+import * as m55 from "./systems/index.js";
+import * as m56 from "./systems/life.js";
+import * as m57 from "./systems/stats.js";
+import * as m58 from "./systems/widgets.js";
 
 export function exposeForTests() {
   if (!window.PQ_BACKEND_FACTORY) return;
@@ -119,6 +121,8 @@ export function exposeForTests() {
     m54,
     m55,
     m56,
+    m57,
+    m58,
   ];
   const define = (k, get) => {
     if (!(k in window))

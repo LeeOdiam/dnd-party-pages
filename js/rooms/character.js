@@ -12,7 +12,7 @@ import {
 } from "../core/dom.js";
 import { logEvent } from "../core/log.js";
 import { clearPlayerData, privatePath } from "../core/schema.js";
-import { R, S, inRoom, meUid, members, phpOf } from "../core/state.js";
+import { R, S, inRoom, meUid, members } from "../core/state.js";
 import {
   cleanName,
   cleanRoll,
@@ -20,44 +20,80 @@ import {
   safeColor,
   store,
 } from "../core/util.js";
+import {
+  charById,
+  charInRoom,
+  linkChar,
+  roomNumbers,
+  saveChar,
+} from "./library.js";
+import { openCharacterPicker } from "../screens/characters.js";
 import { fileToAvatar } from "../screens/profile.js";
-import { hpObj } from "../systems/hp.js";
 import { SYS } from "../systems/index.js";
 
-/* ---------- saved character (kept on the player's device) ---------- */
-// init bonus etc. are remembered per room, because each campaign has its own character
+/* ---------- per room on this device: the initiative bonus ---------- */
+// each campaign has its own character, so the bonus is remembered per room (saved characters: rooms/library.js)
 export const charStore = {
   get: () => store.get("pq.char." + S.code, {}),
   set: (c) => store.set("pq.char." + S.code, c),
 };
 
-export function rememberCharacter() {
-  const hp = phpOf(meUid());
-  if (!hp) return;
-  const c = charStore.get();
-  if (c.max !== hp.max || c.cur !== hp.cur || (c.temp || 0) !== (hp.temp || 0))
-    charStore.set({ ...c, max: hp.max, cur: hp.cur, temp: hp.temp || 0 });
-}
-
-export function restoreCharacter() {
-  if (S.charRestored === S.code) return;
-  S.charRestored = S.code;
-  const c = charStore.get();
-  if (!phpOf(meUid()) && c.max >= 1) {
-    W({
-      ["php/" + meUid()]: hpObj(
-        Math.max(0, Math.min(c.max, c.cur != null ? c.cur : c.max)),
-        c.max,
-        c.temp || 0,
-      ),
-    }).catch(quiet);
-    toast(
-      "Restored your HP from last time: " +
-        (c.cur != null ? c.cur : c.max) +
-        " / " +
-        c.max,
-    );
-  }
+/* ---------- changing character in a room (Change character, or after dying) ----------
+   The old one leaves the party (it stays in your saved list, free); this one joins with its own numbers. */
+export function switchCharacter(c) {
+  const uid = meUid(),
+    code = S.code,
+    old = members()[uid] || {},
+    prev = charInRoom(code);
+  const upd = clearPlayerData(
+    uid,
+    {
+      ["members/" + uid + "/name"]: c.name,
+      ["members/" + uid + "/emoji"]: c.emoji || "🙂",
+      ["members/" + uid + "/color"]: safeColor(c.color),
+      ["members/" + uid + "/photo"]: !!c.photo,
+      ["photos/" + uid]: c.photo || null,
+    },
+    "character",
+  );
+  const { upd: hp, stats, priv } = roomNumbers(c, uid);
+  Object.assign(upd, hp);
+  if (Object.keys(stats).length) upd["stats/" + uid] = stats;
+  // its initiative bonus (kept per room on this device)
+  const oldStore = charStore.get(),
+    cs = { ...oldStore },
+    b = (c.nums || {}).bonus;
+  delete cs.bonus;
+  if (typeof b === "number") cs.bonus = b;
+  charStore.set(cs);
+  // no copying the room back into a saved character until the room holds the new one
+  S.switching = true;
+  linkChar(c.id, code, S.meta && S.meta.name);
+  WR({
+    ...inRoom(upd),
+    [privatePath(code, uid)]: Object.keys(priv).length ? priv : null,
+  })
+    .then(() => {
+      const now = charById(c.id);
+      if (now) saveChar({ ...now, seeded: code });
+      logEvent(
+        "🆕 " +
+          (old.name || "A character") +
+          " leaves the party. " +
+          c.name +
+          " joins!",
+      );
+      toast("Welcome, " + c.name + "!");
+      closeSheet();
+    })
+    .catch((e) => {
+      charStore.set(oldStore);
+      if (prev) linkChar(prev.id, code, S.meta && S.meta.name, code);
+      quiet(e);
+    })
+    .finally(() => {
+      S.switching = false;
+    });
 }
 
 export function characterSheet(isNew) {
@@ -170,6 +206,7 @@ export function characterSheet(isNew) {
 }
 
 export function openCharacter(isNew) {
+  if (isNew) return openCharacterPicker(); // make a new one, or pick one of your saved characters
   S.charDraft = null;
   S.charNameSet = false;
   openSheet(isNew ? "New character" : "Edit character", characterSheet(isNew));

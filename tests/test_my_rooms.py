@@ -33,7 +33,8 @@ T("joining again by code keeps Thorin (welcome back)", "Thorin" in th.inner_text
 # death -> new character
 th.fill("#pStatus input[placeholder=Amount]","80"); th.click("#pStatus button:has-text('Damage')"); sync()
 T("Thorin died", "died" in th.inner_text("#pStatus"))
-th.click("#pStatus button:has-text('Create a new character')"); sync()
+th.click("#pStatus button:has-text('Choose another character')"); sync()
+th.click("#sheetBody button:has-text('Make a new character')"); sync()
 th.fill("#sheetBody input[placeholder='Character name']","Kael"); th.click("#sheetBody .picker button >> nth=4"); th.click("#sheetBody button:has-text('Create character')"); sync()
 st=th.inner_text("#pStatus")
 T("new character Kael: fresh (no HP, not dead, no conditions)", "Kael" in th.inner_text("#pMe") and "died" not in st and "HP not tracked" in st and "Poisoned" not in st)

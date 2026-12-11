@@ -8,6 +8,7 @@ import { store } from "./core/util.js";
 import { wireAccounts } from "./rooms/accounts.js";
 import { wireAdmin } from "./rooms/admin.js";
 import { enterRoom, stopWatching, wireRoom } from "./rooms/room.js";
+import { wireCharacters } from "./screens/characters.js";
 import { wireDM } from "./screens/dm.js";
 import { showHome, wireHome } from "./screens/home.js";
 import { wireLobby } from "./screens/lobby.js";
@@ -28,6 +29,7 @@ wireDM();
 wireAddEnemy();
 wireSheet();
 wireListOrder();
+wireCharacters();
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") keepAwake();

@@ -13,7 +13,13 @@
        fromMonster(m)          its value for a monster from the list
      }
      passives: [ … ]           (optional) passive scores players enter and the DM checks quietly (combat/passives.js):
-                               { id: 'perception', name: 'Perception', icon }
+                               { id: 'perception', name: 'Perception', icon, hint }
+     level: { max, inPanel }   (optional) the game has character levels (stats/<uid>/level); inPanel: the game's
+                               own panel shows it, so My character doesn't add a Level counter
+     sheet: [ … ]              (optional) the numbers a player copies from their character sheet into a saved
+                               character (rooms/library.js; defense, passives and level are added for you):
+                               { id, label, kind: 'php' (max HP) | 'stat' (stats/<uid>/<key>) | 'bonus'
+                               (initiative bonus), key, min, max, hint (where to find it, e.g. on D&D Beyond) }
      encounter: {              (optional) how hard a fight is, for the DM, from monsters in the list
        level                   whether it needs the party's level (the DM sets it)
        rate(foes, party)       { label, tone: easy|ok|hard|deadly, detail }; foes: monster list entries,

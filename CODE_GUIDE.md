@@ -23,7 +23,8 @@ js/
     dom.js              h() element builder, screens, toasts, the pop-up sheet
     undo.js, log.js, util.js, constants.js
     fuzzy.js            typo-tolerant search-as-you-type matching
-  rooms/                creating/joining/leaving rooms, owner & DM actions, characters, admin/host accounts
+  rooms/                creating/joining/leaving rooms, owner & DM actions, characters, admin/host accounts;
+                        library.js: saved characters on the device (one room each, synced with the room)
   screens/              one file per screen (home, profile, lobby, player, dm) plus shared lists and the
                         bars pinned to the top (now-bar.js: Now/Next and the DM's question bar)
   combat/
@@ -133,6 +134,14 @@ the log) keeps the public name. "Reveal what it is" puts the real name back.
   on each enemy's public record whenever its HP changes; the HP itself stays DM-only.
 - *Round reminders:* `secrets/<code>/notes`, shown at the top of the DM's turn list when their round starts.
 - *My monsters:* the DM's own, kept on the device (`pq.myMonsters.<game>`), first in the lookup.
+
+**Saved characters** (`rooms/library.js`, screens in `screens/characters.js`): kept on the device
+(`pq.chars`), each for one game and in one room at most. The profile's `level` and `sheet` (see `systems/index.js`)
+say which numbers a character has; `defense` and `passives` are added. Joining with one fills the room with its
+numbers where the room has none (`seedRoom`); after that the room is the truth and changes are copied back
+(`syncLinked`, on every room change). Players in a room from before get one made from the room (`adoptFromRoom`)
+unless they joined as just a name and picture (`pq.persona.<code>`). Leaving, removal and a deleted room free it
+(`unlinkRoom`). The DM's difficulty uses the players' average level unless the DM sets one.
 - *AC:* the game's profile has `defense` (D&D and Pathfinder: AC; Daggerheart: Evasion for players, Difficulty
   for adversaries). Players' is in `stats/<uid>`; an enemy's in the DM-only `secrets/<code>/ac/<key>`, filled from
   the list entry (`defense.fromMonster`). Showing it to players copies it onto the enemy's public record (`ac`):

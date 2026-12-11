@@ -3,7 +3,7 @@ import { B } from "../core/backend.js";
 import { quiet } from "../core/db.js";
 import { $, confirmTap, errText, h, show, toast } from "../core/dom.js";
 import { app, meUid } from "../core/state.js";
-import { cleanName, rollDie } from "../core/util.js";
+import { rollDie } from "../core/util.js";
 import { openProfile } from "../screens/profile.js";
 
 /* =========================================================
@@ -197,13 +197,21 @@ export function tidyInvites() {
 }
 
 export async function createInvite() {
-  const label = cleanName($("#invLabel").value).slice(0, 30);
+  // who it's for (required): it's how the admin tells the codes apart, and it greets them in the invite
+  const inp = $("#invLabel"),
+    label = String(inp.value || "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 30);
+  if (!label) {
+    toast("Type who the code is for first (e.g. Sam).");
+    inp.focus();
+    return;
+  }
   let code = inviteCode();
   for (let i = 0; i < 5 && code in HS.invites; i++) code = inviteCode();
   try {
-    const inv = { by: meUid(), created: B.TS };
-    if (label) inv.label = label;
-    await B.set("invites/" + code, inv);
+    await B.set("invites/" + code, { by: meUid(), created: B.TS, label });
     HS.fresh = { code, label };
     $("#invLabel").value = "";
     renderHosts();

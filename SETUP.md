@@ -94,10 +94,18 @@ protect your data. To also stop the settings working from any other website:
 - Your rooms and characters belong to **this phone's browser**. Clearing the browser's data or switching phones
   starts you fresh; the DM can give you your old spot back (lock the room, then "Is <name>").
 
-### Characters (one per campaign)
-- **My character** shows HP (optional), temp HP, conditions, death saves, concentration and your reaction.
-- **✎ Edit** changes your character's name or picture. **🆕 New** (or the button that appears when your
-  character dies) creates a fresh character in that campaign.
+### Characters
+- **🧙 My characters** (home screen): make characters before you join, with their game, level and the numbers
+  from your character sheet (HP, AC, initiative bonus, D&D passives; each says where it is on D&D Beyond).
+  They're kept on this phone. The list shows each one's game, level and which room it's in.
+- **Joining:** after you type the room code you can play one of your characters for that room's game, make a new
+  one, or just give a name and picture (handy for the DM). A character can be in one room at a time: choosing one
+  that's in another room offers a **duplicate**, a separate copy with its own level and HP.
+- **In the game, changes are saved back** to the character (HP, level, AC…). Leaving a campaign, being removed or
+  the room being deleted frees the character to join another game.
+- **My character** shows HP (optional), temp HP, level, conditions, death saves, concentration and your reaction.
+- **✎ Edit** changes your character's name or picture. **🔄 Change** (or **Choose another character** when
+  yours dies) makes a new character or brings in one of your others; the old one stays in your list.
 - **Init bonus** + **🎲 Roll for me** rolls initiative for you. The bonus is remembered per campaign.
 - **AC** (Daggerheart: **Evasion**): set it in My character. Everyone at the table sees it as 🛡 beside your
   initiative. The DM can change it too (a Shield spell, new armour).

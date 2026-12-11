@@ -396,6 +396,49 @@ export const daggerheart = {
     enemyLabel: "Difficulty",
     fromMonster: (m) => m.stats && m.stats.difficulty,
   },
+  level: { max: 10, inPanel: true }, // the panel has its own Level counter
+  sheet: [
+    {
+      id: "hpSlots",
+      label: "HP slots",
+      kind: "stat",
+      key: "hpSlots",
+      min: 1,
+      max: 99,
+    },
+    {
+      id: "stressSlots",
+      label: "Stress slots",
+      kind: "stat",
+      key: "stressSlots",
+      min: 1,
+      max: 99,
+    },
+    {
+      id: "armorSlots",
+      label: "Armor slots",
+      kind: "stat",
+      key: "armorSlots",
+      min: 0,
+      max: 99,
+    },
+    {
+      id: "major",
+      label: "Major threshold",
+      kind: "stat",
+      key: "major",
+      min: 1,
+      max: 999,
+    },
+    {
+      id: "severe",
+      label: "Severe threshold",
+      kind: "stat",
+      key: "severe",
+      min: 1,
+      max: 999,
+    },
+  ],
   features: {},
   conds: [
     C(

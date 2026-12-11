@@ -166,6 +166,32 @@ export const vtm5 = {
   gm: "Storyteller",
   turn: "declare",
   hpName: "Health",
+  sheet: [
+    {
+      id: "hpMax",
+      label: "Health boxes",
+      kind: "stat",
+      key: "hpMax",
+      min: 1,
+      max: 20,
+    },
+    {
+      id: "wpMax",
+      label: "Willpower boxes",
+      kind: "stat",
+      key: "wpMax",
+      min: 1,
+      max: 20,
+    },
+    {
+      id: "humanity",
+      label: "Humanity",
+      kind: "stat",
+      key: "humanity",
+      min: 0,
+      max: 10,
+    },
+  ],
   initLabel: "Action",
   features: {},
   conds: [

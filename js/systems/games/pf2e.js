@@ -398,6 +398,18 @@ export const pf2e = {
     enemyLabel: "AC",
     fromMonster: (m) => m.stats && m.stats.ac,
   },
+  level: { max: 20 },
+  sheet: [
+    { id: "hp", label: "Max HP", kind: "php", min: 1, max: 999 },
+    {
+      id: "bonus",
+      label: "Initiative bonus",
+      kind: "bonus",
+      min: -20,
+      max: 99,
+      hint: "usually your Perception modifier",
+    },
+  ],
   features: { reaction: true, rollBonus: true },
   conds: [
     C(

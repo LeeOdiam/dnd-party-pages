@@ -187,6 +187,17 @@ export const cpred = {
   turn: "initiative",
   initDie: 10,
   hpName: "HP",
+  sheet: [
+    { id: "hp", label: "Max HP", kind: "php", min: 1, max: 999 },
+    {
+      id: "bonus",
+      label: "Initiative bonus (REF)",
+      kind: "bonus",
+      min: -20,
+      max: 99,
+    },
+    { id: "body", label: "BODY", kind: "stat", key: "body", min: 0, max: 20 },
+  ],
   initLabel: "Initiative",
   features: { rollBonus: true },
   conds: [

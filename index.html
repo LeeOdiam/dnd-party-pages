@@ -35,6 +35,7 @@
         Join a game with a code
       </button>
       <button class="btn-big" id="btnHost">Create a room (host)</button>
+      <button class="btn-big" id="btnChars">🧙 My characters</button>
       <button class="btn-ghost btn-big hide" id="btnHosts">
         👑 Manage hosts
       </button>
@@ -222,30 +223,47 @@
           placeholder="••••••"
         />
       </div>
-      <label for="joinName">Your character’s name</label>
-      <input
-        id="joinName"
-        maxlength="16"
-        autocomplete="off"
-        placeholder="e.g. Thorin"
-      />
-      <label>Your picture</label>
-      <div class="picker" id="emojiPicker"></div>
-      <div class="picker" id="colorPicker" style="margin-top: 8px"></div>
-      <div class="preview">
-        <div id="avatarPreview"></div>
-        <button class="btn-ghost btn-small" id="btnPhoto">
-          📷 Use a photo
-        </button>
-        <button class="btn-ghost btn-small hide" id="btnNoPhoto">
-          Remove photo
-        </button>
-        <input type="file" id="photoInput" accept="image/*" class="hide" />
+      <div id="joinChars"></div>
+      <div id="joinPersona">
+        <label for="joinName">Your character’s name</label>
+        <input
+          id="joinName"
+          maxlength="16"
+          autocomplete="off"
+          placeholder="e.g. Thorin"
+        />
+        <label>Your picture</label>
+        <div class="picker" id="emojiPicker"></div>
+        <div class="picker" id="colorPicker" style="margin-top: 8px"></div>
+        <div class="preview">
+          <div id="avatarPreview"></div>
+          <button class="btn-ghost btn-small" id="btnPhoto">
+            📷 Use a photo
+          </button>
+          <button class="btn-ghost btn-small hide" id="btnNoPhoto">
+            Remove photo
+          </button>
+          <input type="file" id="photoInput" accept="image/*" class="hide" />
+        </div>
       </div>
       <button class="btn-gold btn-big" id="btnDoJoin" style="margin-top: 20px">
         Join
       </button>
       <div class="status" id="joinStatus"></div>
+    </section>
+
+    <!-- MY CHARACTERS (kept on this device) -->
+    <section id="mychars" class="screen">
+      <div class="topbar">
+        <button class="btn-ghost btn-small" data-home>← Back</button>
+      </div>
+      <h1 style="margin-top: 8px">🧙 My characters</h1>
+      <p class="muted" style="font-size: 13px; margin-top: 0">
+        Kept on this phone. Bring one into a game when you join; a character can
+        be in one room at a time. Changes made in the game are saved here.
+      </p>
+      <button class="btn-gold btn-big" id="charNew">＋ New character</button>
+      <div class="list" id="charList"></div>
     </section>
 
     <!-- CONNECTING -->
@@ -322,8 +340,12 @@
           <h2>My character</h2>
           <span class="row" style="flex: 0 0 auto; gap: 6px"
             ><button class="btn-ghost btn-small" id="pEditChar">✎ Edit</button
-            ><button class="btn-ghost btn-small" id="pNewChar">
-              🆕 New
+            ><button
+              class="btn-ghost btn-small"
+              id="pNewChar"
+              title="Make a new character or play one of your saved ones"
+            >
+              🔄 Change
             </button></span
           >
         </div>

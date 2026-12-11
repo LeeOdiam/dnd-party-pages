@@ -7,22 +7,51 @@ import { logEvent } from "../core/log.js";
 import { R, S, app, dmView, inUids } from "../core/state.js";
 import { store } from "../core/util.js";
 import { SYS } from "../systems/index.js";
+import { stat } from "../systems/stats.js";
 
 export const fmt = (n) => Math.round(n).toLocaleString("en-US");
 
-// the party: players in the room (not the DM), at the level the DM set for this room (on this device)
-export const partyLevel = () => store.get("pq.partyLevel." + S.code, null);
-export function party() {
+// the party: players in the room (not the DM), at the level the DM set for this room (on this device),
+// else the average of the levels the players have entered (their characters' Level)
+const players = () => {
   const dm = S.meta && S.meta.dm;
+  return inUids().filter((u) => u !== dm);
+};
+export const setLevel = () => store.get("pq.partyLevel." + S.code, null);
+export function playersLevel() {
+  const ls = players()
+    .map((u) => stat(u, "level", null))
+    .filter((v) => typeof v === "number");
+  return ls.length
+    ? Math.round(ls.reduce((a, v) => a + v, 0) / ls.length)
+    : null;
+}
+export const partyLevel = () => setLevel() || playersLevel();
+export function party() {
   return {
-    size: inUids().filter((u) => u !== dm).length,
+    size: players().length,
     level: partyLevel(),
+    auto: !setLevel() && !!playersLevel(), // from the players' levels
   };
 }
 
 export function askPartyLevel() {
-  const v = prompt("Party level (1–20)?", partyLevel() || "");
+  const auto = playersLevel();
+  const v = prompt(
+    "Party level (1–20)?" +
+      (auto
+        ? " Leave it empty to use the players' levels (" + auto + ")."
+        : ""),
+    setLevel() || "",
+  );
   if (v === null) return;
+  if (!v.trim()) {
+    store.del("pq.partyLevel." + S.code);
+    refreshSheet();
+    return toast(
+      auto ? "Party level from the players: " + auto : "Party level cleared",
+    );
+  }
   const n = Math.round(Number(v));
   if (!(n >= 1 && n <= 25)) return toast("Type a level from 1 to 20.");
   store.set("pq.partyLevel." + S.code, n);
@@ -85,7 +114,11 @@ export function renderDifficulty(el) {
       {},
       r.detail +
         (other ? " · " + other + " not from the monster list" : "") +
-        (enc.level ? " · tap to change the level" : ""),
+        (enc.level
+          ? p.auto
+            ? " · level from the players; tap to set it yourself"
+            : " · tap to change the level"
+          : ""),
     ),
   );
 }

@@ -1213,3 +1213,48 @@ body.has-nowbar .turnbar.dock-top {
 .passive-dc {
   flex: 1;
 }
+
+/* saved characters (js/screens/characters.js) */
+.charrow .name b {
+  display: block;
+}
+.charrow.dead {
+  opacity: 0.6;
+}
+.charwhere {
+  font-size: 12px;
+}
+.charwhere.inroom {
+  color: var(--gold2);
+}
+.charchoices {
+  margin-top: 6px;
+}
+#joinChars .actions button {
+  flex: 0 1 auto;
+}
+.sheetnums {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-top: 6px;
+}
+.sheetnum {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.sheetnum span {
+  color: var(--text);
+  font-weight: 600;
+}
+.sheetnum small {
+  font-size: 11px;
+}
+.elsewhere {
+  font-size: 15px;
+  margin-top: 0;
+}

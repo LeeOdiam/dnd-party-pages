@@ -11,6 +11,7 @@ import { R, S, inUids, isDM, meUid, phpOf, prof } from "../core/state.js";
 import { openCharacter } from "../rooms/character.js";
 import { setLife } from "./hp.js";
 import { SYS, feature } from "./index.js";
+import { levelRow } from "./widgets.js";
 
 /* ---------- shared: dead box for non-D&D systems ---------- */
 export function deadBox(uid, wrap, permanent) {
@@ -58,7 +59,7 @@ export function deadBox(uid, wrap, permanent) {
         h(
           "button",
           { class: "btn-gold", onclick: () => openCharacter(true) },
-          "🆕 Create a new character",
+          "🔄 Choose another character",
         ),
       ),
     );
@@ -118,8 +119,10 @@ export function standardPanel(uid, fill) {
   const wrap = h("div", { class: "status-panel" });
   fill(uid, wrap);
   // AC / Evasion, and passives (the games that have them)
-  const ac = defenseRow(uid),
+  const lv = levelRow(uid),
+    ac = defenseRow(uid),
     pv = passivesRow(uid);
+  if (lv) wrap.append(lv);
   if (ac) wrap.append(ac);
   if (pv) wrap.append(pv);
   const chips = condChips("p_" + uid, canEditConds("p_" + uid), prof(uid).name);

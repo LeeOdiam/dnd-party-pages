@@ -1,9 +1,18 @@
 /* The join / create-room profile screen. */
+import { B, ensureAuth } from "../core/backend.js";
 import { COLORS, EMOJIS } from "../core/constants.js";
 import { $, avatar, errText, h, show } from "../core/dom.js";
 import { S, app } from "../core/state.js";
 import { cleanName, store } from "../core/util.js";
+import {
+  charById,
+  chars,
+  linkChar,
+  markPersona,
+  watchCharacter,
+} from "../rooms/library.js";
 import { createRoom, enterRoom, stopWatching } from "../rooms/room.js";
+import { charChoices, openCharEditor } from "./characters.js";
 import { SYSTEM_ORDER, systems } from "../systems/index.js";
 
 /* =========================================================
@@ -93,6 +102,7 @@ export async function fileToAvatar(file) {
 
 export function openProfile(mode, code) {
   profileMode = mode;
+  joinChoice = null;
   $("#joinTitle").textContent =
     mode === "host" ? "Create a room" : "Join a game";
   $("#btnDoJoin").textContent = mode === "host" ? "Create room" : "Join";
@@ -107,6 +117,104 @@ export function openProfile(mode, code) {
   $("#btnDoJoin").disabled = false;
   renderPicker();
   show("join");
+  lookUpRoom($("#joinCode").value.trim());
+}
+
+/* ---------- playing one of your saved characters (screens/characters.js) ---------- */
+let joinChoice = null; // a saved character's id; null: just a name and picture
+const roomInfo = {}; // room code -> { game, name }, or null when there's no such room
+
+// the game the room plays: the one picked when creating a room, else the room's (once the code is typed)
+function joinGame() {
+  if (profileMode === "host") return $("#roomSystem").value || "dnd5e";
+  const r = roomInfo[$("#joinCode").value.trim()];
+  return r ? r.game : null;
+}
+
+async function lookUpRoom(code) {
+  if (!/^\d{6}$/.test(code) || roomInfo[code] !== undefined)
+    return renderJoinChars();
+  renderJoinChars();
+  try {
+    await ensureAuth();
+    const meta = await B.get("rooms/" + code + "/meta");
+    roomInfo[code] = meta
+      ? { game: meta.system || "dnd5e", name: meta.name || "" }
+      : null;
+  } catch {
+    return;
+  }
+  renderJoinChars();
+}
+
+export function renderJoinChars() {
+  const box = $("#joinChars"),
+    game = joinGame(),
+    code = profileMode === "host" ? "" : $("#joinCode").value.trim();
+  let chosen = joinChoice && charById(joinChoice);
+  if (chosen && chosen.game !== game) chosen = joinChoice = null; // another room's game
+  $("#joinPersona").classList.toggle("hide", !!chosen);
+  box.replaceChildren();
+  if (!game) {
+    if (chars().length)
+      box.append(
+        h("label", {}, "Play as"),
+        h(
+          "div",
+          { class: "muted", style: "font-size:13px" },
+          "Type the room code to choose one of your saved characters.",
+        ),
+      );
+    return;
+  }
+  const pick = (c) => {
+    joinChoice = c.id;
+    renderJoinChars();
+  };
+  box.append(
+    ...[
+      h("label", {}, "Play as"),
+      charChoices(game, code, pick, { selected: joinChoice }),
+      h(
+        "div",
+        { class: "actions" },
+        h(
+          "button",
+          {
+            class: "btn-small",
+            onclick: () =>
+              openCharEditor({
+                game,
+                fixedGame: true,
+                title: "New character",
+                onSave: pick,
+              }),
+          },
+          "＋ New character",
+        ),
+        chosen
+          ? h(
+              "button",
+              {
+                class: "btn-small btn-ghost",
+                onclick: () => {
+                  joinChoice = null;
+                  renderJoinChars();
+                },
+              },
+              "Just a name and picture",
+            )
+          : null,
+      ),
+      chosen
+        ? null
+        : h(
+            "div",
+            { class: "muted", style: "font-size:12px;margin-top:6px" },
+            "Or just a name and picture, below (e.g. if you\u2019re running the game).",
+          ),
+    ].filter(Boolean), // no gaps where a part isn't shown
+  );
 }
 
 export function setJoinStatus(msg, err) {
@@ -133,7 +241,10 @@ export function currentProfile() {
 export function wireProfile() {
   $("#joinCode").addEventListener("input", (e) => {
     e.target.value = e.target.value.replace(/\D/g, "").slice(0, 6);
+    lookUpRoom(e.target.value); // which game: offer your characters for it
   });
+
+  $("#roomSystem").addEventListener("change", () => renderJoinChars());
 
   $("#btnPhoto").onclick = () => $("#photoInput").click();
 
@@ -155,18 +266,43 @@ export function wireProfile() {
   };
 
   $("#btnDoJoin").onclick = async () => {
-    const profile = currentProfile();
+    const chosen = joinChoice && charById(joinChoice);
+    const profile = chosen
+      ? {
+          name: chosen.name,
+          emoji: chosen.emoji,
+          color: chosen.color,
+          photo: chosen.photo || undefined,
+        }
+      : currentProfile();
     const code = $("#joinCode").value.trim();
     if (profileMode === "join" && !/^\d{6}$/.test(code))
       return setJoinStatus("Enter the 6-digit room code.", true);
     if (!profile.name) return setJoinStatus("Enter your name.", true);
-    store.set("pq.lastProfile", { name: profile.name });
-    store.set("pq.avatar", app.draftAvatar);
+    if (chosen && chosen.room && chosen.room !== code)
+      return setJoinStatus(
+        chosen.name +
+          " is already in another game. Choose it again to make a copy.",
+        true,
+      );
+    if (!chosen) {
+      store.set("pq.lastProfile", { name: profile.name });
+      store.set("pq.avatar", app.draftAvatar);
+    }
     $("#btnDoJoin").disabled = true;
     setJoinStatus(profileMode === "host" ? "Creating room…" : "Joining…");
     try {
-      if (profileMode === "host") await createRoom(profile);
-      else await enterRoom(code, profile);
+      const res =
+        profileMode === "host"
+          ? await createRoom(profile)
+          : await enterRoom(code, profile);
+      // a saved character goes into the room with you; otherwise you're just a name and picture there
+      if (res && res.isNew) {
+        if (chosen) {
+          linkChar(chosen.id, S.code, (res.meta && res.meta.name) || "");
+          watchCharacter();
+        } else markPersona(S.code);
+      }
     } catch (e) {
       stopWatching();
       S.code = null;

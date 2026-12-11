@@ -143,3 +143,15 @@ export function removeCond(uid, id) {
   if (condsOf("p_" + uid)[id])
     W({ ["conds/p_" + uid + "/" + id]: null }).catch(quiet);
 }
+
+// the character's level, in My character (games with levels: profile.level, unless their own panel shows it)
+export function levelRow(uid) {
+  const lv = SYS().level;
+  if (!lv || lv.inPanel) return null;
+  return counter(uid, "level", "⭐ Level", {
+    min: 1,
+    max: lv.max,
+    def: 1,
+    hideMax: true,
+  });
+}

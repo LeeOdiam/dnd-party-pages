@@ -23,6 +23,7 @@ import {
   soak,
   who,
 } from "../hp.js";
+import { levelRow } from "../widgets.js";
 
 /* =========================================================
    CONDITIONS, PLAYER HP AND DEATH SAVES
@@ -595,8 +596,10 @@ export function dndPanel(uid) {
   );
   wrap.append(hpLine);
   // AC, and the passives only this player and the DM see
-  const ac = defenseRow(uid),
+  const lv = levelRow(uid),
+    ac = defenseRow(uid),
     pv = passivesRow(uid);
+  if (lv) wrap.append(lv);
   if (ac) wrap.append(ac);
   if (pv) wrap.append(pv);
 
@@ -645,7 +648,7 @@ export function dndPanel(uid) {
           h(
             "button",
             { class: "btn-gold", onclick: () => openCharacter(true) },
-            "🆕 Create a new character",
+            "🔄 Choose another character",
           ),
         ),
       );
@@ -1071,11 +1074,41 @@ export const dnd5e = {
     label: "AC",
     enemyLabel: "AC",
     fromMonster: (m) => m.stats && m.stats.ac,
+    hint: "D&D Beyond: Armor Class",
   },
   passives: [
-    { id: "perception", name: "Perception", icon: "👁" },
-    { id: "insight", name: "Insight", icon: "💭" },
-    { id: "investigation", name: "Investigation", icon: "🔎" },
+    {
+      id: "perception",
+      name: "Perception",
+      icon: "👁",
+      hint: "D&D Beyond: Senses",
+    },
+    { id: "insight", name: "Insight", icon: "💭", hint: "D&D Beyond: Senses" },
+    {
+      id: "investigation",
+      name: "Investigation",
+      icon: "🔎",
+      hint: "D&D Beyond: Senses",
+    },
+  ],
+  level: { max: 20 },
+  sheet: [
+    {
+      id: "hp",
+      label: "Max HP",
+      kind: "php",
+      min: 1,
+      max: 999,
+      hint: "D&D Beyond: Hit Points (Max)",
+    },
+    {
+      id: "bonus",
+      label: "Initiative bonus",
+      kind: "bonus",
+      min: -20,
+      max: 99,
+      hint: "D&D Beyond: Initiative",
+    },
   ],
   features: {
     concentration: true,

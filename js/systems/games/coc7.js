@@ -175,6 +175,19 @@ export const coc7 = {
   gm: "Keeper",
   turn: "stat",
   hpName: "HP",
+  sheet: [
+    { id: "hp", label: "Max HP", kind: "php", min: 1, max: 999 },
+    { id: "san", label: "Sanity", kind: "stat", key: "san", min: 0, max: 99 },
+    { id: "luck", label: "Luck", kind: "stat", key: "luck", min: 0, max: 99 },
+    {
+      id: "mp",
+      label: "Magic points",
+      kind: "stat",
+      key: "mp",
+      min: 0,
+      max: 99,
+    },
+  ],
   initLabel: "DEX",
   features: {},
   conds: [

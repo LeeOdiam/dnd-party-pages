@@ -3,6 +3,7 @@ import { syncOrder } from "../combat/turns.js";
 import { $, $$, keepAwake, refreshSheet, show } from "../core/dom.js";
 import { pruneLog } from "../core/log.js";
 import { S, isDM } from "../core/state.js";
+import { unlinkRoom, watchCharacter } from "../rooms/library.js";
 import { leaveRoom, maybeWatchSecrets } from "../rooms/room.js";
 import { renderDM } from "./dm.js";
 import { renderLobby } from "./lobby.js";
@@ -14,6 +15,7 @@ import { watchKnockouts } from "../systems/life.js";
 export function route() {
   if (!S.code) return;
   if (S.meta === null) {
+    unlinkRoom(S.code); // your saved character there is free again
     leaveRoom(
       S.seenMeta
         ? "The room was deleted by its creator."
@@ -22,6 +24,7 @@ export function route() {
     return;
   }
   if (S.member === null && S.seenMember) {
+    unlinkRoom(S.code);
     leaveRoom(
       S.lastStatus === "pending"
         ? "The DM didn’t let you in."
@@ -85,6 +88,7 @@ export function afterRoomChange() {
     watchKnockouts(); // e.g. Pathfinder: a knocked-out player's initiative moves
     syncOrder();
   }
+  watchCharacter(); // your saved character: fill the room from it, or copy changes back (rooms/library.js)
   route();
 }
 

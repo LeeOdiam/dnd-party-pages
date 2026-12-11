@@ -17,12 +17,14 @@ import {
 } from "../core/state.js";
 import { safeColor, store } from "../core/util.js";
 import { getRole } from "./accounts.js";
+import { unlinkRoom, watchCharacter } from "./library.js";
 import { showHome } from "../screens/home.js";
 import { afterRoomChange, renderConn, route } from "../screens/router.js";
 import { systems } from "../systems/index.js";
 
 /* ---------- entering / leaving a room ---------- */
 // Enter a room. If you're already a member, your saved character is kept and `profile` is ignored.
+// Resolves to { isNew } (true: you just joined, with `profile`).
 export async function enterRoom(code, profile) {
   stopWatching();
   Object.assign(S, {
@@ -85,6 +87,7 @@ export async function enterRoom(code, profile) {
   store.set("pq2.session", { code });
   B.set("userRooms/" + uid + "/" + code, { at: B.TS }).catch(quiet);
   startWatching();
+  return { isNew: !existing, meta };
 }
 
 // Leave the room screen but keep your place and character
@@ -225,6 +228,7 @@ export function maybeWatchPrivate() {
     want,
     (v) => {
       S.priv = dm ? v || {} : { [uid]: v || {} };
+      watchCharacter(); // a saved character's passives (rooms/library.js)
       route();
     },
     () => {
@@ -311,6 +315,7 @@ export async function leaveVoluntarily() {
     // with your private numbers (passives), which live outside the room
     await B.update("", { ...inRoom(upd), [privatePath(code, uid)]: null });
   } catch {}
+  unlinkRoom(code); // your saved character there is free to join another game
   leaveRoom(
     "You left " +
       roomName +
@@ -348,7 +353,7 @@ export async function createRoom(profile) {
   if (rn) meta.name = rn;
   await B.set("rooms/" + code + "/meta", meta);
   $("#roomName").value = "";
-  await enterRoom(code, profile);
+  return enterRoom(code, profile);
 }
 
 // buttons on any screen inside a room: leave, share

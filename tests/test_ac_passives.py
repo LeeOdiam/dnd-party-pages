@@ -147,7 +147,7 @@ dm.evaluate("u => lifeDown(u)", th.uid); sync()
 T("an unconscious player notices nothing", "unconscious" in txt() and "Thorin" in txt().split("Misses it:")[1].split("\n")[0])
 dm.click("#sheetClose")
 # private numbers go with the character: new character, a new phone ("Is …"), leaving, removal, deleting the room
-ga.click("#pNewChar"); ga.fill("#sheetBody input[maxlength='16']", "Gwen"); ga.click("#sheetBody button:has-text('Create character')"); sync()
+ga.click("#pNewChar"); ga.click("#sheetBody button:has-text('Make a new character')"); ga.fill("#sheetBody input[maxlength='16']", "Gwen"); ga.click("#sheetBody button:has-text('Create character')"); sync()
 T("a new character starts without the old one's passives", read(dm, "private/%s/%s" % (code, ga.uid)) == "null")
 ans["Gale"] = ["11"]; ga.click("#pStatus button:has-text('Investigation')"); sync()
 seed({"rooms/%s/members/NEWPHONE" % code: {"name": "Gwen", "status": "pending", "joined": 1}}); sync()

@@ -19,6 +19,7 @@ import {
   members,
   normOrder,
 } from "../core/state.js";
+import { unlinkRoom } from "./library.js";
 import { enterRoom, leaveRoom, stopWatching } from "./room.js";
 
 // owner
@@ -45,6 +46,7 @@ export async function closeRoom() {
     return;
   }
   clearFightGroups(code);
+  unlinkRoom(code);
   leaveRoom(nm + " was deleted.");
 }
 

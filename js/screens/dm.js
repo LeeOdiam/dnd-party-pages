@@ -55,8 +55,9 @@ import { clearQuestions, nextQuestion, renderQueueList } from "./queue.js";
 import { renderConn } from "./router.js";
 import { renderInitList } from "./turn-list.js";
 import { placeControls } from "./turn-view.js";
-import { feature } from "../systems/index.js";
+import { SYS, feature } from "../systems/index.js";
 import { lifeState, lifeSummary, statusPanel } from "../systems/life.js";
+import { stat } from "../systems/stats.js";
 
 // the monster list, for the enemy rows' Change form buttons: draw again once it has downloaded
 const redraw = () => currentScreen === "dm" && renderDM();
@@ -132,6 +133,9 @@ export function renderDM() {
       p.name,
       S.meta.owner === u ? h("span", { class: "tag" }, "owner") : null,
       lifeSummary(u, true),
+      SYS().level && stat(u, "level", null) != null
+        ? h("span", { class: "life" }, "⭐ Level " + stat(u, "level", 1))
+        : null,
       defBadge({ kind: "player", uid: u }, true),
       typeof rolls[u] === "number"
         ? h("span", { class: "life" }, "🎲 Rolled " + rolls[u])

@@ -10,7 +10,9 @@ import {
   resetLoginScreen,
   setLoginMode,
 } from "../rooms/accounts.js";
+import { unlinkRoom } from "../rooms/library.js";
 import { enterRoom, stopWatching } from "../rooms/room.js";
+import { showChars } from "./characters.js";
 import { openProfile, setJoinStatus } from "./profile.js";
 import { showWait } from "./router.js";
 
@@ -71,6 +73,7 @@ export async function renderMyRooms() {
       "✕",
     );
     if (!meta || !mem) {
+      unlinkRoom(c); // gone, or you're not in it: its character is free again
       l.append(
         h(
           "div",
@@ -164,6 +167,8 @@ export function wireHome() {
   );
 
   $("#btnJoin").onclick = () => openProfile("join");
+
+  $("#btnChars").onclick = () => showChars();
 
   $("#btnHost").onclick = async () => {
     await authReady;
