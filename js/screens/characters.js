@@ -32,7 +32,12 @@ import {
 } from "../rooms/library.js";
 import { openMyRoom } from "./home.js";
 import { fileToAvatar } from "./profile.js";
-import { SYS, SYSTEM_ORDER, systems } from "../systems/index.js";
+import {
+  SYS,
+  SYSTEM_ORDER,
+  parseGameChoice,
+  systems,
+} from "../systems/index.js";
 
 const avOf = (c) =>
   c.photo
@@ -158,7 +163,9 @@ export function openCharEditor(opts = {}) {
         emoji: EMOJIS[0],
         color: COLORS[0],
         photo: null,
-        game: opts.game || store.get("pq.lastSystem", "dnd5e") || "dnd5e",
+        game:
+          opts.game ||
+          parseGameChoice(store.get("pq.lastSystem", "dnd5e")).system,
         nums: {},
         passives: {},
       };

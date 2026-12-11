@@ -6,7 +6,8 @@
      turn,                     turn style id (see js/combat/styles/): 'initiative', 'stat', 'fastslow', 'declare', 'spotlight'
      initDie,                  (optional) die for rolled initiative, default 20
      hpName,                   'HP' or 'Health'
-     features: { … },          concentration, legendary, lair, reaction, rollBonus
+     features: { … },          concentration, legendary, lair, reaction, rollBonus, surprise (D&D: 😮 Surprise
+                               before combat, combat/surprise.js); a getter can depend on the room's rules
      defense: {                (optional) the number attacks have to beat, shown beside initiative (combat/defense.js)
        key, label              the player's stat (stats/<uid>/<key>) and its name: 'ac', 'AC' / 'evasion', 'Evasion'
        enemyLabel              an enemy's: 'AC' / 'Difficulty'
@@ -46,6 +47,23 @@
          note(p)               (optional) a line under the party: the rules it uses
        }
      }
+     dice: [ … ]               (optional) the game's own rolls in the dice roller (screens/dice.js):
+                               { id, label, fields: [{ id, label, min, max, def (or def(uid)), optional,
+                               kind: 'adv' | 'select' (options: [[value, label]]) }],
+                               roll(values) → { total, unit, note, detail, line (for the log) } }
+     statBlock(m)              (optional) a monster from the list as a stat block (combat/statblock.js):
+                               { sub, chips: [[label, value]], grid: [[label, value]], lines: [[label, value]],
+                               sections: [{ title, card: true | 'names' | false, items: [{ name, tag, text,
+                               rolls: [{ label, expr: '2d6+5' } | { label, game: <dice id>, vals }] }] }], text }
+                               card: shown on the combat card (names: just the names); the rest under Show all
+     monsterSaves: {           (optional) a monster's saves, for damage to several targets (combat/area.js)
+       list                    [[id, label]]: [['dex', 'DEX']…]
+       bonus(m, id)            its bonus
+       result(total, nat, dc)  'full' | 'half' | 'none' | 'double'
+       double                  offer Double in the sheet (Pathfinder's critical failure)
+     }
+     editions: [ … ]           (optional) the game's rule sets, each a Game list entry: { id, label }, id null for
+                               "both" (D&D: 2014 + 2024, 2024, 2014). The room's is meta/edition (roomEdition()).
      conds: [ … ],             condition catalogue, built with C() from stats.js.
                                { max } makes a condition valued (1..max); { deathAt } kills at that value;
                                { endTurnDrop } lowers it by 1 at the end of the creature's turn; { group } heads a section.
@@ -54,6 +72,9 @@
        summary(uid, showHP)    short status for list rows (element or null)
        panel(uid)              the full status panel (HP, going down, trackers, conditions)
        phrase(prev, death)     combat-log text for a change in down/dying state (or null)
+       hurt(uid, n, kind)      (optional) damage to a player from the DM's 💥 Damage several (combat/area.js)
+       hurtKinds               (optional) [[kind, label]] the sheet asks for (Vampire: superficial, aggravated)
+       hurtEnemy(n, kind)      (optional) the HP command for an enemy of that kind ("s6": superficial)
        turnBanner(state)       the "it's your turn" banner text for that state
        zeroDeath()             (optional) what 0 HP from the "track HP" prompt means, e.g. D&D's death saves
        knockedOut(uid)         (optional) runs on the GM's phone when a player goes down to 'dying' during combat,
@@ -112,3 +133,45 @@ export const gm = () => SYS().gm;
 export const sysConds = () => SYS().conds;
 
 export const feature = (f) => !!SYS().features[f];
+
+/* ---------- rule sets: a game in more than one version (D&D 5e: 2014, 2024, or both) ----------
+   The profile's `editions` list them; the room keeps its choice in meta/edition (none: both). The Game list shows
+   each as an entry of its own ("D&D 5e (2024)"), with the value "dnd5e:2024". */
+export const roomEdition = () => (S.meta && S.meta.edition) || null;
+
+export function gameChoices() {
+  const out = [];
+  for (const id of SYSTEM_ORDER) {
+    const p = systems()[id];
+    if (p.editions)
+      for (const ed of p.editions)
+        out.push({
+          value: id + (ed.id ? ":" + ed.id : ""),
+          system: id,
+          edition: ed.id || null,
+          label: p.name + " (" + ed.label + ")",
+        });
+    else out.push({ value: id, system: id, edition: null, label: p.name });
+  }
+  return out;
+}
+
+// "dnd5e:2014" → { system: "dnd5e", edition: "2014" }; a game that isn't known is D&D
+export function parseGameChoice(v) {
+  const [system, edition] = String(v || "").split(":");
+  const p = systems()[system];
+  if (!p) return { system: "dnd5e", edition: null };
+  const ok = p.editions && p.editions.some((e) => e.id && e.id === edition);
+  return { system, edition: ok ? edition : null };
+}
+export const choiceValue = (meta) => {
+  const m = meta || {};
+  return (m.system || "dnd5e") + (m.edition ? ":" + m.edition : "");
+};
+
+// the room's game as people read it: "D&D 5e (2014)"
+export function gameLabel(meta) {
+  const v = choiceValue(meta || S.meta),
+    c = gameChoices().find((x) => x.value === v);
+  return c ? c.label : SYS().name;
+}

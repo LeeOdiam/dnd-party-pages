@@ -13,7 +13,7 @@ import {
 } from "../rooms/library.js";
 import { createRoom, enterRoom, stopWatching } from "../rooms/room.js";
 import { charChoices, openCharEditor } from "./characters.js";
-import { SYSTEM_ORDER, systems } from "../systems/index.js";
+import { gameChoices } from "../systems/index.js";
 
 /* =========================================================
    PROFILE SCREEN
@@ -108,8 +108,13 @@ export function openProfile(mode, code) {
   $("#btnDoJoin").textContent = mode === "host" ? "Create room" : "Join";
   $("#codeWrap").classList.toggle("hide", mode === "host");
   $("#roomNameWrap").classList.toggle("hide", mode !== "host");
-  if (mode === "host")
-    $("#roomSystem").value = store.get("pq.lastSystem", "dnd5e") || "dnd5e";
+  if (mode === "host") {
+    // the last game picked (with its rule set), if it's still one of the choices
+    const game = store.get("pq.lastSystem", "dnd5e") || "dnd5e";
+    $("#roomSystem").value = gameChoices().some((c) => c.value === game)
+      ? game
+      : "dnd5e";
+  }
   if (code) $("#joinCode").value = code;
   const last = store.get("pq.lastProfile", {});
   if (!$("#joinName").value && last.name) $("#joinName").value = last.name;
@@ -325,7 +330,7 @@ export function wireProfile() {
     }
   };
 
-  SYSTEM_ORDER.forEach((k) =>
-    $("#roomSystem").append(h("option", { value: k }, systems()[k].name)),
+  gameChoices().forEach((c) =>
+    $("#roomSystem").append(h("option", { value: c.value }, c.label)),
   );
 }

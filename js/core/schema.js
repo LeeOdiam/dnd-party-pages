@@ -1,14 +1,16 @@
 /* The database layout, in one place.
 
    rooms/<code>/            one room (6-digit code). Security rules: database.rules.json
-     meta                   owner, dm, phase ('lobby' | 'game'), locked, created, name, system
+     meta                   owner, dm, phase ('lobby' | 'game'), locked, created, name, system,
+                            edition (the rule set: D&D '2014' | '2024'; none: both)
      members/<uid>          name, emoji, color, photo (bool), status ('in' | 'pending'), joined
      photos/<uid>           small JPEG data URL
      presence/<uid>         true while that phone is connected
      hands/<uid>            time the hand went up (question queue)
      qtype/<uid>            kind of question: 'quick' | 'rules' | 'action'
      rolls/<uid>            initiative roll (or DEX, or tiebreak)
-     init                   active, round, currentId, rollcall, order[], enemies/<key>, picking, gm
+     init                   active, round, currentId, rollcall, order[], enemies/<key>, picking, gm,
+                            surprised/<p_uid|e_key> and surprise ('2014' | '2024': the rule) (D&D surprise)
                             (an enemy: name, emoji, roll, boss, rel, look 0-4 when enemyLook is on,
                             ac once the DM shows it to players)
      php/<uid>              player HP { cur, max, temp }
@@ -30,7 +32,8 @@
                             masks/<key> (the real name and picture of an enemy players see as "Unknown"),
                             refs/<key> (which monster from the list it is, e.g. "dnd5e:2024/skeleton"),
                             abil/<key>/<i> (uses spent of its limited abilities: Recharge, 3/Day),
-                            notes/<id> (the DM's round reminders { round, text, done })
+                            notes/<id> (the DM's round reminders { round, text, done }),
+                            ibonus/<key> (the initiative bonus it was added with: 2024 surprise rolls again)
    private/<code>/<uid>/<id>  a player's own numbers only they and the DM can read (D&D passives:
                             perception, insight, investigation). Outside rooms/, because everyone in a room
                             can read all of it; cleared and moved with the player's other data (privatePath)
@@ -113,7 +116,7 @@ export function clearEnemyData(code, key, room, secrets, upd) {
       upd["rooms/" + code + "/" + node + "/" + id] = null;
   if ((room.legend || {})[key] != null)
     upd["rooms/" + code + "/legend/" + key] = null;
-  for (const node of ["hp", "ac", "masks", "refs", "abil"])
+  for (const node of ["hp", "ac", "masks", "refs", "abil", "ibonus"])
     if (((secrets || {})[node] || {})[key] != null)
       upd["secrets/" + code + "/" + node + "/" + key] = null;
   return upd;

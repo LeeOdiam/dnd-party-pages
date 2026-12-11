@@ -4,6 +4,7 @@
 import { monsterOfKey } from "./bestiary.js";
 import { concentrationAfterDamage } from "./conditions.js";
 import { enemyACPanel } from "./defense.js";
+import { statBlockView } from "./statblock.js";
 import { WR, quiet } from "../core/db.js";
 import { $, closeSheet, h, openSheet, toast } from "../core/dom.js";
 import { logEvent } from "../core/log.js";
@@ -36,6 +37,7 @@ export function addHP(row, nameEl, key, name) {
 }
 
 let hpForm = null; // the HP sheet's damage type and weapon ticks, kept while it redraws
+let sbOpen = false; // the stat block in the HP sheet is unfolded (this visit)
 
 // the DM's HP sheet for an enemy: amount, Damage / Heal / Set / Max / Temp, damage types, the game's extras
 export function editHP(key, name) {
@@ -280,6 +282,19 @@ export function hpSheet(key, name) {
         ext.help(hp).trim(),
       ),
     );
+  // its stat block, from the monster list (folded until the DM opens it)
+  const sb = statBlockView(mon || monsterOfKey(key, name));
+  if (sb) {
+    const det = h(
+      "details",
+      { class: "sbwrap" },
+      h("summary", {}, "📖 Stat block"),
+      sb,
+    );
+    det.open = sbOpen;
+    det.addEventListener("toggle", () => (sbOpen = det.open));
+    wrap.append(det);
+  }
   return wrap;
 }
 

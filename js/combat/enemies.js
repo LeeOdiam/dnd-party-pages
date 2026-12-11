@@ -1,5 +1,11 @@
 /* Adding, revealing and naming enemies. Their HP (and how hurt they look to players): enemy-hp.js. */
-import { pickedExtras, resetLookup, saveRef, setupLookup } from "./bestiary.js";
+import {
+  pickedExtras,
+  resetLookup,
+  saveBonus,
+  saveRef,
+  setupLookup,
+} from "./bestiary.js";
 import { acForRecord, cleanAC, defBadge, defense, enemyAC } from "./defense.js";
 import { addHP, enemyLookOn, lookTier } from "./enemy-hp.js";
 import { style } from "./styles/index.js";
@@ -184,6 +190,9 @@ export function addGroup(g, upd, hidden) {
     };
     // which monster from the list it is (for its stat block, resistances, abilities, XP)
     saveRef(key, g.ref);
+    // its initiative bonus, DM-only: surprised under the 2024 rules, it rolls again (combat/surprise.js)
+    if (feature("surprise") && g.fixed == null && !noDie)
+      saveBonus(key, g.bonus);
     // legendary actions are public, so a hidden enemy keeps the number in its DM-only record until it's revealed
     if (g.legend && feature("legendary")) {
       if (isHidden) upd[where + key].legend = g.legend;

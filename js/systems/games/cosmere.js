@@ -1,6 +1,7 @@
 /* Cosmere RPG: health, focus, injuries. */
 import { condsOf } from "../../combat/conditions.js";
 import { W, quiet } from "../../core/db.js";
+import { diceOf } from "../../core/dice.js";
 import { h, toast } from "../../core/dom.js";
 import { logEvent } from "../../core/log.js";
 import { deathOf, phpOf, prof } from "../../core/state.js";
@@ -228,8 +229,71 @@ const genCos = {
   ],
 };
 
+/* ---------- the adversary's stat block (combat/statblock.js) ---------- */
+const capC = (w) => String(w || "").replace(/^./, (c) => c.toUpperCase());
+// "+7 to hit, reach 5 ft., 1d8+3 keen." → a to-hit roll and a damage roll
+function cosRolls(text) {
+  const hit = String(text || "").match(/([+-]\d+) to hit/),
+    dmg = diceOf(String(text || "").replace(/^[^,]*to hit,?/, ""));
+  return [
+    ...(hit ? [{ label: hit[1] + " to hit", expr: "1d20" + hit[1] }] : []),
+    ...(dmg ? [{ label: dmg, expr: dmg }] : []),
+  ];
+}
+function statBlockCos(m) {
+  const s = m.stats || {},
+    d = s.defenses || {},
+    at = s.attributes || {};
+  return {
+    sub:
+      "Tier " +
+      s.tier +
+      " " +
+      capC(s.role) +
+      " · " +
+      [s.size, s.type].filter(Boolean).join(" "),
+    chips: [
+      ["Physical", d.physical],
+      ["Cognitive", d.cognitive],
+      ["Spiritual", d.spiritual],
+      ["Health", s.health],
+      ["Focus", s.focus],
+      ["Investiture", s.investiture],
+      ["Deflect", s.deflect],
+      ["Move", s.movement],
+    ],
+    grid: Object.entries(at).map(([k, v]) => [k.slice(0, 3).toUpperCase(), v]),
+    lines: [
+      [
+        "Skills",
+        Object.entries(s.skills || {})
+          .map(([k, v]) => k + " +" + v)
+          .join(", "),
+      ],
+      ["Notes", s.notes],
+    ],
+    sections: [
+      {
+        title: "Actions",
+        card: true,
+        items: (s.actions || []).map((a) => ({
+          name: a.name,
+          text: a.text,
+          rolls: cosRolls(a.text),
+        })),
+      },
+      {
+        title: "Features",
+        card: "names",
+        items: (s.features || []).map((f) => ({ name: f.name, text: f.text })),
+      },
+    ],
+  };
+}
+
 export const cosmere = {
   id: "cosmere",
+  statBlock: statBlockCos,
   name: "Cosmere RPG",
   gm: "GM",
   turn: "fastslow",
@@ -324,6 +388,7 @@ export const cosmere = {
     C("unconscious", "💤", "Unconscious", "Can’t move or communicate; Prone."),
   ],
   health: {
+    hurt: (uid, n) => cosDamage(uid, n), // damage to several targets (combat/area.js)
     state: (uid) => {
       const d = deathOf(uid) || {},
         hp = phpOf(uid);

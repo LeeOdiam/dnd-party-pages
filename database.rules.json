@@ -42,6 +42,10 @@
           },
           "system": {
             ".validate": "newData.val() === 'dnd5e' || newData.val() === 'pf2e' || newData.val() === 'daggerheart' || newData.val() === 'cosmere' || newData.val() === 'coc7' || newData.val() === 'vtm5' || newData.val() === 'cpred'"
+          },
+          "edition": {
+            ".write": "auth != null && (root.child('rooms').child($code).child('meta').child('dm').val() === auth.uid && root.child('rooms').child($code).child('members').child(auth.uid).child('status').val() === 'in')",
+            ".validate": "newData.val() === '2014' || newData.val() === '2024'"
           }
         },
         "members": {
@@ -179,6 +183,14 @@
           },
           "$other": {
             ".validate": "false"
+          },
+          "surprised": {
+            "$id": {
+              ".validate": "newData.val() === true && $id.matches(/^[pe]_[A-Za-z0-9_-]{1,60}$/)"
+            }
+          },
+          "surprise": {
+            ".validate": "newData.val() === '2014' || newData.val() === '2024'"
           }
         },
         "conds": {
@@ -482,6 +494,11 @@
         "ac": {
           "$id": {
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99"
+          }
+        },
+        "ibonus": {
+          "$id": {
+            ".validate": "newData.isNumber() && newData.val() >= -20 && newData.val() <= 40"
           }
         }
       }

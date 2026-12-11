@@ -2,7 +2,8 @@
 import { style } from "./styles/index.js";
 import { R, S, members, normOrder } from "../core/state.js";
 
-export function initList() {
+// adj: { e_key: roll } to use instead of an enemy's saved roll (Start combat with 2024 surprise, combat/surprise.js)
+export function initList(adj = {}) {
   const I = R().init || {},
     ms = members(),
     rolls = R().rolls || {};
@@ -44,19 +45,21 @@ export function initList() {
         roll: roll + gun("p_" + uid),
         base: roll,
       };
-  for (const [k, e] of Object.entries(I.enemies || {}))
+  for (const [k, e] of Object.entries(I.enemies || {})) {
+    const r = adj["e_" + k] != null ? adj["e_" + k] : e.roll;
     entries["e_" + k] = {
       id: "e_" + k,
       kind: "enemy",
       key: k,
       name: e.name,
       emoji: e.emoji,
-      roll: e.roll + gun("e_" + k),
-      base: e.roll,
+      roll: r + gun("e_" + k),
+      base: r,
       lair: !!e.lair,
       look: e.look,
       ac: e.ac, // shown to players (combat/defense.js)
     };
+  }
   const list = [],
     placed = new Set();
   for (const o of normOrder(I.order)) {

@@ -5,7 +5,13 @@ import { S, inUids, isOwner, meUid, members, prof } from "../core/state.js";
 import { kick, setDM } from "../rooms/admin.js";
 import { renderLock, renderPendingCards } from "./owner.js";
 import { renderConn } from "./router.js";
-import { SYS, SYSTEM_ORDER, gm, systems } from "../systems/index.js";
+import {
+  choiceValue,
+  gameChoices,
+  gameLabel,
+  gm,
+  parseGameChoice,
+} from "../systems/index.js";
 
 export function renderLobby() {
   $("#lCode").textContent = S.code;
@@ -26,14 +32,21 @@ export function renderLobby() {
   sysBox.replaceChildren();
   if (owner && !pending) {
     const sel = h("select", {
-      onchange: (e) =>
-        W({ "meta/system": e.target.value === "dnd5e" ? null : e.target.value })
-          .then(() => toast("Game: " + systems()[e.target.value].name))
-          .catch(quiet),
+      id: "lGame",
+      onchange: (e) => {
+        const pick = parseGameChoice(e.target.value);
+        W({
+          "meta/system": pick.system === "dnd5e" ? null : pick.system,
+          "meta/edition": pick.edition,
+        })
+          .then(() => toast("Game: " + gameLabel(pick)))
+          .catch(quiet);
+      },
     });
-    SYSTEM_ORDER.forEach((k) => {
-      const o = h("option", { value: k }, systems()[k].name);
-      if (k === ((S.meta && S.meta.system) || "dnd5e")) o.selected = true;
+    const now = choiceValue(S.meta);
+    gameChoices().forEach((c) => {
+      const o = h("option", { value: c.value }, c.label);
+      if (c.value === now) o.selected = true;
       sel.append(o);
     });
     sysBox.append(h("label", {}, "Game"), sel);
@@ -42,7 +55,7 @@ export function renderLobby() {
       h(
         "div",
         { class: "muted", style: "font-size:13px" },
-        "🎲 Game: " + SYS().name,
+        "🎲 Game: " + gameLabel(),
       ),
     );
   const list = $("#lMembers");

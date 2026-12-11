@@ -1310,3 +1310,298 @@ body.has-nowbar .turnbar.dock-top {
   font-size: 14px;
   margin-top: 10px;
 }
+
+/* the dice roller (js/screens/dice.js) */
+.seg {
+  display: flex;
+  gap: 4px;
+  margin: 8px 0;
+}
+.seg button {
+  flex: 1;
+  margin: 0;
+  background: var(--panel2);
+}
+.seg button.on {
+  background: var(--gold);
+  color: #1b1408;
+  font-weight: 700;
+}
+.diceresult {
+  text-align: center;
+  background: var(--panel2);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin: 8px 0;
+}
+.diceresult small {
+  display: block;
+  color: var(--muted);
+}
+.diceresult b {
+  display: block;
+  font-size: 40px;
+  line-height: 1.15;
+}
+.diceresult b span {
+  font-size: 18px;
+}
+.dicenote {
+  font-weight: 700;
+  color: var(--gold2);
+}
+.dicewho {
+  font-size: 12px;
+  margin-top: 4px;
+}
+.dicegrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin: 8px 0 4px;
+}
+.dicegrid button {
+  margin: 0;
+  padding: 6px 0;
+}
+.diceline {
+  gap: 4px;
+}
+.diceline .iconbtn {
+  flex: 0 0 auto;
+  margin: 0;
+}
+.gameroll {
+  margin-top: 12px;
+}
+.gameroll h2 {
+  margin-bottom: 4px;
+}
+.dicefields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 8px;
+}
+.dicefield label {
+  margin: 8px 0 4px;
+}
+.dicefield.wide {
+  grid-column: 1 / -1;
+}
+.dicehist {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.dicehist h2 {
+  margin-bottom: 4px;
+}
+.gameroll > button {
+  width: 100%;
+}
+
+/* a monster's stat block (js/combat/statblock.js) */
+.sbwrap {
+  margin-top: 12px;
+}
+.sbwrap > summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 6px 0;
+}
+.statblock {
+  background: var(--panel2);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-top: 6px;
+  font-size: 14px;
+  white-space: normal;
+}
+.sb-sub {
+  color: var(--muted);
+  font-style: italic;
+  font-size: 13px;
+}
+.sb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 8px 0 4px;
+}
+.sb-chip {
+  background: #120e1a;
+  border-radius: 8px;
+  padding: 3px 8px;
+  font-weight: 600;
+}
+.sb-chip small {
+  color: var(--muted);
+  font-weight: 400;
+  margin-right: 4px;
+}
+.sb-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  text-align: center;
+  margin: 6px 0;
+}
+.sb-grid span {
+  background: #120e1a;
+  border-radius: 8px;
+  padding: 3px 0;
+  font-size: 12px;
+}
+.sb-grid small {
+  display: block;
+  color: var(--muted);
+}
+.sb-line {
+  margin: 2px 0;
+}
+.sb-head {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--gold2);
+  margin: 10px 0 4px;
+  border-bottom: 1px solid var(--line);
+}
+.sb-names {
+  color: var(--muted);
+}
+.sb-item {
+  margin: 6px 0;
+}
+.sb-tag {
+  color: var(--muted);
+  font-size: 12px;
+}
+.sb-text {
+  white-space: pre-line;
+}
+.sb-rolls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.sb-roll {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sb-roll button {
+  width: auto;
+  margin: 0;
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+.sb-res {
+  color: var(--gold2);
+}
+.sb-desc {
+  color: var(--muted);
+  font-size: 13px;
+}
+.sb-more {
+  width: 100%;
+  margin: 8px 0 0;
+}
+.lookup-info {
+  flex: none;
+  min-height: 32px;
+  min-width: 32px;
+  margin: 0;
+}
+.gen-sb {
+  cursor: pointer;
+}
+.gen-line .statblock {
+  margin: 4px 0 8px;
+}
+
+/* damage to several targets (js/combat/area.js) */
+.area .row {
+  gap: 6px;
+}
+.area .row .iconbtn {
+  flex: 0 0 auto;
+  margin: 0;
+}
+.area-save input {
+  flex: 0 0 70px;
+}
+.area-save button,
+.area-quick button {
+  margin: 0;
+}
+.area-quick {
+  margin: 10px 0 6px;
+}
+.area-rolled {
+  font-size: 13px;
+  margin-top: 6px;
+}
+.area-t {
+  margin-bottom: 6px;
+}
+.area-t.on {
+  outline: 2px solid var(--red);
+}
+.area-t.off {
+  opacity: 0.55;
+}
+.area-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+}
+.area-how {
+  flex: 0 0 auto;
+  width: auto;
+  margin: 0;
+}
+.area-how.how-half {
+  background: #3b3015;
+}
+.area-how.how-none {
+  opacity: 0.7;
+}
+.area-how.how-double {
+  background: #4a1a1a;
+}
+.area-t .name,
+.area-t .life {
+  white-space: normal;
+}
+
+/* the room's rules (js/screens/rules.js) and surprise (js/combat/surprise.js) */
+.rulepick {
+  display: block;
+  text-align: left;
+  background: var(--panel2);
+  margin: 6px 0;
+}
+.rulepick.on {
+  outline: 2px solid var(--gold);
+}
+.rulepick small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  margin-top: 2px;
+}
+.surprise-pick {
+  margin: 6px 0;
+}
+.tag.surprised {
+  background: #4a3410;
+  color: #ffcf8a;
+}

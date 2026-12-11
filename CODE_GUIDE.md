@@ -22,11 +22,13 @@ js/
     backend.js          Firebase adapter (or the test stand-in) and sign-in
     dom.js              h() element builder, screens, toasts, the pop-up sheet
     undo.js, log.js, util.js, constants.js
+    dice.js             dice: "2d6+3" read, rolled (advantage), written out; rollDie lets tests load the dice
     fuzzy.js            typo-tolerant search-as-you-type matching
   rooms/                creating/joining/leaving rooms, owner & DM actions, characters, admin/host accounts;
                         library.js: saved characters on the device (one room each, synced with the room)
   screens/              one file per screen (home, profile, lobby, player, dm) plus shared lists and the
-                        bars pinned to the top (now-bar.js: Now/Next and the DM's question bar)
+                        bars pinned to the top (now-bar.js: Now/Next and the DM's question bar);
+                        dice.js: the dice roller (🎲 at the top, for everyone); rules.js: the DM's 📘 Rules
   combat/
     order.js, turns.js  who's in the turn order; Next / Back / Start / End
     styles/             one file per turn style (see "Turn styles" below)
@@ -34,6 +36,9 @@ js/
     enemy-hp.js         an enemy's HP: the row button, the HP sheet, typed commands, how hurt it looks
     encounters.js       saved encounters
     generator.js        the encounter generator at the top of Encounters (difficulty + theme → a fight)
+    statblock.js        a monster's stat block for the DM (HP sheet, lookup ⓘ, generator lines)
+    area.js             💥 Damage several: one amount to several targets, saves, one undo step
+    surprise.js         😮 Surprise (D&D): 2014 loses the first turn, 2024 disadvantage on initiative
     bestiary.js         the monster lookup on the add-enemy name box
     forms.js            the enemy's sheet: changing its form, Unknown to players
     abilities.js        Recharge and 3/Day abilities on enemy rows; the recharge roll at its turn
@@ -143,6 +148,31 @@ the log) keeps the public name. "Reveal what it is" puts the real name back.
   on each enemy's public record whenever its HP changes; the HP itself stays DM-only.
 - *Round reminders:* `secrets/<code>/notes`, shown at the top of the DM's turn list when their round starts.
 - *My monsters:* the DM's own, kept on the device (`pq.myMonsters.<game>`), first in the lookup.
+- *Stat blocks:* `combat/statblock.js` draws the profile's `statBlock(m)` for a monster from the list: a combat card
+  (sections with `card`), then Show all. Its roll buttons use `core/dice.js` (or the game's own `dice`), for the DM
+  only: nothing is written. In the HP sheet (folded), from ⓘ in the lookup (with "Use this monster"), and under a
+  generator line when its name is tapped.
+- *Damage several:* `combat/area.js`. One amount (or dice, rolled once) to the ticked targets, each full, half,
+  none (or double). With the profile's `monsterSaves`, the DC and save roll each enemy's from its stat block.
+  Enemies go through `hpCommand` as if typed in their HP sheet ("20 fire", or `health.hurtEnemy`), players through
+  `health.hurt`. Everything is one undo step (`undoGroup` in `core/undo.js`: every write while it runs joins) and
+  the targets' own toasts are held back for a moment (`hushToasts`) so one summary shows. One log line, without
+  hidden enemies.
+- *Rule sets (D&D 2014 / 2024 / both):* the profile's `editions`; the room's is `meta/edition` (none: both),
+  read with `roomEdition()` (`systems/index.js`). The Game list (`gameChoices`) shows each as an entry of its own
+  ("dnd5e:2014"); the room creator picks it, and the DM can change it later (📘 Rules, `screens/rules.js`; the
+  rules let the DM write `meta/edition` only). It decides the monster list (`edPref` / `edFixed` in
+  `combat/bestiary.js`: one set only, no switch), difficulty and the generator (`rules2014` in the D&D profile),
+  surprise, the lair action button (a `features.lair` getter) and the Exhaustion text (a `desc` getter).
+  Without one (both, and every room from before) the monster list's switch decides, as before.
+- *Surprise (D&D):* `combat/surprise.js`. Before combat the DM ticks who's surprised (`init/surprised`, and
+  `init/surprise` for the rule in a room with both). 2014: starting combat marks their reaction used and Next
+  skips them in round 1 (`skipSurprised`, in `dmStartInner` and `dmNext`). 2024: players' Roll for me rolls twice
+  and keeps the lower (a player who had rolled is asked again); enemies roll again when combat starts and keep
+  the lower, from the bonus saved when they were added (`secrets/<code>/ibonus`) or the monster list's.
+- *Dice roller:* `screens/dice.js`. To the table writes one log line (players can add log lines); just me writes
+  nothing. Players default to the table, the DM to just me (`pq.diceTo.<dm|player>`). The profile's `dice` add the
+  game's own rolls (see `systems/index.js`).
 
 **Saved characters** (`rooms/library.js`, screens in `screens/characters.js`): kept on the device
 (`pq.chars`), each for one game and in one room at most. The profile's `level` and `sheet` (see `systems/index.js`)
@@ -174,7 +204,8 @@ time it's used, so it then works offline.
   `clearEnemyData`), so leaving, kicking, new characters and new phones handle it automatically.
 - **Values several files change** live on `app` (in `core/state.js`): an imported variable can't be
   reassigned from another file.
-- **Undo:** wrap a DM action in `U('Label', fn)`; its first write becomes one undo step.
+- **Undo:** wrap a DM action in `U('Label', fn)`; its first write becomes one undo step. For an action that makes
+  several writes through other code (damage to several targets), `undoGroup('Label', fn)` makes them all one step.
 - **Rules:** a new database path needs a rule in `database.rules.json`, or writes to it are refused.
 
 ## Developer commands

@@ -12,7 +12,7 @@ import { recordUndo } from "./undo.js";
 
 const reportOnce = (e) => {
   if (e && typeof e === "object" && !e.reported) {
-    toast(errText(e));
+    toast(errText(e), true);
     try {
       e.reported = true;
     } catch {}
@@ -38,7 +38,7 @@ const checkPaths = (paths, prefix) => {
 
 export const W = (upd) => {
   checkPaths(Object.keys(upd), "rooms/x/");
-  if (app.undoLabel) {
+  if (app.undoLabel || app.undoGroup) {
     const abs = {};
     for (const [k, v] of Object.entries(upd))
       abs["rooms/" + S.code + "/" + k] = v;
@@ -49,6 +49,6 @@ export const W = (upd) => {
 
 export const WR = (upd) => {
   checkPaths(Object.keys(upd), "");
-  if (app.undoLabel) recordUndo(upd);
+  if (app.undoLabel || app.undoGroup) recordUndo(upd);
   return B.update("", upd).catch(reportOnce);
 };

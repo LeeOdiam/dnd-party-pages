@@ -1,4 +1,5 @@
 /* Daggerheart: HP slots, thresholds, armor, stress, hope, death moves. */
+import { diceOf, signed } from "../../core/dice.js";
 import { confirmTap, h, toast } from "../../core/dom.js";
 import { logEvent } from "../../core/log.js";
 import { deathOf, prof } from "../../core/state.js";
@@ -503,11 +504,119 @@ const genDh = {
   ],
 };
 
+/* ---------- the dice roller's game roll (screens/dice.js): Duality dice ---------- */
+// a Hope d12 and a Fear d12 plus the modifier; advantage adds a d6, disadvantage takes one away; doubles: a critical
+const sgn = (n) => (n < 0 ? " − " : " + ") + Math.abs(n);
+const DH_DICE = [
+  {
+    id: "duality",
+    label: "Duality dice",
+    fields: [
+      { id: "mod", label: "Modifier", min: -20, max: 20, def: 0 },
+      { id: "adv", label: "Advantage", kind: "adv" },
+    ],
+    roll(v) {
+      const hope = rollDie(12),
+        fear = rollDie(12),
+        d6 = v.adv ? rollDie(6) * (v.adv === "dis" ? -1 : 1) : 0,
+        total = hope + fear + d6 + (v.mod || 0);
+      const note =
+        hope === fear
+          ? "Critical success!"
+          : hope > fear
+            ? "with Hope"
+            : "with Fear";
+      const detail =
+        "Hope " +
+        hope +
+        " · Fear " +
+        fear +
+        (d6 ? " ·" + sgn(d6) + " (d6)" : "") +
+        (v.mod ? " ·" + sgn(v.mod) : "");
+      return {
+        total,
+        note,
+        detail,
+        line: "Duality dice: " + detail + " = " + total + " " + note,
+      };
+    },
+  },
+];
+
+/* ---------- the adversary's stat block (combat/statblock.js) ---------- */
+function statBlockDh(m) {
+  const s = m.stats || {},
+    feats = s.features || [],
+    atk = Number(String(s.attack || "").replace(/[^-\d]/g, "")) || 0;
+  const feat = (f) => ({ name: f.name, tag: f.type, text: f.text });
+  return {
+    sub: "Tier " + s.tier + " " + s.type,
+    chips: [
+      ["Difficulty", s.difficulty],
+      [
+        "Thresholds",
+        s.thresholds
+          ? s.thresholds.major + " / " + s.thresholds.severe
+          : "None",
+      ],
+      ["HP", s.hp],
+      ["Stress", s.stress],
+      ["Attack", s.attack],
+    ],
+    lines: [
+      ["Motives", s.motives],
+      ["Experience", (s.experience || []).join(", ")],
+    ],
+    sections: [
+      {
+        title: "Attack",
+        card: true,
+        items: s.weapon
+          ? [
+              {
+                name: s.weapon.name,
+                tag: s.weapon.range,
+                text: s.weapon.damage,
+                rolls: [
+                  {
+                    label: signed(atk) + " to hit",
+                    expr: "1d20" + signed(atk),
+                  },
+                  ...(diceOf(s.weapon.damage)
+                    ? [
+                        {
+                          label: s.weapon.damage,
+                          expr: diceOf(s.weapon.damage),
+                        },
+                      ]
+                    : []),
+                ],
+              },
+            ]
+          : [],
+      },
+      {
+        title: "Actions and reactions",
+        card: true,
+        items: feats.filter((f) => f.type !== "Passive").map(feat),
+      },
+      {
+        title: "Passives",
+        card: "names",
+        items: feats.filter((f) => f.type === "Passive").map(feat),
+      },
+    ],
+    text: s.description,
+  };
+}
+
 export const daggerheart = {
   id: "daggerheart",
+  statBlock: statBlockDh,
   name: "Daggerheart",
   // Battle Points: no party level needed, and no XP in Daggerheart
   encounter: { level: false, rate: rateDh, gen: genDh },
+  dice: DH_DICE,
   gm: "GM",
   turn: "spotlight",
   hpName: "HP",
@@ -585,6 +694,7 @@ export const daggerheart = {
     C("unconscious", "💤", "Unconscious", "Out of action after Avoid Death."),
   ],
   health: {
+    hurt: (uid, n) => dhDamage(uid, n, false), // damage to several targets (combat/area.js)
     state: (uid) => {
       const d = deathOf(uid) || {};
       if (d.dead) return "dead";

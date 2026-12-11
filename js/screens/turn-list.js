@@ -8,6 +8,7 @@ import { formButton, openForms } from "../combat/forms.js";
 import { initList } from "../combat/order.js";
 import { entOf } from "../combat/styles/common.js";
 import { style } from "../combat/styles/index.js";
+import { surpriseTag } from "../combat/surprise.js";
 import { dmEditRoll, dmMove, dmRemoveEntry } from "../combat/turns.js";
 import { avatar, h, openSheet } from "../core/dom.js";
 import { R, app, dmView, meUid, prof } from "../core/state.js";
@@ -86,6 +87,7 @@ export function renderInitList(container, opts) {
       p.name,
       mine ? h("span", { class: "tag" }, "you") : null,
       v.shownAs ? unknownTag(v) : null,
+      surpriseTag(e.id),
       e.boss
         ? h(
             "span",

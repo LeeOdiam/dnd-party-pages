@@ -20,7 +20,7 @@ import { getRole } from "./accounts.js";
 import { unlinkRoom, watchCharacter } from "./library.js";
 import { showHome } from "../screens/home.js";
 import { afterRoomChange, renderConn, route } from "../screens/router.js";
-import { systems } from "../systems/index.js";
+import { parseGameChoice } from "../systems/index.js";
 
 /* ---------- entering / leaving a room ---------- */
 // Enter a room. If you're already a member, your saved character is kept and `profile` is ignored.
@@ -342,16 +342,32 @@ export async function createRoom(profile) {
   }
   if (!code) throw new Error("Could not find a free room code, try again.");
   const meta = { owner: uid, phase: "lobby", locked: false, created: B.TS };
-  const sysPick = $("#roomSystem").value;
-  if (sysPick && systems()[sysPick] && sysPick !== "dnd5e")
-    meta.system = sysPick;
+  const sysPick = $("#roomSystem").value,
+    pick = parseGameChoice(sysPick);
+  if (pick.system !== "dnd5e") meta.system = pick.system;
+  if (pick.edition) meta.edition = pick.edition; // the rule set (D&D 2014 or 2024); none: both
   store.set("pq.lastSystem", sysPick);
   const rn = ($("#roomName").value || "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 40);
   if (rn) meta.name = rn;
-  await B.set("rooms/" + code + "/meta", meta);
+  try {
+    await B.set("rooms/" + code + "/meta", meta);
+  } catch (e) {
+    // database rules from before rule sets: make the room with both, and say what to do
+    if (!meta.edition) throw e;
+    delete meta.edition;
+    await B.set("rooms/" + code + "/meta", meta);
+    setTimeout(
+      () =>
+        toast(
+          "Made as D&D 5e (2014 + 2024): publish the new database rules (SETUP.md) to pick 2014 or 2024.",
+          true,
+        ),
+      800,
+    );
+  }
   $("#roomName").value = "";
   return enterRoom(code, profile);
 }

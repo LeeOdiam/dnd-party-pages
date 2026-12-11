@@ -1,4 +1,5 @@
 /* Your character in a room (remembered per campaign on this device). */
+import { surprisedRoll } from "../combat/surprise.js";
 import { COLORS, EMOJIS } from "../core/constants.js";
 import { W, WR, quiet } from "../core/db.js";
 import {
@@ -251,12 +252,15 @@ export function rollMyInitiative() {
   const c = charStore.get(),
     bonus = cleanRoll($("#pBonus").value) || 0;
   charStore.set({ ...c, bonus });
-  const d = rollDie(SYS().initDie || 20),
+  // surprised under the 2024 rules: two dice, the lower kept
+  const sr = surprisedRoll(SYS().initDie || 20),
+    d = sr ? sr.d : rollDie(SYS().initDie || 20),
     total = Math.max(-20, Math.min(99, d + bonus));
   W({ ["rolls/" + meUid()]: total })
     .then(() =>
       toast(
         "🎲 " +
+          (sr ? "(" + sr.note + ") " : "") +
           d +
           (bonus ? (bonus > 0 ? " + " : " − ") + Math.abs(bonus) : "") +
           " = " +

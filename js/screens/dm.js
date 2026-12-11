@@ -1,5 +1,6 @@
 /* The DM screen. */
 import { watchTurns } from "../combat/abilities.js";
+import { openArea } from "../combat/area.js";
 import {
   bestiaryReady,
   lookupGame,
@@ -24,6 +25,7 @@ import {
   renderReminders,
 } from "../combat/reminders.js";
 import { style } from "../combat/styles/index.js";
+import { openSurprise, surprisedMap } from "../combat/surprise.js";
 import { dmEnd, dmNext, dmPrev, dmStart } from "../combat/turns.js";
 import { W, quiet } from "../core/db.js";
 import {
@@ -53,6 +55,7 @@ import { renderNowBar } from "./now-bar.js";
 import { renderLock, renderOwnerCard, renderPendingCards } from "./owner.js";
 import { clearQuestions, nextQuestion, renderQueueList } from "./queue.js";
 import { renderConn } from "./router.js";
+import { openRules, rulesShort } from "./rules.js";
 import { renderInitList } from "./turn-list.js";
 import { placeControls } from "./turn-view.js";
 import { SYS, feature } from "../systems/index.js";
@@ -86,6 +89,12 @@ export function renderDM() {
   $("#dAsk").classList.toggle("hide", !st.askLabel);
   if (st.askLabel) $("#dAsk").textContent = st.askLabel;
   $("#dLair").classList.toggle("hide", !feature("lair"));
+  // D&D: surprise before combat, and the room's rules (2014, 2024 or both)
+  const nSur = Object.keys(surprisedMap()).length;
+  $("#dSurprise").classList.toggle("hide", !feature("surprise") || !!I.active);
+  $("#dSurprise").textContent = "😮 Surprise" + (nSur ? " (" + nSur + ")" : "");
+  $("#dRules").classList.toggle("hide", !SYS().editions);
+  if (SYS().editions) $("#dRules").textContent = "📘 Rules: " + rulesShort();
   // add-enemy form: only the inputs this turn style uses
   $("#eBossWrap").classList.toggle("hide", !ef.boss);
   $("#eRel").classList.toggle("hide", !ef.rel);
@@ -241,6 +250,7 @@ export function wireDM() {
   $("#dUndoBtn").onclick = doUndo;
 
   $("#dEnc").onclick = () => openSheet("Encounters", encounterSheet);
+  $("#dArea").onclick = openArea;
 
   $("#dNext").onclick = nextQuestion;
 
@@ -270,6 +280,8 @@ export function wireDM() {
   $("#dPassive").onclick = openPassiveCheck;
 
   $("#dLair").onclick = addLair;
+  $("#dSurprise").onclick = openSurprise;
+  $("#dRules").onclick = openRules;
 
   $("#dPartyHP").onclick = togglePartyHP;
 

@@ -2,6 +2,7 @@
 import { condsOf } from "../../combat/conditions.js";
 import { initList } from "../../combat/order.js";
 import { W, quiet } from "../../core/db.js";
+import { diceOf, signed } from "../../core/dice.js";
 import { h, toast } from "../../core/dom.js";
 import { R, S, deathOf, meUid, phpOf } from "../../core/state.js";
 import { rollDie } from "../../core/util.js";
@@ -481,8 +482,187 @@ const genPf = {
   ],
 };
 
+/* ---------- degrees of success (GM Core): 10 over the DC is a critical success, 10 under a critical failure;
+   a natural 20 makes it one better, a natural 1 one worse ---------- */
+export const PF_DEGREES = [
+  "Critical failure",
+  "Failure",
+  "Success",
+  "Critical success",
+];
+export function pfDegree(total, nat, dc) {
+  let d = total >= dc + 10 ? 3 : total >= dc ? 2 : total <= dc - 10 ? 0 : 1;
+  if (nat === 20) d++;
+  if (nat === 1) d--;
+  return Math.max(0, Math.min(3, d));
+}
+const PF_DICE = [
+  {
+    id: "check",
+    label: "Check vs DC",
+    fields: [
+      { id: "mod", label: "Modifier", min: -10, max: 60, def: 0 },
+      { id: "dc", label: "DC", min: 1, max: 70, optional: true },
+    ],
+    roll(v) {
+      const d = rollDie(20),
+        total = d + (v.mod || 0),
+        known = v.dc != null && v.dc !== "";
+      const note = known
+        ? PF_DEGREES[pfDegree(total, d, v.dc)] + " vs DC " + v.dc
+        : "";
+      const detail =
+        "d20 " +
+        d +
+        (v.mod ? (v.mod > 0 ? " + " : " − ") + Math.abs(v.mod) : "");
+      return {
+        total,
+        note: [d === 20 ? "natural 20" : d === 1 ? "natural 1" : "", note]
+          .filter(Boolean)
+          .join(" · "),
+        detail,
+        line: "check: " + detail + " = " + total + (note ? " · " + note : ""),
+      };
+    },
+  },
+];
+
+/* ---------- the monster's stat block (combat/statblock.js), and its basic saves (combat/area.js) ---------- */
+const capPf = (w) => String(w || "").replace(/^./, (c) => c.toUpperCase());
+const listPf = (x) => (Array.isArray(x) ? x.join(", ") : x || "");
+function statBlockPf(m) {
+  const s = m.stats || {},
+    sv = s.saves || {};
+  const bonuses = (o) =>
+    Object.entries(o || {})
+      .filter(([, v]) => typeof v === "number")
+      .map(([k, v]) => capPf(k) + " " + signed(v))
+      .join(", ");
+  const speed = Object.entries(s.speed || {})
+    .map(([k, v]) => (k === "land" ? v + " ft." : k + " " + v + " ft."))
+    .join(", ");
+  return {
+    sub:
+      "Level " +
+      s.level +
+      " · " +
+      [
+        s.rarity && s.rarity !== "common" ? capPf(s.rarity) : "",
+        s.size,
+        ...(s.traits || []).map(capPf),
+      ]
+        .filter(Boolean)
+        .join(", "),
+    chips: [
+      ["AC", s.ac + (s.acDetails ? " " + s.acDetails : "")],
+      ["HP", s.hp + (s.hpDetails ? " " + s.hpDetails : "")],
+      ["Speed", speed],
+      ["Perception", signed(s.perception || 0)],
+      [
+        "Saves",
+        "Fort " +
+          signed(sv.fort || 0) +
+          ", Ref " +
+          signed(sv.ref || 0) +
+          ", Will " +
+          signed(sv.will || 0),
+      ],
+    ],
+    grid: ["str", "dex", "con", "int", "wis", "cha"].map((a) => [
+      a.toUpperCase(),
+      signed((s.abilities || {})[a] || 0),
+    ]),
+    lines: [
+      ["Saves", sv.detail],
+      ["Skills", bonuses(s.skills)],
+      ["Senses", listPf(s.senses)],
+      ["Languages", listPf(s.languages)],
+      ["Immunities", listPf(s.immunities)],
+      ["Resistances", listPf(s.resistances)],
+      ["Weaknesses", listPf(s.weaknesses)],
+      ["Gear", listPf(s.gear)],
+    ],
+    sections: [
+      {
+        title: "Strikes",
+        card: true,
+        items: (s.strikes || []).map((k) => ({
+          name: (k.ranged ? "Ranged: " : "Melee: ") + k.name,
+          tag: listPf(k.traits),
+          text: k.effects
+            ? "Plus " + k.effects.map((x) => x.replace(/-/g, " ")).join(", ")
+            : "",
+          rolls: [
+            {
+              label: signed(k.attack) + " to hit",
+              expr: "1d20" + signed(k.attack),
+            },
+            ...(diceOf(k.damage)
+              ? [{ label: k.damage, expr: diceOf(k.damage) }]
+              : []),
+          ],
+        })),
+      },
+      {
+        title: "Spells",
+        card: true,
+        items: (s.spellcasting || []).map((sp) => ({
+          name: sp.name,
+          tag:
+            "DC " + sp.dc + (sp.attack ? ", attack " + signed(sp.attack) : ""),
+          text: Object.entries(sp.spells || {})
+            .sort((a, b) => (Number(b[0]) || 0) - (Number(a[0]) || 0))
+            .map(
+              ([r, l]) =>
+                (r === "0" ? "Cantrips" : "Rank " + r) + ": " + listPf(l),
+            )
+            .join("; "),
+          rolls: sp.attack
+            ? [
+                {
+                  label: signed(sp.attack) + " spell attack",
+                  expr: "1d20" + signed(sp.attack),
+                },
+              ]
+            : [],
+        })),
+      },
+      {
+        title: "Abilities",
+        card: "names",
+        items: (s.specialAbilities || []).map((a) => ({
+          name: a.name,
+          tag: [
+            a.actions && a.actions !== "passive" ? a.actions : "",
+            listPf(a.traits),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          text: a.text && a.text !== a.name ? a.text : "",
+        })),
+      },
+    ],
+    text: s.description,
+  };
+}
+// basic saves: critical success none, success half, failure full, critical failure double
+const savesPf = {
+  double: true, // the damage sheet offers Double too
+  list: [
+    ["fort", "Fortitude"],
+    ["ref", "Reflex"],
+    ["will", "Will"],
+  ],
+  bonus: (m, id) => ((m.stats || {}).saves || {})[id] || 0,
+  result: (total, nat, dc) =>
+    ["double", "full", "half", "none"][pfDegree(total, nat, dc)],
+};
+
 export const pf2e = {
   id: "pf2e",
+  statBlock: statBlockPf,
+  monsterSaves: savesPf,
+  dice: PF_DICE,
   name: "Pathfinder 2e",
   // encounter threat, and XP when it ends: each character gets the encounter's XP (scaled for party size)
   encounter: {
@@ -664,6 +844,7 @@ export const pf2e = {
     C("undetected", "❔", "Undetected", "Foes don’t know where you are."),
   ],
   health: {
+    hurt: (uid, n) => pf2Damage(uid, n, false), // damage to several targets (combat/area.js)
     damageTypes: "flat", // "12 fire" against a monster: immunity 0, + weakness, − resistance
     damageTypeList: [
       "acid",

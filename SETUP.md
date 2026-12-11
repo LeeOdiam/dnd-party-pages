@@ -112,6 +112,11 @@ protect your data. To also stop the settings working from any other website:
 - **Passive scores** (D&D): your passive Perception, Insight and Investigation. Only you and the DM can see them.
 
 ### Players at the table
+- **🎲 Dice** (top of the screen, for everyone): tap dice or type `2d6+3`, roll with advantage or disadvantage on a
+  single d20, and choose **📢 To the table** (a line in the combat log) or **🤫 Just me**. Games with dice of their
+  own have them too: Daggerheart's Duality dice (with Hope or Fear), Vampire dice pools with Hunger dice,
+  Call of Cthulhu's d100 with bonus and penalty dice, Cyberpunk's d10 with criticals, Pathfinder against a DC.
+  The DM's rolls are just for them unless they choose the table.
 - **✋ I have a question** asks what kind: just raise your hand, quick question, rules question, or "I want to do something".
 - **"You're up next"** appears (and the phone buzzes on Android) when you're on deck.
 
@@ -138,6 +143,25 @@ protect your data. To also stop the settings working from any other website:
   plan for another group. Tap 🎲 on a line to swap that monster, **Make another** for a new one, then **Add to
   fight**, **🫥 Add hidden**, or **💾 Save** it with your encounters. Sea creatures only turn up at sea, and
   D&D uses the rule set chosen in the monster list.
+- **📖 Stat blocks:** for a monster from the list, the DM sees its stat block: in its HP sheet (📖 Stat block), from
+  ⓘ in the monster lookup (then **Use this monster**), and under a line of **Make an encounter** (tap its name).
+  A combat card first (defences, HP, speed, attacks, its traits by name), **Show all** for the rest. Tap an attack
+  or damage to roll it: only you see it.
+- **💥 Damage several:** for a fireball or a breath weapon. Type the damage once (or dice like `8d6`, rolled once),
+  pick its type, tick who's hit (**All enemies**, **All players**). Tap a target to switch Full, Half or None
+  (Pathfinder: Double too). In D&D and Pathfinder pick the save and type the DC, then **🎲 Roll saves** rolls each
+  enemy's from its stat block; set players' yourself. Resistances, Daggerheart thresholds and concentration
+  checks work as in the HP sheet. **Undo** takes the whole thing back, and the log gets one line (hidden enemies
+  aren't in it).
+- **😮 Surprise** (D&D, before combat): tick who's surprised, players and enemies. With the 2014 rules they lose
+  their first turn (Next skips them in round 1) and have no reaction until then. With the 2024 rules they roll
+  initiative with disadvantage: players' **Roll for me** rolls twice and keeps the lower (anyone who had already
+  rolled is asked again), and enemies roll again when you press Start combat and keep the lower. In a room with
+  both rule sets you pick which rule each time.
+- **📘 Rules** (D&D): which rules the room plays by, **2024**, **2014** or **2014 + 2024**. The room creator picks it
+  with the game (the Game list has all three); the DM can change it later. It decides the monster list (one book,
+  or both with the switch), how hard fights are rated and the encounter generator, surprise, the lair action
+  button (2014 only) and the Exhaustion text. Rooms from before play both, as they did.
 - **🏰 Add lair action:** adds a lair action at initiative 20 that loses ties.
 - **Conditions** (tap ＋ Condition or ✎ Edit on any row): the 15 conditions, Exhaustion levels, concentration,
   reaction used, and for enemies **⚜ legendary actions** (tap the ⚜ badge to spend one; they refill on its turn).
@@ -156,7 +180,7 @@ protect your data. To also stop the settings working from any other website:
   or enemy HP.
 
 ### Game systems
-When you create a room, pick the game under **Game**. The room creator can change it in the waiting room before pressing Start. Each game gets its own turn order, conditions and rules for going down. In every game, conditions that aren't in the list can be added under **Other**.
+When you create a room, pick the game under **Game** (for D&D, also which rules: 2024, 2014, or both). The room creator can change it in the waiting room before pressing Start. Each game gets its own turn order, conditions and rules for going down. In every game, conditions that aren't in the list can be added under **Other**.
 
 | Game | Turn order | Going down |
 |---|---|---|

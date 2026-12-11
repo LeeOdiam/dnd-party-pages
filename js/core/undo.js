@@ -20,6 +20,17 @@ export function valAt(abs) {
 }
 
 export function recordUndo(absUpd) {
+  // inside undoGroup: every write joins the one step (the value before the first change of each path)
+  const g = app.undoGroup;
+  if (g && isDM()) {
+    for (const k of Object.keys(absUpd))
+      if (!(k in g.inv)) {
+        const v = valAt(k);
+        if (v !== undefined) g.inv[k] = v;
+      }
+    app.undoLabel = null;
+    return;
+  }
   if (!app.undoLabel || !isDM()) return;
   const inv = {};
   for (const k of Object.keys(absUpd)) {
@@ -47,6 +58,23 @@ export const U =
       app.undoLabel = null;
     }
   };
+
+// several changes as one undo step (damage to several targets): every write made while fn runs joins it
+export function undoGroup(label, fn) {
+  const g = { label, inv: {}, code: S.code };
+  app.undoGroup = g;
+  try {
+    return fn();
+  } finally {
+    app.undoGroup = null;
+    app.undoLabel = null;
+    if (Object.keys(g.inv).length) {
+      UNDO.push(g);
+      if (UNDO.length > 25) UNDO.shift();
+      renderUndo();
+    }
+  }
+}
 
 export function renderUndo() {
   const btn = $("#dUndoBtn");

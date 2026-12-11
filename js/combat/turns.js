@@ -5,6 +5,12 @@ import { clearFightGroups, fightGroups, setFightGroups } from "./enemies.js";
 import { initList } from "./order.js";
 import { entOf } from "./styles/common.js";
 import { rollMode, style } from "./styles/index.js";
+import {
+  skipSurprised,
+  surpriseRolls,
+  surpriseRule,
+  surprisedMap,
+} from "./surprise.js";
 import { W, WR, quiet } from "../core/db.js";
 import { toast } from "../core/dom.js";
 import { logEvent } from "../core/log.js";
@@ -12,7 +18,7 @@ import { clearEnemyData } from "../core/schema.js";
 import { R, S, app, entityName, normOrder, prof } from "../core/state.js";
 import { U, UNDO } from "../core/undo.js";
 import { cleanRoll } from "../core/util.js";
-import { sysConds } from "../systems/index.js";
+import { feature, sysConds } from "../systems/index.js";
 
 /* ---------- turn changes: timers, reactions, legendary actions ---------- */
 // adds the bookkeeping for moving the turn from `fromId` to `toId` into `upd` (paths relative to the room)
@@ -92,14 +98,19 @@ export const dmNext = U("Next turn", () => {
   let i = L.findIndex((e) => e.id === I.currentId) + 1,
     round = I.round || 1,
     wrapped = false;
+  const upd = {},
+    notes = [];
+  // surprise, 2014 rules: in round 1 the surprised lose their turn
+  if (round === 1) i = skipSurprised(L, i, upd, notes);
   if (i >= L.length) {
     i = 0;
     round++;
     wrapped = true;
+    for (const id of Object.keys(surprisedMap()))
+      upd["init/surprised/" + id] = null; // surprise only lasts the first round
   }
   if (wrapped && st.onWrap && st.onWrap(I, round)) return;
-  const upd = { "init/currentId": L[i].id, "init/round": round },
-    notes = [];
+  Object.assign(upd, { "init/currentId": L[i].id, "init/round": round });
   turnBookkeeping(I.currentId, L[i].id, wrapped, upd, notes);
   W(upd)
     .then(() => {
@@ -132,32 +143,55 @@ export function dmPrevInner() {
 export const dmStart = U("Start combat", () => dmStartInner());
 
 export function dmStartInner() {
-  const L = initList();
+  const notes = [],
+    upd = {};
+  // surprise (D&D): 2024, surprised enemies rolled again with disadvantage before the order is set
+  const adj = surpriseRolls(upd, notes);
+  const L = initList(adj);
   if (!L.length) {
     toast("Add some rolls first.");
     return;
   }
   clearFallen(); // XP for this fight starts from nothing
   app.lastXP = null;
-  const upd = {
+  // 2014: the surprised lose their first turn (no reaction until then); everyone surprised: round 2 begins
+  const sur = surprisedMap(),
+    react = {};
+  let first = 0,
+    round = 1;
+  if (feature("surprise") && surpriseRule() === "2014") {
+    first = skipSurprised(L, 0, upd, notes);
+    for (const k of Object.keys(upd)) if (k.startsWith("react/")) delete upd[k]; // the react node is written whole, below
+    for (const e of L.slice(first)) if (sur[e.id]) react[e.id] = true;
+    if (first >= L.length) {
+      first = 0;
+      round = 2;
+      for (const id of Object.keys(sur)) upd["init/surprised/" + id] = null;
+    }
+  } else if (Object.keys(sur).length) upd["init/surprised"] = null; // 2024: done with once rolled
+  Object.assign(upd, {
     "init/active": true,
-    "init/round": 1,
-    "init/currentId": L[0].id,
+    "init/round": round,
+    "init/currentId": L[first].id,
     "init/rollcall": false,
-  };
+  });
   const st = style();
   if (st.start) st.start(upd, L);
-  if (R().react) upd.react = null;
+  if (R().react || Object.keys(react).length)
+    upd.react = Object.keys(react).length ? react : null;
   for (const [k, lg] of Object.entries(R().legend || {}))
     if (lg.left < lg.max) upd["legend/" + k + "/left"] = lg.max;
   W(upd)
-    .then(() =>
+    .then(() => {
       logEvent(
         "⚔️ Combat started: " +
           L.filter((e) => !e.lair).length +
           " in the fight",
-      ),
-    )
+      );
+      notes.forEach((n) => logEvent(n));
+      if (round === 2) logEvent("— Round 2 —");
+      if (notes.length) toast(notes.join(" · "));
+    })
     .catch(quiet);
 }
 

@@ -10,6 +10,7 @@ import {
 import { defenseRow } from "../../combat/defense.js";
 import { passivesRow } from "../../combat/passives.js";
 import { W, quiet } from "../../core/db.js";
+import { diceOf, signed } from "../../core/dice.js";
 import { closeSheet, confirmTap, h, openSheet, toast } from "../../core/dom.js";
 import { R, S, deathOf, isDM, meUid, phpOf, prof } from "../../core/state.js";
 import { rollDie, store } from "../../core/util.js";
@@ -23,6 +24,7 @@ import {
   soak,
   who,
 } from "../hp.js";
+import { roomEdition } from "../index.js";
 import { levelRow } from "../widgets.js";
 
 /* =========================================================
@@ -118,11 +120,25 @@ export const CONDITIONS = [
   },
 ];
 
+// a copy keeps desc live (a spread would read it once, while the app is still loading)
+const withDesc = (o) =>
+  Object.defineProperty(o, "desc", {
+    get: () => EXHAUSTION.desc,
+    enumerable: true,
+  });
+export const EXHAUSTION_TEXT = {
+  2014: "Levels 1–6: 1 disadvantage on ability checks · 2 speed halved · 3 disadvantage on attacks and saves · 4 HP maximum halved · 5 speed 0 · 6 death. The effects add up.",
+  2024: "Levels 1–6: −2 per level to d20 tests and −5 ft. of speed per level. Level 6 is death. A long rest takes 1 level off.",
+  both: "Levels 1–6. Penalties grow with each level (2024 rules: −2 per level to d20 tests and −5 ft. speed per level). Level 6 is death.",
+};
 export const EXHAUSTION = {
   id: "exhaustion",
   icon: "🥱",
   name: "Exhaustion",
-  desc: "Levels 1–6. Penalties grow with each level (2024 rules: −2 per level to d20 tests and −5 ft. speed per level). Level 6 is death.",
+  // the room's rules (meta/edition) say which
+  get desc() {
+    return EXHAUSTION_TEXT[roomEdition() || "both"];
+  },
 };
 
 export function dndState(uid) {
@@ -980,7 +996,13 @@ const THRESH_2014 = [
 const MULT_2014 = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5];
 const comma = (n) => Math.round(n).toLocaleString("en-US");
 // the DM's rule set, from the monster list's switch
-const rules2014 = () => store.get("pq.bestiaryEd.dnd5e", "2024") === "2014";
+// the room's rules (2014 or 2024), or for a room with both, the switch in the monster list
+const rules2014 = () => {
+  const ed = roomEdition();
+  return ed
+    ? ed === "2014"
+    : store.get("pq.bestiaryEd.dnd5e", "2024") === "2014";
+};
 const lvl5e = (p) => Math.max(1, Math.min(20, p.level || 1));
 const xpOf = (e) => (e.stats && e.stats.xp) || 0;
 const totalXP = (foes) => foes.reduce((a, e) => a + xpOf(e), 0);
@@ -1068,7 +1090,9 @@ function kind5e(e) {
 const gen5e = {
   note: () =>
     (rules2014() ? "2014" : "2024") +
-    " rules and monsters (switch them in the monster list)",
+    (roomEdition()
+      ? " rules and monsters (the room's rules)"
+      : " rules and monsters (switch them in the monster list)"),
   // the same lines as the ⚖️ rating; 2024 has no Deadly, so here it's up to half again over High
   choices(p) {
     const lvl = lvl5e(p),
@@ -1172,8 +1196,132 @@ const gen5e = {
   ],
 };
 
+/* ---------- the monster's stat block (combat/statblock.js), and its saving throws (combat/area.js) ---------- */
+const ABIL = ["str", "dex", "con", "int", "wis", "cha"];
+const abMod = (score) => Math.floor(((score || 10) - 10) / 2);
+const cap = (w) => String(w || "").replace(/^./, (c) => c.toUpperCase());
+const crText = (cr) =>
+  cr === 0.125 ? "1/8" : cr === 0.25 ? "1/4" : cr === 0.5 ? "1/2" : String(cr);
+const listOf = (x) => (Array.isArray(x) ? x.join(", ") : x || "");
+// "per day 3" → 3/Day; "recharge on roll 1d6 5" → Recharge 5–6
+function usage5e(u) {
+  let m;
+  if (!u) return "";
+  if ((m = u.match(/^per day (\d+)/))) return m[1] + "/Day";
+  if ((m = u.match(/^recharge on roll \S+ (\d)/)))
+    return "Recharge " + (m[1] === "6" ? "6" : m[1] + "–6");
+  if (u === "recharge after rest") return "Recharges after a rest";
+  return u;
+}
+const items5e = (list) =>
+  (list || []).map((i) => ({
+    name: i.name,
+    tag: [usage5e(i.usage), i.dc ? "DC " + i.dc : ""]
+      .filter(Boolean)
+      .join(" · "),
+    text: i.desc,
+    rolls: [
+      ...(typeof i.attack === "number"
+        ? [
+            {
+              label: signed(i.attack) + " to hit",
+              expr: "1d20" + signed(i.attack).replace("−", "-"),
+            },
+          ]
+        : []),
+      ...(i.damage || [])
+        .map((d) => (diceOf(d) ? { label: d, expr: diceOf(d) } : null))
+        .filter(Boolean),
+    ],
+  }));
+function statBlock5e(m) {
+  const s = m.stats || {},
+    ab = s.abilities || {};
+  const speed = Object.entries(s.speed || {})
+    .map(([k, v]) =>
+      k === "walk" ? v : k === "hover" ? (v ? "hover" : "") : k + " " + v,
+    )
+    .filter(Boolean)
+    .join(", ");
+  const senses = Object.entries(s.senses || {})
+    .map(([k, v]) =>
+      k === "passive_perception" ? "passive Perception " + v : k + " " + v,
+    )
+    .join(", ");
+  const bonuses = (o) =>
+    Object.entries(o || {})
+      .map(([k, v]) => cap(k) + " " + signed(v))
+      .join(", ");
+  return {
+    sub:
+      [s.size, (s.type || "") + (s.subtype ? " (" + s.subtype + ")" : "")]
+        .filter(Boolean)
+        .join(" ") +
+      (s.alignment ? ", " + s.alignment : "") +
+      (m.ed ? " · " + m.ed + " rules" : ""),
+    chips: [
+      ["AC", s.ac + (s.acType ? " (" + s.acType + ")" : "")],
+      ["HP", s.hp + (s.hpDice ? " (" + s.hpDice + ")" : "")],
+      ["Speed", speed],
+      [
+        "Init",
+        signed(typeof s.initiative === "number" ? s.initiative : abMod(ab.dex)),
+      ],
+      [
+        "CR",
+        crText(s.cr) +
+          (s.xp ? " · " + s.xp.toLocaleString("en-US") + " XP" : ""),
+      ],
+    ],
+    grid: ABIL.map((a) => [
+      a.toUpperCase(),
+      ab[a] != null ? ab[a] + " (" + signed(abMod(ab[a])) + ")" : "—",
+    ]),
+    lines: [
+      ["Saves", bonuses(s.saves)],
+      ["Skills", bonuses(s.skills)],
+      ["Vulnerable", listOf(s.vulnerable)],
+      ["Resists", listOf(s.resist)],
+      [
+        "Immune",
+        [listOf(s.immune), listOf(s.conditionImmune)]
+          .filter(Boolean)
+          .join("; "),
+      ],
+      ["Senses", senses],
+      ["Languages", s.languages],
+      ["Gear", listOf(s.gear)],
+    ],
+    sections: [
+      { title: "Traits", card: "names", items: items5e(s.traits) },
+      { title: "Actions", card: true, items: items5e(s.actions) },
+      { title: "Bonus actions", card: true, items: items5e(s.bonusActions) },
+      { title: "Reactions", card: true, items: items5e(s.reactions) },
+      {
+        title: "Legendary actions" + (m.legend ? " (" + m.legend + ")" : ""),
+        card: true,
+        items: items5e(s.legendary),
+      },
+    ],
+    text: s.desc,
+  };
+}
+// saving throws for damage to several targets: its save bonus (or the ability modifier); a save takes half
+const saves5e = {
+  list: ABIL.map((a) => [a, a.toUpperCase()]),
+  bonus: (m, id) => {
+    const s = m.stats || {};
+    return s.saves && typeof s.saves[id] === "number"
+      ? s.saves[id]
+      : abMod((s.abilities || {})[id]);
+  },
+  result: (total, nat, dc) => (total >= dc ? "half" : "full"),
+};
+
 export const dnd5e = {
   id: "dnd5e",
+  statBlock: statBlock5e,
+  monsterSaves: saves5e,
   name: "D&D 5e",
   // how hard a fight is, and XP when it ends (monsters from the list)
   encounter: {
@@ -1228,15 +1376,36 @@ export const dnd5e = {
       hint: "D&D Beyond: Initiative",
     },
   ],
+  // the rule sets, each an entry in the Game list (systems/index.js gameChoices)
+  editions: [
+    { id: null, label: "2014 + 2024" },
+    { id: "2024", label: "2024" },
+    { id: "2014", label: "2014" },
+  ],
   features: {
     concentration: true,
     legendary: true,
-    lair: true,
+    // lair actions at initiative 20 are a 2014 monster rule
+    get lair() {
+      return roomEdition() !== "2024";
+    },
+    surprise: true, // 😮 Surprise before combat (combat/surprise.js)
     reaction: true,
     rollBonus: true,
   },
-  conds: [...CONDITIONS, { ...EXHAUSTION, max: 6, deathAt: 6 }], // the D&D list defined with the death-save rules
+  // the D&D list defined with the death-save rules; Exhaustion's text follows the room's rules
+  conds: [
+    ...CONDITIONS,
+    withDesc({
+      id: EXHAUSTION.id,
+      icon: EXHAUSTION.icon,
+      name: EXHAUSTION.name,
+      max: 6,
+      deathAt: 6,
+    }),
+  ],
   health: {
+    hurt: (uid, n) => lifeDamage(uid, n, false), // damage to several targets (combat/area.js)
     damageTypes: "multiply", // "12 fire" against a monster: immune 0, resistant half, vulnerable double
     damageTypeList: [
       "acid",

@@ -76,7 +76,14 @@ export function confirmTap(btn, label, fn) {
 
 export let toastTimer;
 
-export function toast(msg) {
+// a moment without toasts: several changes made at once say so in one toast of their own (loud)
+let hushUntil = 0;
+export function hushToasts(ms) {
+  hushUntil = Date.now() + ms;
+}
+
+export function toast(msg, loud) {
+  if (!loud && Date.now() < hushUntil) return;
   const t = $("#toast");
   t.textContent = msg;
   t.classList.add("on");

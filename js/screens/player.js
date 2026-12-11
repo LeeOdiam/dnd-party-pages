@@ -2,6 +2,7 @@
 import { initList } from "../combat/order.js";
 import { speedOf } from "../combat/styles/common.js";
 import { style } from "../combat/styles/index.js";
+import { surpriseNote } from "../combat/surprise.js";
 import { W, quiet } from "../core/db.js";
 import { $, $$, avatar, buzz, h, keepRebuild } from "../core/dom.js";
 import { renderLog } from "../core/log.js";
@@ -109,6 +110,10 @@ export function renderPlayer() {
   if (ask && !S.askShown) buzz(150);
   S.askShown = ask;
   $("#pAsk").classList.toggle("on", ask);
+  // surprised (D&D): what it means for you now
+  const sn = surpriseNote(meUid());
+  $("#pSurprise").textContent = sn || "";
+  $("#pSurprise").classList.toggle("on", !!sn);
   const q = queue();
   $("#pQCount").textContent = q.length + " waiting";
   renderQueueList($("#pQueue"));

@@ -1,7 +1,9 @@
 /* Call of Cthulhu 7e: major wounds, dying, Sanity. */
+import { diceOf } from "../../core/dice.js";
 import { h, toast } from "../../core/dom.js";
 import { logEvent } from "../../core/log.js";
 import { deathOf, phpOf, prof } from "../../core/state.js";
+import { rollDie } from "../../core/util.js";
 import { hpObj, setLife } from "../hp.js";
 import {
   deadBox,
@@ -169,8 +171,130 @@ export function cocPanel(uid, wrap) {
   );
 }
 
+/* ---------- the dice roller's game roll (screens/dice.js): a d100 skill roll ----------
+   Bonus dice: roll extra tens dice and keep the lowest; penalty dice keep the highest. 01 is a critical; 100 is a
+   fumble (and 96–100 when the skill is under 50); half the skill is a Hard success, a fifth an Extreme one. */
+export function cocRoll(skill, bp) {
+  const units = rollDie(10) - 1,
+    tens = Array.from({ length: 1 + Math.abs(bp || 0) }, () => rollDie(10) - 1),
+    vals = tens.map((t) => t * 10 + units || 100),
+    total = bp > 0 ? Math.min(...vals) : bp < 0 ? Math.max(...vals) : vals[0];
+  let note = "";
+  if (skill)
+    note =
+      total === 1
+        ? "Critical success"
+        : total === 100 || (skill < 50 && total >= 96)
+          ? "Fumble"
+          : total <= Math.floor(skill / 5)
+            ? "Extreme success"
+            : total <= Math.floor(skill / 2)
+              ? "Hard success"
+              : total <= skill
+                ? "Regular success"
+                : "Failure";
+  const detail =
+    (tens.length > 1
+      ? "tens " + tens.map((t) => t * 10).join(" / ") + ", units " + units
+      : "") +
+    (skill ? (tens.length > 1 ? " · " : "") + "vs " + skill + "%" : "");
+  return {
+    total,
+    note,
+    detail,
+    line:
+      "d100" +
+      (bp ? " (" + Math.abs(bp) + (bp > 0 ? " bonus" : " penalty") + ")" : "") +
+      " = " +
+      total +
+      (skill ? " vs " + skill + "%: " + note : ""),
+  };
+}
+const COC_DICE = [
+  {
+    id: "d100",
+    label: "Skill roll (d100)",
+    fields: [
+      { id: "skill", label: "Skill %", min: 1, max: 99, optional: true },
+      {
+        id: "bp",
+        label: "Bonus / penalty dice",
+        kind: "select",
+        options: [
+          [-2, "2 penalty dice"],
+          [-1, "1 penalty die"],
+          [0, "None"],
+          [1, "1 bonus die"],
+          [2, "2 bonus dice"],
+        ],
+        def: 0,
+      },
+    ],
+    roll: (v) => cocRoll(v.skill, v.bp),
+  },
+];
+
+/* ---------- the monster's stat block (combat/statblock.js) ---------- */
+const capK = (w) => String(w || "").replace(/^./, (c) => c.toUpperCase());
+const pct = (skill) => ({
+  label: skill + "%",
+  game: "d100",
+  vals: { skill, bp: 0 },
+});
+function statBlockCoc(m) {
+  const s = m.stats || {};
+  return {
+    sub: capK(s.kind),
+    chips: [
+      ["HP", s.hp],
+      ["MP", s.mp],
+      ["Move", s.move],
+      ["Build", s.build],
+      ["Damage bonus", s.damageBonus],
+      ["Armor", s.armor],
+      ["Sanity loss", s.sanityLoss],
+    ],
+    grid: Object.entries(s.characteristics || {}),
+    lines: [
+      ["Attacks per round", s.attacksPerRound],
+      [
+        "Skills",
+        Object.entries(s.skills || {})
+          .map(([k, v]) => k + " " + v + "%")
+          .join(", "),
+      ],
+      ["Spells", Array.isArray(s.spells) ? s.spells.join(", ") : s.spells],
+      ["Notes", s.notes],
+    ],
+    sections: [
+      {
+        title: "Attacks",
+        card: true,
+        items: [
+          ...(s.attacks || []).map((a) => ({
+            name: a.name,
+            tag: a.skill + "%",
+            text: [a.damage, a.note].filter(Boolean).join(" · "),
+            rolls: [
+              pct(a.skill),
+              ...(diceOf(a.damage)
+                ? [{ label: a.damage, expr: diceOf(a.damage) }]
+                : []),
+            ],
+          })),
+          ...(s.dodge
+            ? [{ name: "Dodge", tag: s.dodge + "%", rolls: [pct(s.dodge)] }]
+            : []),
+        ],
+      },
+    ],
+  };
+}
+
 export const coc7 = {
   id: "coc7",
+  statBlock: statBlockCoc,
+  dice: COC_DICE,
   name: "Call of Cthulhu 7e",
   gm: "Keeper",
   turn: "stat",
@@ -220,6 +344,7 @@ export const coc7 = {
     C("mania", "🤪", "Mania", "A compulsion picked up from an encounter."),
   ],
   health: {
+    hurt: (uid, n) => cocDamage(uid, n), // damage to several targets (combat/area.js)
     state: (uid) => {
       const d = deathOf(uid) || {},
         hp = phpOf(uid);

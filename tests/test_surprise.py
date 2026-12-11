@@ -1,0 +1,108 @@
+import os, sys, re
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from harness import *  # page, sync, until, T, tryw, make_room, seed, ans
+
+# ================= surprise (D&D): 😮 before combat; 2014 loses the first turn, 2024 disadvantage on initiative =================
+def load(p, *rolls):
+    p.evaluate("q => { window.PQ_Q = q.slice(); window.PQ_TEST_ROLL = (s) => window.PQ_Q.length ? window.PQ_Q.shift() : 1; }", list(rolls))
+logs = lambda p: p.evaluate("Object.values(R().log||{}).sort((a,b)=>a.t-b.t).map(x=>x.m)")
+cur = lambda p: p.evaluate("(R().init||{}).currentId")
+sur = lambda p: p.evaluate("Object.keys((R().init||{}).surprised||{}).sort()")
+def add(p, name, roll=None, bonus=None, lookup=False):
+    p.fill("#eName", name)
+    if lookup:
+        until(lambda: p.locator("#eLookup .lookup-item").count()); p.locator("#eLookup .lookup-item").first.click()
+    else:
+        p.press("#eName", "Escape")
+    if roll is not None: p.fill("#eRoll", str(roll))
+    if bonus is not None: p.fill("#eBonus", str(bonus))
+    p.click("#eAdd"); sync()
+key = lambda p, name: p.evaluate("n => Object.entries((R().init||{}).enemies||{}).find(([k,e]) => e.name === n)[0]", name)
+def tick(p, ids):
+    p.click("#dSurprise"); until(lambda: p.is_visible("#surpriseSave"))
+    for i in ids: p.locator("#sheetBody .surprise-pick[data-t='%s'] input" % i).check()
+    p.click("#surpriseSave"); sync()
+
+# ---------- 2014: the surprised lose their first turn ----------
+code, P = make_room("dnd5e", gm="Mira", players=("Thorin", "Gale"))
+dm, th, ga, ow = P["Mira"], P["Thorin"], P["Gale"], P["Ollie"]
+seed({"rooms/%s/meta/edition" % code: "2014", "rooms/%s/rolls/%s" % (code, th.uid): 18, "rooms/%s/rolls/%s" % (code, ga.uid): 12, "rooms/%s/rolls/%s" % (code, ow.uid): 5}); sync()
+add(dm, "Goblin", roll=15); add(dm, "Orc", roll=8)
+g, o = key(dm, "Goblin"), key(dm, "Orc")
+T("😮 Surprise is on the DM's screen before combat, not players'", dm.is_visible("#dSurprise") and not th.is_visible("#dSurprise"))
+dm.click("#dSurprise"); until(lambda: dm.is_visible("#surpriseSave"))
+T("the sheet says the room's 2014 rule, and lists players and enemies", "2014 rules" in dm.inner_text("#sheetBody") and "loses" not in dm.inner_text("#sheetBody") and dm.locator("#sheetBody .surprise-pick").count() == 5)
+dm.click("#sheetClose")
+tick(dm, ["p_" + th.uid, "e_" + g, "e_" + o])
+T("saved: Thorin, the goblin and the orc are surprised", sur(dm) == sorted(["p_" + th.uid, "e_" + g, "e_" + o]))
+T("…logged, and the button counts them", "😮 Surprised: Thorin, Goblin, Orc" in logs(th) and dm.inner_text("#dSurprise") == "😮 Surprise (3)")
+T("everyone sees 😮 on their rows", lambda: th.locator("#pInit .tag.surprised").count() == 3)
+T("Thorin is told what it means", lambda: th.is_visible("#pSurprise") and "lose your first turn" in th.inner_text("#pSurprise"))
+T("players may not mark it themselves", tryw(th, "rooms/%s/init/surprised" % code, {"p_" + th.uid: None}) == "denied")
+dm.click("#dStart"); sync()
+T("Start combat: Thorin (18) and the goblin (15) lose their turns, so Gale (12) goes first", lambda: cur(dm) == "p_" + ga.uid)
+L = logs(th)
+T("…and the log says so", "😮 Thorin is surprised and loses their turn" in L and "😮 Goblin is surprised and loses their turn" in L)
+T("the orc, later in the order, is still surprised and has no reaction", sur(dm) == ["e_" + o] and dm.evaluate("k => !!(R().react||{})['e_' + k]", o))
+T("…its row says it loses its first turn", lambda: "😮 loses first turn" in dm.inner_text("#dInit"))
+T("the 😮 button goes once combat starts", not dm.is_visible("#dSurprise"))
+dm.click("#dTurn"); sync()
+T("Next: the orc (8) is skipped, Ollie (5) is up; its reaction comes back", lambda: cur(dm) == "p_" + ow.uid and sur(dm) == [] and not dm.evaluate("k => !!(R().react||{})['e_' + k]", o))
+dm.click("#dUndoBtn"); sync()
+T("Undo puts the orc's surprise back", lambda: sur(dm) == ["e_" + o] and cur(dm) == "p_" + ga.uid)
+dm.click("#dTurn"); sync(); dm.click("#dTurn"); sync()
+T("round 2 starts at the top: Thorin acts now", lambda: cur(dm) == "p_" + th.uid and dm.evaluate("R().init.round") == 2)
+dm.click("#dEnd"); sync()
+T("End combat clears it", sur(dm) == [])
+close_pages()
+
+# ---------- 2024: disadvantage on initiative ----------
+code, P = make_room("dnd5e", gm="Mira", players=("Thorin",))
+dm, th = P["Mira"], P["Thorin"]
+seed({"rooms/%s/meta/edition" % code: "2024", "rooms/%s/rolls/%s" % (code, th.uid): 14}); sync()
+add(dm, "goblin warrior", lookup=True)
+add(dm, "Bandit", bonus=4)
+add(dm, "Statue", roll=12)
+gw, bd, stt = key(dm, "Goblin Warrior"), key(dm, "Bandit"), key(dm, "Statue")
+T("rolled enemies remember their bonus, DM-only (goblin +2, bandit +4); a typed roll doesn't", dm.evaluate("([a,b,c]) => [sec('ibonus')[a], sec('ibonus')[b], sec('ibonus')[c]]", [gw, bd, stt]) == [2, 4, None])
+T("players can't read it", th.evaluate("c => B.get('secrets/' + c + '/ibonus').then(() => 'read').catch(() => 'denied')", code) == "denied")
+tick(dm, ["p_" + th.uid, "e_" + gw, "e_" + bd, "e_" + stt])
+T("Thorin had rolled: his roll is cleared so he rolls again, with disadvantage", lambda: th.evaluate("u => (R().rolls||{})[u]", th.uid) is None and dm.evaluate("R().init.rollcall") is True)
+T("…the DM is told", "Thorin will roll again with disadvantage" in dm.inner_text("#toast"))
+T("Thorin sees why", lambda: th.is_visible("#pSurprise") and "roll initiative with disadvantage" in th.inner_text("#pSurprise"))
+th.fill("#pBonus", "3"); th.press("#pBonus", "Tab")
+load(th, 15, 6)
+th.click("#pRollMe"); sync()
+T("Roll for me rolls twice and keeps the lower: 6 + 3 = 9", lambda: th.evaluate("u => R().rolls[u]", th.uid) == 9 and "15 and 6" in th.inner_text("#toast"))
+before = dm.evaluate("([a,b]) => [R().init.enemies[a].roll, R().init.enemies[b].roll]", [gw, bd])
+load(dm, 1, 1)
+dm.click("#dStart"); sync()
+after = dm.evaluate("([a,b]) => [R().init.enemies[a].roll, R().init.enemies[b].roll]", [gw, bd])
+T("Start combat: surprised enemies roll again and keep the lower (goblin 1 + 2 = 3, bandit 1 + 4 = 5): %s → %s" % (before, after), after == [min(before[0], 3), min(before[1], 5)])
+T("…the statue's roll was typed: the DM is told to set it", lambda: any("Statue: its bonus isn't known" in x for x in logs(dm)))
+T("…the order follows the new rolls", lambda: dm.evaluate("initList().map(e => e.id)")[-1] in ("e_" + gw, "e_" + bd))
+T("…surprise is done with once rolled", sur(dm) == [] and not th.is_visible("#pSurprise"))
+dm.click("#dUndoBtn"); sync()
+T("Undo Start combat brings the old rolls and the surprise back", lambda: dm.evaluate("([a,b]) => [R().init.enemies[a].roll, R().init.enemies[b].roll]", [gw, bd]) == before and len(sur(dm)) == 4)
+close_pages()
+
+# ---------- a room with both rule sets: the DM picks ----------
+code, P = make_room("dnd5e", gm="Mira", players=("Thorin",))
+dm, th = P["Mira"], P["Thorin"]
+seed({"rooms/%s/rolls/%s" % (code, th.uid): 3}); sync()
+add(dm, "Goblin", roll=10)
+dm.evaluate("store.set('pq.bestiaryEd.dnd5e', '2024')")
+dm.click("#dSurprise"); until(lambda: dm.is_visible("#surpriseSave"))
+T("both rule sets: the DM picks, starting from the monster list's (2024)", dm.locator("#surpriseRule button.on").inner_text() == "2024 rules" and "disadvantage" in dm.inner_text("#sheetBody"))
+dm.locator("#surpriseRule button", has_text="2014").click()
+T("…2014 explains itself", "first turn" in dm.inner_text("#sheetBody"))
+dm.locator("#sheetBody .surprise-pick[data-t='e_%s'] input" % key(dm, "Goblin")).check()
+dm.click("#surpriseSave"); sync()
+T("…kept for the fight (init/surprise = 2014)", dm.evaluate("R().init.surprise") == "2014")
+dm.click("#dStart"); sync()
+T("the goblin (10) loses its turn; Thorin (3) goes first", lambda: cur(dm) == "p_" + th.uid)
+close_pages()
+
+# ---------- not in other games ----------
+code, P = make_room("pf2e", gm="Mira", players=("Thorin",))
+T("Pathfinder has no 😮 Surprise button", not P["Mira"].is_visible("#dSurprise"))

@@ -1,4 +1,5 @@
 /* Cyberpunk RED: wound states and death saves. */
+import { diceOf } from "../../core/dice.js";
 import { h, toast } from "../../core/dom.js";
 import { S, deathOf, phpOf } from "../../core/state.js";
 import { rollDie } from "../../core/util.js";
@@ -180,8 +181,106 @@ export function cpPanel(uid, wrap) {
   );
 }
 
+/* ---------- the dice roller's game roll (screens/dice.js): a d10 check ----------
+   A 10 is a critical success (roll another d10 and add it); a 1 a critical failure (roll another and take it away).
+   The total has to beat the DV: a tie goes to the defender. */
+export function cpCheck(mod, dv) {
+  const d = rollDie(10),
+    extra = d === 10 ? rollDie(10) : d === 1 ? -rollDie(10) : 0,
+    total = d + extra + (mod || 0),
+    known = dv != null && dv !== "";
+  const crit =
+    d === 10
+      ? "Critical success (+" + extra + ")"
+      : d === 1
+        ? "Critical failure (−" + -extra + ")"
+        : "";
+  const vs = known
+    ? total > dv
+      ? "beats DV " + dv
+      : "doesn't beat DV " + dv
+    : "";
+  const note = [crit, vs].filter(Boolean).join(" · ");
+  const detail =
+    "d10 " +
+    d +
+    (extra ? (extra > 0 ? " + " : " − ") + Math.abs(extra) : "") +
+    (mod ? (mod > 0 ? " + " : " − ") + Math.abs(mod) : "");
+  return {
+    total,
+    note,
+    detail,
+    line: "check: " + detail + " = " + total + (note ? " · " + note : ""),
+  };
+}
+const CP_DICE = [
+  {
+    id: "check",
+    label: "Skill check (d10)",
+    fields: [
+      { id: "mod", label: "STAT + skill", min: -10, max: 40, def: 10 },
+      { id: "dv", label: "DV", min: 1, max: 40, optional: true },
+    ],
+    roll: (v) => cpCheck(v.mod, v.dv),
+  },
+];
+
+/* ---------- the NPC's stat block (combat/statblock.js) ---------- */
+function statBlockCp(m) {
+  const s = m.stats || {},
+    ar = s.armor || {};
+  return {
+    sub: s.tier,
+    chips: [
+      ["HP", s.hp],
+      ["Seriously wounded", s.seriouslyWounded],
+      ["Death save", s.deathSave],
+      ["Armor", "head " + (ar.head || 0) + " · body " + (ar.body || 0)],
+      ["Init", s.initiative],
+    ],
+    grid: Object.entries(s.stats || {}),
+    lines: [
+      [
+        "Skills",
+        Object.entries(s.skills || {})
+          .map(([k, v]) => k + " " + v)
+          .join(", "),
+      ],
+      [
+        "Cyberware",
+        Array.isArray(s.cyberware) ? s.cyberware.join(", ") : s.cyberware,
+      ],
+      ["Gear", Array.isArray(s.gear) ? s.gear.join(", ") : s.gear],
+      ["Notes", s.notes],
+    ],
+    sections: [
+      {
+        title: "Weapons",
+        card: true,
+        items: (s.weapons || []).map((w) => ({
+          name: w.name,
+          tag: "skill " + w.skill + (w.rof ? " · ROF " + w.rof : ""),
+          text: "Damage " + w.damage,
+          rolls: [
+            {
+              label: "skill " + w.skill,
+              game: "check",
+              vals: { mod: w.skill, dv: null },
+            },
+            ...(diceOf(w.damage)
+              ? [{ label: w.damage, expr: diceOf(w.damage) }]
+              : []),
+          ],
+        })),
+      },
+    ],
+  };
+}
+
 export const cpred = {
   id: "cpred",
+  statBlock: statBlockCp,
+  dice: CP_DICE,
   name: "Cyberpunk RED",
   gm: "GM",
   turn: "initiative",
@@ -256,6 +355,7 @@ export const cpred = {
     ),
   ],
   health: {
+    hurt: (uid, n) => cpDamage(uid, n), // damage to several targets (combat/area.js)
     state: (uid) => {
       const d = deathOf(uid) || {},
         hp = phpOf(uid);

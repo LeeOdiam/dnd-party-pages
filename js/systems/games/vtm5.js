@@ -1,6 +1,7 @@
 /* Vampire: The Masquerade 5e: superficial / aggravated trackers. */
 import { h, toast } from "../../core/dom.js";
 import { deathOf } from "../../core/state.js";
+import { rollDie } from "../../core/util.js";
 import { setLife } from "../hp.js";
 import {
   deadBox,
@@ -160,12 +161,140 @@ export function vtmPanel(uid, wrap) {
   );
 }
 
+/* ---------- the dice roller's game roll (screens/dice.js): a dice pool with Hunger dice ----------
+   d10s: 6–10 is a success; each pair of 10s is a critical (4 successes for the pair). A critical with a 10 on a
+   Hunger die is messy; a failed roll with a 1 on a Hunger die is a bestial failure. */
+export function vtmPool(pool, hungerN, diff) {
+  const hn = Math.max(0, Math.min(pool, hungerN || 0)),
+    normal = Array.from({ length: pool - hn }, () => rollDie(10)),
+    hunger = Array.from({ length: hn }, () => rollDie(10)),
+    all = [...normal, ...hunger],
+    pairs = Math.floor(all.filter((d) => d === 10).length / 2),
+    total = all.filter((d) => d >= 6).length + 2 * pairs,
+    messy = pairs > 0 && hunger.includes(10),
+    beast = hunger.includes(1),
+    known = diff != null && diff !== "";
+  let note;
+  if (known)
+    note =
+      total >= diff
+        ? pairs
+          ? messy
+            ? "Messy critical"
+            : "Critical win"
+          : "Win"
+        : beast
+          ? "Bestial failure"
+          : total === 0
+            ? "Total failure"
+            : "Failure";
+  else
+    note =
+      [
+        pairs
+          ? messy
+            ? "messy critical if it wins"
+            : "critical if it wins"
+          : "",
+        beast ? "bestial failure if it fails" : "",
+        total === 0 ? "total failure" : "",
+      ]
+        .filter(Boolean)
+        .join(" · ") || "";
+  const detail =
+    (normal.length ? "Dice: " + normal.join(", ") : "") +
+    (hunger.length
+      ? (normal.length ? " · " : "") + "Hunger: " + hunger.join(", ")
+      : "");
+  return {
+    total,
+    unit: total === 1 ? "success" : "successes",
+    note: (known ? "vs " + diff + ": " : "") + note,
+    detail,
+    line:
+      "pool " +
+      pool +
+      (hn ? " (" + hn + " Hunger)" : "") +
+      ": " +
+      detail +
+      " = " +
+      total +
+      (total === 1 ? " success" : " successes") +
+      (note ? " · " + (known ? "vs " + diff + ": " : "") + note : ""),
+  };
+}
+const VTM_DICE = [
+  {
+    id: "pool",
+    label: "Dice pool",
+    fields: [
+      { id: "pool", label: "Pool", min: 1, max: 30, def: 5 },
+      {
+        id: "hunger",
+        label: "Hunger dice",
+        min: 0,
+        max: 5,
+        def: (uid) => stat(uid, "hunger", 0),
+      },
+      { id: "diff", label: "Difficulty", min: 1, max: 15, optional: true },
+    ],
+    roll: (v) => vtmPool(v.pool, v.hunger, v.diff),
+  },
+];
+
+/* ---------- the NPC's stat block (combat/statblock.js) ---------- */
+const capV = (w) => String(w || "").replace(/^./, (c) => c.toUpperCase());
+const dots = (o) =>
+  Object.entries(o || {})
+    .map(([k, v]) => capV(k) + " " + v)
+    .join(", ");
+function statBlockVtm(m) {
+  const s = m.stats || {};
+  return {
+    sub: capV(s.kind),
+    chips: [
+      ["Health", s.health],
+      ["Willpower", s.willpower],
+      ["Dex + Wits", (s.dexterity || 0) + (s.wits || 0)],
+      ["Humanity", s.humanity],
+      ["Blood potency", s.bloodPotency],
+      ["Armor", s.armor],
+    ],
+    lines: [
+      ["Pools", dots(s.standardPools)],
+      ["Exceptional", dots(s.exceptionalPools)],
+      ["Disciplines", dots(s.disciplines)],
+      ["Notes", s.notes],
+    ],
+    sections: [
+      {
+        title: "Attacks",
+        card: true,
+        items: (s.attacks || []).map((a) => ({
+          name: a.name,
+          tag: "pool " + a.pool,
+          text: "Damage " + a.damage,
+          rolls: [
+            {
+              label: "pool " + a.pool,
+              game: "pool",
+              vals: { pool: a.pool, hunger: 0, diff: null },
+            },
+          ],
+        })),
+      },
+    ],
+  };
+}
+
 export const vtm5 = {
   id: "vtm5",
+  statBlock: statBlockVtm,
   name: "Vampire: The Masquerade 5e",
   gm: "Storyteller",
   turn: "declare",
   hpName: "Health",
+  dice: VTM_DICE,
   sheet: [
     {
       id: "hpMax",
@@ -207,6 +336,15 @@ export const vtm5 = {
     C("blood_bound", "🩸", "Blood bound", "Bound to another vampire."),
   ],
   health: {
+    // damage to several targets (combat/area.js): superficial (halved) or aggravated, as the DM picks
+    hurt: (uid, n, kind) =>
+      vtmDamage(uid, "hp", n, kind === "agg" ? "agg" : "sup"),
+    hurtKinds: [
+      ["sup", "Superficial (halved)"],
+      ["agg", "Aggravated"],
+    ],
+    // the same for an NPC: "s6" in its HP box is superficial
+    hurtEnemy: (n, kind) => (kind === "agg" ? String(n) : "s" + n),
     state: (uid) => {
       const d = deathOf(uid) || {};
       return d.dead ? "dead" : d.torpor ? "stable" : "ok";

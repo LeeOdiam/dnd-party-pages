@@ -8,6 +8,7 @@ export const app = {
   authResolve: null,
   reordering: false,
   undoLabel: null,
+  undoGroup: null, // several writes as one undo step (core/undo.js undoGroup)
   lastXP: null, // the fight that just ended, for the DM's "XP to share" banner
   draftAvatar: store.get("pq.avatar") || {
     type: "emoji",

@@ -4,12 +4,14 @@
    thresholds and Relentless, Cosmere bosses). */
 import { cleanAC, defense, monsterAC } from "./defense.js";
 import { rollHP } from "./enemies.js";
+import { hasStatBlock, openStatBlock } from "./statblock.js";
 import { style } from "./styles/index.js";
 import { B } from "../core/backend.js";
 import { $, confirmTap, h, refreshSheet, toast } from "../core/dom.js";
 import { fuzzyIndex, fuzzySearch } from "../core/fuzzy.js";
 import { S, sec } from "../core/state.js";
 import { cleanName, cleanRoll, store } from "../core/util.js";
+import { roomEdition } from "../systems/index.js";
 
 const MAX_SHOWN = 30;
 const lists = {}; // game id -> Promise of { data, index } (one download per game per visit)
@@ -55,9 +57,14 @@ export function bestiaryReady(game, onLoad) {
   return null;
 }
 
-// D&D has two rule sets with the same monster names: show the DM's preferred one
+// D&D has two rule sets with the same monster names: the room's (meta/edition), else the DM's preferred one
+export const edFixed = (data) => {
+  const ed = roomEdition();
+  return !!ed && (data.editions || []).includes(ed);
+};
 export const edPref = (data) => {
   const eds = data.editions || [];
+  if (edFixed(data)) return roomEdition();
   const p = store.get("pq.bestiaryEd." + data.game);
   return eds.includes(p) ? p : eds[0];
 };
@@ -75,9 +82,13 @@ export function searchBestiary(data, index, query) {
       query,
       10,
     ).map((r) => r.item);
+  // a room with one rule set only offers its monsters; otherwise the other set's fill in names this one lacks
+  const strict = edFixed(data);
   return [
     ...mineHits,
-    ...res.filter((e) => !ed || e.ed === ed || !preferred.has(e.name)),
+    ...res.filter(
+      (e) => !ed || e.ed === ed || (!strict && !preferred.has(e.name)),
+    ),
   ].slice(0, MAX_SHOWN);
 }
 
@@ -122,6 +133,16 @@ export function saveRef(key, ref) {
   if (!ref) return;
   B.update("", {
     ["secrets/" + S.code + "/refs/" + key]: String(ref).slice(0, 100),
+  }).catch(() => {});
+}
+
+// an enemy's initiative bonus (2024 surprise rolls it again), saved quietly on its own like saveRef
+export function saveBonus(key, bonus) {
+  B.update("", {
+    ["secrets/" + S.code + "/ibonus/" + key]: Math.max(
+      -20,
+      Math.min(40, Math.round(bonus) || 0),
+    ),
   }).catch(() => {});
 }
 
@@ -332,6 +353,22 @@ function render(data, list, query) {
         ),
         h("span", { class: "lookup-meta" }, details(e, ef)),
       ),
+      hasStatBlock(e)
+        ? h(
+            "button",
+            {
+              type: "button",
+              class: "iconbtn lookup-info",
+              title: "Stat block",
+              "aria-label": "Stat block for " + e.name,
+              onclick: (ev) => {
+                ev.stopPropagation();
+                openStatBlock(e, () => pick(data, e));
+              },
+            },
+            "ⓘ",
+          )
+        : null,
     );
     shown.push({ e, el });
     b.append(el);
@@ -342,27 +379,29 @@ function render(data, list, query) {
     h(
       "div",
       { class: "lookup-foot" },
-      eds.length > 1
-        ? h(
-            "span",
-            { class: "lookup-eds" },
-            "Rules: ",
-            eds.map((ed) =>
-              h(
-                "button",
-                {
-                  type: "button",
-                  class: "btn-small" + (ed === edPref(data) ? " on" : ""),
-                  onclick: () => {
-                    store.set("pq.bestiaryEd." + data.game, ed);
-                    suggest(true);
+      eds.length > 1 && edFixed(data)
+        ? h("span", { class: "lookup-eds" }, "Rules: " + edPref(data))
+        : eds.length > 1
+          ? h(
+              "span",
+              { class: "lookup-eds" },
+              "Rules: ",
+              eds.map((ed) =>
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    class: "btn-small" + (ed === edPref(data) ? " on" : ""),
+                    onclick: () => {
+                      store.set("pq.bestiaryEd." + data.game, ed);
+                      suggest(true);
+                    },
                   },
-                },
-                ed,
+                  ed,
+                ),
               ),
-            ),
-          )
-        : null,
+            )
+          : null,
       data.credit
         ? h(
             "button",

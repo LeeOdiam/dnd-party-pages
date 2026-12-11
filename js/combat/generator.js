@@ -1,12 +1,14 @@
 /* The encounter generator, at the top of the DM's 📋 Encounters sheet: pick a difficulty and a theme, and it
    builds a fight for the party from the game's monster list, in a shape a DM would build (one big foe, a leader
    and followers, a pack, or a mixed group) with at most 3 kinds and 12 monsters. It shows a preview first: swap
-   any line, make a line 🎭 Unknown to players (with a name they see instead), or make another; then add it to
+   any line, make a line 🎭 Unknown to players (with a name they see instead), tap a name for its stat block, or
+   make another; then add it to
    the fight (or hidden), or save it with the encounters.
    The game's profile does the maths and knows its monsters (encounter.gen, see js/systems/index.js); this file
    only picks. */
 import { bestiaryReady, edPref, groupOf, lookupGame } from "./bestiary.js";
 import { party } from "./difficulty.js";
+import { hasStatBlock, statBlockView } from "./statblock.js";
 import { h, refreshSheet, toast } from "../core/dom.js";
 import { S } from "../core/state.js";
 import { cleanName, store } from "../core/util.js";
@@ -300,6 +302,7 @@ const st = {
   size: null,
   level: null,
   made: null,
+  open: null, // the line whose stat block is showing (a monster id)
 };
 
 const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
@@ -533,9 +536,22 @@ function preview(made, { data, gen, enc, game, actions }) {
           ),
           h(
             "div",
-            { class: "name" },
+            {
+              class: "name" + (hasStatBlock(g.e) ? " gen-sb" : ""),
+              title: hasStatBlock(g.e) ? "Tap for its stat block" : null,
+              onclick: hasStatBlock(g.e)
+                ? () => {
+                    st.open = st.open === g.e.id ? null : g.e.id;
+                    refreshSheet();
+                  }
+                : null,
+            },
             h("b", {}, g.n + "× " + (g.e.short || g.e.name)),
-            h("span", { class: "life" }, g.e.meta),
+            h(
+              "span",
+              { class: "life" },
+              g.e.meta + (hasStatBlock(g.e) ? " · 📖" : ""),
+            ),
           ),
           h(
             "button",
@@ -571,6 +587,7 @@ function preview(made, { data, gen, enc, game, actions }) {
               oninput: (ev) => (g.alias = ev.target.value),
             })
           : null,
+        st.open === g.e.id ? statBlockView(g.e) : null,
       ),
     ),
     h(

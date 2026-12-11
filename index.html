@@ -318,6 +318,14 @@
         <span class="dot" data-conn></span>
         <div id="pMe" class="row" style="flex: 1; gap: 8px"></div>
         <span class="pill" id="pCode"></span>
+        <button
+          class="btn-ghost btn-small"
+          data-dice
+          title="Dice"
+          aria-label="Dice"
+        >
+          🎲
+        </button>
         <button class="btn-ghost btn-small" data-leave>Exit</button>
       </div>
       <div class="nowbar hide" id="pNowBar"></div>
@@ -334,6 +342,7 @@
       <div class="banner ask" id="pAsk">
         🎲 The DM wants your initiative roll
       </div>
+      <div class="banner warn" id="pSurprise"></div>
 
       <div class="card">
         <div class="card-head">
@@ -439,6 +448,14 @@
         </div>
         <button class="btn-small" data-lock>🔓 Open</button>
         <button class="btn-ghost btn-small" data-share>Share</button>
+        <button
+          class="btn-ghost btn-small"
+          data-dice
+          title="Dice"
+          aria-label="Dice"
+        >
+          🎲
+        </button>
         <button class="btn-ghost btn-small" data-leave>Exit</button>
       </div>
       <!-- pinned to the top together: someone's hand is up, and whose turn it is -->
@@ -516,6 +533,7 @@
           </div>
           <div class="actions">
             <button id="dAsk">📣 Ask for rolls</button>
+            <button class="hide" id="dSurprise">😮 Surprise</button>
             <button class="btn-green" id="dStart">Start combat</button>
             <button class="btn-red" id="dEnd">End combat</button>
           </div>
@@ -613,11 +631,13 @@
         <button class="btn-gold btn-big" id="eAdd">Add to initiative</button>
         <div class="actions">
           <button id="dEnc">📋 Encounters</button>
+          <button id="dArea">💥 Damage several</button>
           <button id="dMine">⭐ My monsters</button>
           <button id="dLair">🏰 Add lair action</button>
           <button id="dNotes">⏰ Reminders</button>
           <button id="dLook">🩸 Enemy health</button>
           <button class="hide" id="dAC">🛡 Enemy AC</button>
+          <button class="hide" id="dRules">📘 Rules</button>
         </div>
       </div>
 
