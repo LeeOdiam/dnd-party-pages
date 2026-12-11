@@ -69,7 +69,7 @@ for _ in range(6):
     make(dm, "high", "kind:undead")
     L = lines(dm)
     first = L[0][0]
-    dm.locator("#genRes .item button").first.click()
+    dm.locator("#genRes .gen-swap").first.click()
     L2 = until(lambda: lines(dm)[0][0] != first and lines(dm), timeout=1.5)
     if L2: break
 T("a High fight of undead: %s" % L, rating(dm) == "High" and 1 <= len(L) <= 3 and sum(n for _, n in L) <= 12)
@@ -94,6 +94,34 @@ make(dm, "moderate", "place:crypt")
 n = sum(n for _, n in lines(dm))
 dm.click("#genHidden"); sync()
 T("🫥 Add hidden: %d hidden enemies, none in the players' list" % n, lambda: len(dm.evaluate("Object.keys(S.secrets||{})")) == n and th.evaluate("Object.keys((R().init||{}).enemies||{}).length") == 0)
+
+# 🎭 Unknown, line by line, with the name players see instead
+open_gen(dm)
+for _ in range(10):
+    make(dm, "moderate", "any")
+    if len(lines(dm)) >= 2: break
+L = lines(dm)
+T("🎭 is off at first", dm.locator("#genRes .gen-alias").count() == 0)
+dm.locator("#genRes .gen-mask").nth(0).click()
+until(lambda: dm.is_visible("#genRes .gen-alias"))
+dm.fill("#genRes .gen-alias", "Hooded figure")
+dm.locator("#genRes .gen-mask").nth(1).click()
+T("🎭 on two lines: each gets a box for what players see", lambda: dm.locator("#genRes .gen-alias").count() == 2 and dm.input_value("#genRes .gen-alias >> nth=0") == "Hooded figure")
+first = L[0][0]
+dm.locator("#genRes .gen-swap").first.click()
+if until(lambda: lines(dm)[0][0] != first, timeout=1.5):
+    T("a swapped line stays Unknown, with its name", dm.locator("#genRes .gen-mask").nth(0).get_attribute("aria-pressed") == "true" and dm.input_value("#genRes .gen-alias >> nth=0") == "Hooded figure")
+L = lines(dm)
+real = dm.evaluate("ids => ids.map(id => { const e = genList(bestiaryReady('dnd5e').data).find(x => x.id === id); return e.short || e.name; })", [i for i, _ in L])
+dm.click("#genSave")
+g = until(lambda: dm.evaluate("encStore.all().slice(-1)[0].groups"))
+T("Save keeps 🎭 and the name: %s" % [(x.get("mask"), x.get("alias")) for x in g], g[0].get("mask") and g[0]["alias"] == "Hooded figure" and g[1].get("mask") and g[1]["alias"] == "" and not any(x.get("mask") for x in g[2:]))
+dm.click("#genAdd"); sync()
+seen = until(lambda: th.evaluate("Object.values((R().init||{}).enemies||{}).map(e => [e.name, e.emoji])"))
+T("players see “Hooded figure” and “Unknown” (❓) instead: %s" % seen,
+  sum(1 for n, e in seen if n.startswith("Hooded figure") and e == "❓") == L[0][1] and sum(1 for n, e in seen if re.match(r"^Unknown( \d+)?$", n) and e == "❓") == L[1][1] and not any(n.startswith(real[0][:13]) or n.startswith(real[1][:13]) for n, _ in seen))
+T("…while the DM knows what they really are", lambda: sorted(set(re.sub(r" \d+$", "", m) for m in dm.evaluate("Object.values(S.masks||{}).map(m => m.name)"))) == sorted(set(x[:13] if L[i][1] > 1 else x for i, x in enumerate(real[:2]))))
+dm.click("#dUndoBtn"); sync()
 
 open_gen(dm)
 dm.fill("#genSize", "6"); dm.press("#genSize", "Tab")

@@ -1281,8 +1281,19 @@ body.has-nowbar .turnbar.dock-top {
   margin: 12px 0 6px;
   font-size: 14px;
 }
-.gen-res .item {
+.gen-line {
   margin-bottom: 6px;
+}
+.gen-line .item {
+  gap: 6px;
+}
+.gen-mask.on {
+  background: var(--gold);
+}
+.gen-alias {
+  margin-top: 4px;
+  min-height: 40px;
+  padding: 8px 12px;
 }
 .gen-res .difficulty {
   margin: 8px 0 0;

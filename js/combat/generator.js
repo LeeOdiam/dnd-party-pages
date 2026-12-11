@@ -1,14 +1,15 @@
 /* The encounter generator, at the top of the DM's 📋 Encounters sheet: pick a difficulty and a theme, and it
    builds a fight for the party from the game's monster list, in a shape a DM would build (one big foe, a leader
    and followers, a pack, or a mixed group) with at most 3 kinds and 12 monsters. It shows a preview first: swap
-   any line or make another, then add it to the fight (or hidden), or save it with the encounters.
+   any line, make a line 🎭 Unknown to players (with a name they see instead), or make another; then add it to
+   the fight (or hidden), or save it with the encounters.
    The game's profile does the maths and knows its monsters (encounter.gen, see js/systems/index.js); this file
    only picks. */
 import { bestiaryReady, edPref, groupOf, lookupGame } from "./bestiary.js";
 import { party } from "./difficulty.js";
 import { h, refreshSheet, toast } from "../core/dom.js";
 import { S } from "../core/state.js";
-import { store } from "../core/util.js";
+import { cleanName, store } from "../core/util.js";
 import { SYS } from "../systems/index.js";
 
 export const MAX_FOES = 12;
@@ -489,15 +490,23 @@ function preview(made, { data, gen, enc, game, actions }) {
       ? choice.label + " fight"
       : theme.name + " · " + choice.label
     ).slice(0, 30),
-    groups: res.groups.map(({ e, n }) => {
+    groups: res.groups.map(({ e, n, mask, alias }) => {
       const g = groupOf(e, n, game);
       if (hidden) g.hidden = true;
+      // Unknown to players: they see the alias (or "Unknown") until the DM reveals it
+      if (mask) {
+        g.mask = true;
+        g.alias = cleanName(alias).slice(0, 16);
+      }
       return g;
     }),
   });
   const swap = (i) => {
     const s = swapGroup({ data, gen, p, choice, theme, res, i });
     if (!s) return toast("Nothing else fits there. Try 🎲 Make another.");
+    // the new monster keeps the line's 🎭 Unknown and the name players see
+    const { mask, alias } = res.groups[i];
+    s.groups[i] = { ...s.groups[i], mask, alias };
     made.res = s;
     refreshSheet();
   };
@@ -510,26 +519,58 @@ function preview(made, { data, gen, enc, game, actions }) {
       h("b", {}, choice.label),
       " · " + SHAPES[res.shape],
     ),
-    res.groups.map(({ e, n }, i) =>
+    res.groups.map((g, i) =>
       h(
         "div",
-        { class: "item", "data-id": e.id },
-        h("span", { class: "lookup-emoji" }, (e.fill && e.fill.emoji) || "👹"),
+        { class: "gen-line" + (g.mask ? " masked" : "") },
         h(
           "div",
-          { class: "name" },
-          h("b", {}, n + "× " + (e.short || e.name)),
-          h("span", { class: "life" }, e.meta),
+          { class: "item", "data-id": g.e.id },
+          h(
+            "span",
+            { class: "lookup-emoji" },
+            (g.e.fill && g.e.fill.emoji) || "👹",
+          ),
+          h(
+            "div",
+            { class: "name" },
+            h("b", {}, g.n + "× " + (g.e.short || g.e.name)),
+            h("span", { class: "life" }, g.e.meta),
+          ),
+          h(
+            "button",
+            {
+              class: "iconbtn gen-mask" + (g.mask ? " on" : ""),
+              title: "Unknown to players",
+              "aria-pressed": g.mask ? "true" : "false",
+              onclick: () => {
+                g.mask = !g.mask;
+                refreshSheet();
+              },
+            },
+            "🎭",
+          ),
+          h(
+            "button",
+            {
+              class: "iconbtn gen-swap",
+              title: "Swap for another monster",
+              onclick: () => swap(i),
+            },
+            "🎲",
+          ),
         ),
-        h(
-          "button",
-          {
-            class: "iconbtn",
-            title: "Swap for another monster",
-            onclick: () => swap(i),
-          },
-          "🎲",
-        ),
+        g.mask
+          ? h("input", {
+              class: "gen-alias",
+              maxlength: "16",
+              autocomplete: "off",
+              "aria-label": "What players see instead of " + g.e.name,
+              placeholder: "What players see (default: Unknown)",
+              value: g.alias || "",
+              oninput: (ev) => (g.alias = ev.target.value),
+            })
+          : null,
       ),
     ),
     h(
