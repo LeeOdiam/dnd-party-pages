@@ -2,8 +2,10 @@
    see js/systems/index.js). First a combat card (defences, HP, speed, attacks, the names of its traits), then
    "Show all" for the rest. Attack and damage buttons roll right there, for the DM only (nothing is logged).
    Shown in the enemy's HP sheet, from the monster lookup (ⓘ) and under a line of the encounter generator. */
+import { bestiaryReady, lookupGame, monsterOfKey } from "./bestiary.js";
 import { natNote, rollDetail, rollExpr } from "../core/dice.js";
 import { closeSheet, h, openSheet, refreshSheet, toast } from "../core/dom.js";
+import { route } from "../screens/router.js";
 import { SYS } from "../systems/index.js";
 
 const full = new Set(); // monsters shown in full (by id), this visit
@@ -39,11 +41,15 @@ function item(m, si, ii, it) {
           type: "button",
           class: "btn-small",
           title: "Roll " + r.label,
-          onclick: () => {
+          onclick: (ev) => {
             const res = doRoll(r);
             if (res == null) return toast("Couldn't roll that.");
             results.set(key, res);
-            refreshSheet();
+            // shown in place (the stat block may be in a sheet or in the turn list)
+            const box = ev.currentTarget.parentElement;
+            let out = box.querySelector(".sb-res");
+            if (!out) box.append((out = h("b", { class: "sb-res" })));
+            out.textContent = "→ " + res;
           },
         },
         "🎲 " + r.label,
@@ -154,4 +160,53 @@ export function openStatBlock(m, use) {
       );
     return wrap;
   });
+}
+
+/* On an enemy's turn the DM's turn list opens its row to this (screens/turn-list.js): what it can do, written
+   out to roll with real dice (the 🎲 buttons are there if wanted), the names of the rest (traits; reactions and
+   legendary actions, which happen on other turns: the profile marks those sections offTurn), and its full
+   stat block. Null for an enemy the monster list doesn't know, or while the list is loading. */
+export function enemyTurnView(key, name) {
+  if (!SYS().statBlock || !bestiaryReady(lookupGame(), route)) return null;
+  const m = monsterOfKey(key, name);
+  if (!hasStatBlock(m)) return null;
+  const sb = SYS().statBlock(m),
+    el = h("div", { class: "turn-attacks", "data-mon": m.id }),
+    names = [];
+  let any = false;
+  const chips = (sb.chips || []).filter(
+    ([k, v]) => v !== "" && v != null && !/^(AC|HP)$/i.test(k),
+  );
+  if (chips.length)
+    el.append(
+      h(
+        "div",
+        { class: "ta-chips" },
+        chips.map(([k, v]) => k + " " + v).join(" · "),
+      ),
+    );
+  (sb.sections || []).forEach((sec, si) => {
+    if (!sec.items || !sec.items.length || !sec.card) return;
+    if (sec.card === true && !sec.offTurn) {
+      any = true;
+      el.append(h("div", { class: "ta-head" }, sec.title));
+      sec.items.forEach((it, ii) => el.append(item(m, si, ii, it)));
+    } else names.push([sec.title, sec.items.map((it) => it.name).join(" · ")]);
+  });
+  if (!any && !names.length) return null;
+  names.forEach(([t, n]) =>
+    el.append(h("div", { class: "ta-names" }, h("b", {}, t + ": "), n)),
+  );
+  el.append(
+    h(
+      "button",
+      {
+        type: "button",
+        class: "btn-small btn-ghost ta-full",
+        onclick: () => openStatBlock(m),
+      },
+      "📖 Full stat block",
+    ),
+  );
+  return el;
 }

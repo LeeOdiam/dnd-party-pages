@@ -95,6 +95,11 @@ protect your data. To also stop the settings working from any other website:
   starts you fresh; the DM can give you your old spot back (lock the room, then "Is <name>").
 
 ### Characters
+- **🧘 Minimal view** (bottom of the screen, for you only): keeps the essentials and tucks the rest behind
+  **▾ More**. Players keep the turn order, their turn, HP and conditions (level, XP, AC, passives, trackers, the
+  question queue, handouts and the log wait behind More; the ✋ button and banners stay). The DM keeps the turn
+  list and controls, the players and the question queue; adding enemies and the tools open from **＋ Add
+  enemies & tools**. **Full view** brings everything back. Each phone remembers its own choice.
 - **💾 Backup** (home screen): your characters, your monsters and saved encounters are kept on this phone only.
   **Save a backup file** now and then (it downloads a small file), and **Restore from a file** on a new phone or
   after clearing the browser. Restoring adds what the phone doesn't have and never changes or deletes anything.
@@ -182,6 +187,10 @@ protect your data. To also stop the settings working from any other website:
   with the game (the Game list has all three); the DM can change it later. It decides the monster list (one book,
   or both with the switch), how hard fights are rated and the encounter generator, surprise, the lair action
   button (2014 only) and the Exhaustion text. Rooms from before play both, as they did.
+- **An enemy's turn:** its row in the turn list opens to show what it can do, from its stat block: its attacks
+  and actions written out (to hit, damage) so you can roll your own dice, and small 🎲 buttons if you'd rather
+  the app rolled (only you see the result). Reactions and legendary actions are listed by name, and **📖 Full
+  stat block** has the rest. Enemies you typed in yourself (not from the monster list) don't have one.
 - **⏱ Timer** (beside Ask for rolls): how long each turn has, from 30 seconds to 5 minutes, or off. Everyone sees
   the countdown on the current turn (and in the Now bar); at 0 it says **Time's up** and counts the time over, and
   that player's phone buzzes. It never skips anyone: you decide when to move on. **↻ Restart** gives the

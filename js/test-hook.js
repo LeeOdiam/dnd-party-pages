@@ -50,29 +50,30 @@ import * as m45 from "./screens/dm.js";
 import * as m46 from "./screens/handouts.js";
 import * as m47 from "./screens/home.js";
 import * as m48 from "./screens/lobby.js";
-import * as m49 from "./screens/now-bar.js";
-import * as m50 from "./screens/owner.js";
-import * as m51 from "./screens/player.js";
-import * as m52 from "./screens/profile.js";
-import * as m53 from "./screens/queue.js";
-import * as m54 from "./screens/router.js";
-import * as m55 from "./screens/rules.js";
-import * as m56 from "./screens/turn-list.js";
-import * as m57 from "./screens/turn-view.js";
-import * as m58 from "./systems/games/coc7.js";
-import * as m59 from "./systems/games/cosmere.js";
-import * as m60 from "./systems/games/cpred.js";
-import * as m61 from "./systems/games/daggerheart.js";
-import * as m62 from "./systems/games/dnd5e.js";
-import * as m63 from "./systems/games/pf2e.js";
-import * as m64 from "./systems/games/vtm5.js";
-import * as m65 from "./systems/hp.js";
-import * as m66 from "./systems/index.js";
-import * as m67 from "./systems/life.js";
-import * as m68 from "./systems/stats.js";
-import * as m69 from "./systems/trackers.js";
-import * as m70 from "./systems/widgets.js";
-import * as m71 from "./systems/xp.js";
+import * as m49 from "./screens/minimal.js";
+import * as m50 from "./screens/now-bar.js";
+import * as m51 from "./screens/owner.js";
+import * as m52 from "./screens/player.js";
+import * as m53 from "./screens/profile.js";
+import * as m54 from "./screens/queue.js";
+import * as m55 from "./screens/router.js";
+import * as m56 from "./screens/rules.js";
+import * as m57 from "./screens/turn-list.js";
+import * as m58 from "./screens/turn-view.js";
+import * as m59 from "./systems/games/coc7.js";
+import * as m60 from "./systems/games/cosmere.js";
+import * as m61 from "./systems/games/cpred.js";
+import * as m62 from "./systems/games/daggerheart.js";
+import * as m63 from "./systems/games/dnd5e.js";
+import * as m64 from "./systems/games/pf2e.js";
+import * as m65 from "./systems/games/vtm5.js";
+import * as m66 from "./systems/hp.js";
+import * as m67 from "./systems/index.js";
+import * as m68 from "./systems/life.js";
+import * as m69 from "./systems/stats.js";
+import * as m70 from "./systems/trackers.js";
+import * as m71 from "./systems/widgets.js";
+import * as m72 from "./systems/xp.js";
 
 export function exposeForTests() {
   if (!window.PQ_BACKEND_FACTORY) return;
@@ -149,6 +150,7 @@ export function exposeForTests() {
     m69,
     m70,
     m71,
+    m72,
   ];
   const define = (k, get) => {
     if (!(k in window))

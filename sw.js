@@ -61,6 +61,7 @@ const APP_FILES = [
   "./js/screens/handouts.js",
   "./js/screens/home.js",
   "./js/screens/lobby.js",
+  "./js/screens/minimal.js",
   "./js/screens/now-bar.js",
   "./js/screens/owner.js",
   "./js/screens/player.js",

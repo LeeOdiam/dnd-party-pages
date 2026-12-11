@@ -6,6 +6,7 @@ import { unknownTag } from "../combat/enemies.js";
 import { LOOKS, addHP, enemyLookOn } from "../combat/enemy-hp.js";
 import { formButton, openForms } from "../combat/forms.js";
 import { initList } from "../combat/order.js";
+import { enemyTurnView } from "../combat/statblock.js";
 import { entOf } from "../combat/styles/common.js";
 import { style } from "../combat/styles/index.js";
 import { surpriseTag } from "../combat/surprise.js";
@@ -186,5 +187,10 @@ export function renderInitList(container, opts) {
       if (!enemy) row.append(h("div", { class: "roll" }, String(e.roll)));
     }
     container.append(row);
+    // the DM: an enemy's turn opens its row to what it can do (its stat block's attacks and actions)
+    if (opts.dm && enemy && current && !e.lair && !e.bossSlow) {
+      const ta = enemyTurnView(e.key, v.name);
+      if (ta) container.append(ta);
+    }
   });
 }

@@ -13,6 +13,7 @@ import { wireDice } from "./screens/dice.js";
 import { wireDM } from "./screens/dm.js";
 import { showHome, wireHome } from "./screens/home.js";
 import { wireLobby } from "./screens/lobby.js";
+import { wireMinimal } from "./screens/minimal.js";
 import { wirePlayer } from "./screens/player.js";
 import { openProfile, wireProfile } from "./screens/profile.js";
 import { showWait } from "./screens/router.js";
@@ -32,6 +33,7 @@ wireSheet();
 wireListOrder();
 wireCharacters();
 wireDice();
+wireMinimal(); // 🧘 minimal view (per phone)
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") keepAwake();

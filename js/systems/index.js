@@ -56,6 +56,8 @@
                                sections: [{ title, card: true | 'names' | false, items: [{ name, tag, text,
                                rolls: [{ label, expr: '2d6+5' } | { label, game: <dice id>, vals }] }] }], text }
                                card: shown on the combat card (names: just the names); the rest under Show all
+                               offTurn: true on a section used on other turns (reactions): on the monster's
+                               own turn the DM's turn list names it but doesn't spell it out
      monsterSaves: {           (optional) a monster's saves, for damage to several targets (combat/area.js)
        list                    [[id, label]]: [['dex', 'DEX']…]
        bonus(m, id)            its bonus

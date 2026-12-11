@@ -16,6 +16,7 @@ import { privatePath } from "../../core/schema.js";
 import { R, S, deathOf, isDM, meUid, phpOf, prof } from "../../core/state.js";
 import { rollDie, store } from "../../core/util.js";
 import { openCharacter } from "../../rooms/character.js";
+import { extra } from "../../screens/minimal.js";
 import {
   hpObj,
   lifeSetHP,
@@ -617,11 +618,12 @@ export function dndPanel(uid) {
   );
   wrap.append(hpLine);
   // AC, and the passives only this player and the DM see
-  const lv = levelRow(uid),
-    ac = defenseRow(uid),
-    pv = passivesRow(uid);
+  // (level, AC, passives, XP and trackers wait behind More in minimal view: screens/minimal.js)
+  const lv = extra(levelRow(uid)),
+    ac = extra(defenseRow(uid)),
+    pv = extra(passivesRow(uid));
   if (lv) wrap.append(lv);
-  const xr = xpRow(uid);
+  const xr = extra(xpRow(uid));
   if (xr) wrap.append(xr);
   if (ac) wrap.append(ac);
   if (pv) wrap.append(pv);
@@ -950,7 +952,7 @@ export function dndPanel(uid) {
     );
   }
   // spell slots and counters (this player and the DM)
-  const tk = trackersRow(uid);
+  const tk = extra(trackersRow(uid));
   if (tk) wrap.append(tk);
   return wrap;
 }
@@ -1306,10 +1308,17 @@ function statBlock5e(m) {
       { title: "Traits", card: "names", items: items5e(s.traits) },
       { title: "Actions", card: true, items: items5e(s.actions) },
       { title: "Bonus actions", card: true, items: items5e(s.bonusActions) },
-      { title: "Reactions", card: true, items: items5e(s.reactions) },
+      // (offTurn: used on other turns, so only named on the monster's own turn: combat/statblock.js)
+      {
+        title: "Reactions",
+        card: true,
+        offTurn: true,
+        items: items5e(s.reactions),
+      },
       {
         title: "Legendary actions" + (m.legend ? " (" + m.legend + ")" : ""),
         card: true,
+        offTurn: true,
         items: items5e(s.legendary),
       },
     ],

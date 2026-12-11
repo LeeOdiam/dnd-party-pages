@@ -30,7 +30,8 @@ js/
                         bars pinned to the top (now-bar.js: Now/Next and the DM's question bar);
                         dice.js: the dice roller (the floating 🎲, for everyone); rules.js: the DM's 📘 Rules;
                         backup.js: 💾 Backup, everything kept on the phone to a file and back;
-                        handouts.js: 📜 Handouts, the DM's letters and pictures for players
+                        handouts.js: 📜 Handouts, the DM's letters and pictures for players;
+                        minimal.js: 🧘 minimal view (per phone), extras behind More
   combat/
     order.js, turns.js  who's in the turn order; Next / Back / Start / End
     styles/             one file per turn style (see "Turn styles" below)
@@ -188,6 +189,15 @@ the log) keeps the public name. "Reveal what it is" puts the real name back.
   ticked) and the DM's 🏆 Give XP. My character shows it once it exists (`xpRow`); Level up is a tap, never
   automatic (`xp.spend`: Pathfinder takes the 1,000 off; D&D's `levelUp` grows a Hit Dice tracker). Saved
   characters get an XP number (`sheetFields`).
+- *An enemy's turn:* the DM's turn list opens the current enemy's row to `enemyTurnView` (`combat/statblock.js`):
+  the stat block's `card: true` sections written out (roll buttons small, for tables that want them), sections
+  marked `offTurn` (D&D reactions, legendary actions) and `card: 'names'` ones by name only, and 📖 Full stat
+  block. Enemies the monster list doesn't know (typed in) get nothing. The list loads on first use
+  (`bestiaryReady(game, route)` re-draws when it arrives).
+- *Minimal view:* `screens/minimal.js`, per phone (`pq.minimal`, the `minimal` class on `<body>`). Anything with
+  `data-extra` is hidden until a `[data-more]` button adds `show-extra`; `extra(el)` marks pieces built in code
+  (level, AC, passives, XP, trackers in the panels). The DM's add-enemy form and tools are one `data-extra`
+  block (`#dAddWrap`) with its own "＋ Add enemies & tools" button.
 - *Turn timer:* `combat/timer.js`. `settings/turnTimer` is how long a turn has (seconds; none: off).
   `init/turn` = `{ id, at }` says when the current turn started: the DM's phone writes it whenever it sees
   `init/currentId` change (`syncTurnClock`, from the DM's render), so every turn style gets a clock without
