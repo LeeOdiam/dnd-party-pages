@@ -352,13 +352,12 @@ function pfXP(e, p) {
   if (d > 4) return Math.round(160 * Math.pow(2, (d - 4) / 2)); // off the table: doubles every two levels
   return PF_XP[d];
 }
+// the threat budgets for this party (GM Core: +/- per character over or under 4)
+const pfBudgets = (p) =>
+  PF_THREAT.map(([n, b, adj, tone]) => [n, b + adj * (p.size - 4), tone]);
 function ratePf(foes, p) {
   const xp = foes.reduce((a, e) => a + pfXP(e, p), 0),
-    budget = PF_THREAT.map(([n, b, adj, tone]) => [
-      n,
-      b + adj * (p.size - 4),
-      tone,
-    ]);
+    budget = pfBudgets(p);
   const hit = budget.find(([, b]) => xp <= b) || [
     "Beyond Extreme",
     Infinity,
@@ -378,6 +377,110 @@ function ratePf(foes, p) {
   };
 }
 
+/* ---------- the encounter generator (combat/generator.js) ---------- */
+// the creature-type traits (GM Core), for themes
+const PF_TYPES = new Set(
+  "aberration animal astral beast celestial construct dragon elemental ethereal fey fiend fungus giant humanoid monitor ooze plant spirit undead".split(
+    " ",
+  ),
+);
+// NPC Core people who aren't fighters (a mix with a tax collector in it isn't much of a fight)
+const PF_TOWNSFOLK =
+  /^(abbot|acrobat|advisor|apothecary|apprentice|astronomer|avuncular|barrister|beggar|chronicler|commoner|construction|court|dancer|departmental|dockhand|driver|drover|drunkard|dwarf smith|envoy|farmer|fisher|forlorn|gambling|globetrotting|gnome philomath|goblin chef|halfling head chef|halfling yarnspinner|harbormaster|harrow reader|innkeeper|judge|juggler|librarian|local herbalist|maestro|mayor|mechanic|merchant|messenger|mime|miner|natural scientist|navigator|noble|obsessive|orc agriculturist|physician|political|prime minister|prisoner|propagandist|sage|servant|smith|street musician|surgeon|tax collector|teacher|therapeutic|toady|tonic|torchbearer|toymaker|traveling actor|troubadour|urchin|vermin)/i;
+const genPf = {
+  // each threat is the XP between the one before it and its own budget, as the rating counts it
+  choices(p) {
+    let below = 0;
+    return pfBudgets(p)
+      .map(([n, b], i) => {
+        const c = {
+          id: n.toLowerCase(),
+          label: n,
+          lo: i ? below + 1 : Math.ceil(b / 2),
+          hi: b,
+          mid: n === "Moderate",
+        };
+        below = Math.max(below, b);
+        return c;
+      })
+      .filter((c) => c.hi >= c.lo && c.hi > 0);
+  },
+  value: (foes, p) => foes.reduce((a, e) => a + pfXP(e, p), 0),
+  cost: pfXP,
+  // within 4 levels of the party (the XP table's range); no named, one-of-a-kind characters, no townsfolk
+  fits(e, p) {
+    const d = ((e.stats && e.stats.level) || 0) - p.level;
+    return (
+      d >= -4 &&
+      d <= 4 &&
+      e.stats.rarity !== "unique" &&
+      !PF_TOWNSFOLK.test(e.name)
+    );
+  },
+  // water creatures only turn up at sea
+  onlyAt: (e) =>
+    ((e.stats && e.stats.traits) || []).includes("aquatic") ? "sea" : null,
+  kinds: (e) =>
+    ((e.stats && e.stats.traits) || []).filter((t) => PF_TYPES.has(t)),
+  // words match the name and the traits (aquatic…), kinds the creature type
+  places: [
+    {
+      id: "crypt",
+      kinds: ["undead"],
+      words:
+        "rat, bat, ghoul, cultist, necromancer, grave robber, gravedigger, bone scavenger",
+    },
+    {
+      id: "forest",
+      kinds: ["fey", "plant"],
+      words:
+        "wolf, wolves, bear, boar, elk, deer, owlbear, spider, tiger, panther, leopard, eagle, hawk, centaur, unicorn, dryad, satyr, nymph, leshy, sprite, pixie, forager, gamekeeper, hunter, poacher",
+      not: "sea, polar, winter, aquatic",
+    },
+    {
+      id: "swamp",
+      words:
+        "bog, swamp, marsh, mire, boggard, iruxi, lizardfolk, crocodile, alligator, frog, toad, hag, will-o, hydra, leech, mosquito, snake, troll, crawfish, ooze, slime, mud",
+      not: "sea",
+    },
+    {
+      id: "caves",
+      kinds: ["aberration", "ooze", "fungus"],
+      words:
+        "cave, cavern, deep, tunnel, worm, spider, bat, kobold, goblin, orc, duergar, morlock, xulgath, troglodyte, mimic, roper, cloaker, basilisk, minotaur, otyugh, miner, earth diver",
+      not: "sea, aquatic",
+    },
+    {
+      id: "city",
+      words:
+        "guard, watch, thief, burglar, spy, assassin, cultist, mage for hire, thug, ruffian, gang, smuggler, legbreaker, bounty hunter, executioner, kingpin, constable, gendarme, squadron, inquisitor, jailer, interrogator, wererat, doppelganger, imp, rat, golem, animated, gargoyle",
+    },
+    {
+      id: "road",
+      words:
+        "bandit, highwayman, brigand, ruffian, mercenary, sellsword, bounty hunter, archer sentry, wolf, wolves, warg, hyena, kholo, gnoll, orc, goblin, hobgoblin, ogre, bugbear",
+    },
+    {
+      id: "cult",
+      kinds: ["fiend"],
+      words:
+        "cult, cultist, fiend caller, demonologist, necromancer, false priest, blasphemer, coven, curse monger, skeleton, zombie, ghoul",
+    },
+    {
+      id: "sea",
+      words:
+        "aquatic, pirate, sahuagin, merfolk, shark, octopus, squid, crab, eel, whale, kraken, sea, siren, bosun, ship captain, diver, ocean nomad, subaquatic, tidewater",
+    },
+    {
+      id: "mountains",
+      kinds: ["giant"],
+      words:
+        "eagle, goat, griffon, hippogriff, harpy, manticore, wyvern, roc, ogre, troll, dwarf, mountain, mountaineer, yeti, gargoyle, chimera, earth elemental, stone",
+      not: "sea",
+    },
+  ],
+};
+
 export const pf2e = {
   id: "pf2e",
   name: "Pathfinder 2e",
@@ -387,6 +490,7 @@ export const pf2e = {
     xp: pfXP,
     rate: ratePf,
     award: (total, size) => Math.round((total * 4) / size),
+    gen: genPf,
   },
   gm: "GM",
   turn: "initiative",

@@ -471,6 +471,29 @@ export function pick(data, e) {
   $("#eCount").select();
 }
 
+// a monster from the list as an enemy group for addGroup (enemies.js), as the form would add it after a pick
+export function groupOf(e, count, game) {
+  const ef = style().enemyForm || {},
+    f = e.fill || {};
+  const g = {
+    name: e.short || e.name,
+    emoji: f.emoji || "👹",
+    count,
+    bonus: ef.bonus && f.bonus != null ? f.bonus : 0,
+    fixed: ef.roll && f.roll != null ? f.roll : null,
+    hp: f.hp == null ? "" : String(f.hp),
+    ref: game + ":" + e.id,
+  };
+  if (ef.fixedZero) g.fixed = 0;
+  if (ef.rel && f.rel >= 2) g.rel = Math.min(9, f.rel);
+  if (ef.boss && f.boss) g.boss = true;
+  if (f.thr) g.thr = f.thr;
+  if (e.legend) g.legend = e.legend;
+  const ac = monsterAC(e);
+  if (ac != null) g.ac = ac;
+  return g;
+}
+
 /* Extras for the enemy group being added (wireAddEnemy in enemies.js, "Add to initiative"): the monster's id, and
    Daggerheart damage thresholds. Only while the HP box still holds what the pick put there,
    so a typed-over form doesn't inherit a monster's numbers. */

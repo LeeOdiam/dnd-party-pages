@@ -26,6 +26,25 @@
                                party: { size, level }
        xp(e, party)            (optional) XP for one foe: the end-of-combat XP sheet
        award(total, size)      XP for each player
+       gen: {                  (optional) the encounter generator at the top of Encounters (combat/generator.js);
+                               p is { size, level }
+         choices(p)            the difficulties: [{ id, label, lo, hi, mid }]: a fight is that difficulty when
+                               value() is from lo to hi (the same lines as rate()); mid: the one chosen at first
+         value(foes, p)        the number the difficulties are measured in (D&D: XP, Pathfinder: XP,
+                               Daggerheart: Battle Points over budget, Cosmere: threat per player)
+         cost(e, p)            one foe's share, to tell a leader from its followers
+         fits(e, p)            whether a monster suits this party (level, tier) at all
+         counts(e, p)          (optional) how many of one monster can go in: Daggerheart's minions come in
+                               groups as big as the party
+         onlyAt(e)             (optional) a place id for monsters that only turn up there: 'sea' for sharks
+         kinds(e)              its creature types (lowercase), for the themes
+         places: [ … ]         the places offered as themes: { id, kinds, words, not, label, emoji }: id from
+                               PLACES in combat/generator.js (or its own with a label and emoji), kinds: creature
+                               types that belong, words: "wolf, giant eagle" in the name or tags, not: words
+                               that keep a monster out
+         tierOf(level)         (optional) the party's tier, shown beside the level
+         note(p)               (optional) a line under the party: the rules it uses
+       }
      }
      conds: [ … ],             condition catalogue, built with C() from stats.js.
                                { max } makes a condition valued (1..max); { deathAt } kills at that value;

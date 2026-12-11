@@ -1,5 +1,6 @@
 /* Saved encounters (kept on the DM’s device). */
 import { addGroup, fightGroups } from "./enemies.js";
+import { genCard } from "./generator.js";
 import { WR, quiet } from "../core/db.js";
 import { closeSheet, confirmTap, h, refreshSheet, toast } from "../core/dom.js";
 import { logEvent } from "../core/log.js";
@@ -13,10 +14,20 @@ export const encStore = {
   save: (l) => store.set("pq.encounters", l),
 };
 
+// a made-up encounter (combat/generator.js) kept with the saved ones
+function saveMade(enc) {
+  encStore.save([...encStore.all(), enc]);
+  toast("Saved “" + enc.name + "” with your encounters");
+  refreshSheet();
+}
+
 export function encounterSheet() {
   const wrap = h("div"),
     list = encStore.all();
   const groups = fightGroups(); // added in this room's current fight
+  // the encounter generator first, in games that have one
+  const gen = genCard({ add: addEncounter, save: saveMade });
+  if (gen) wrap.append(gen);
   wrap.append(
     h(
       "p",

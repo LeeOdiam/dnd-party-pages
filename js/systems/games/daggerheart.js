@@ -345,19 +345,32 @@ const BP = {
   bruiser: 4,
   solo: 5,
 };
-function rateDh(foes, p) {
-  const role = (e) =>
-    String((e.stats && e.stats.type) || "standard").toLowerCase();
-  const roles = foes.map(role),
-    minions = roles.filter((r) => r === "minion").length,
-    solos = roles.filter((r) => r === "solo").length;
+// an adversary's role: "Horde (2/HP)" is a horde
+const dhRole = (e) =>
+  String((e.stats && e.stats.type) || "standard")
+    .toLowerCase()
+    .split(/[\s(]/)[0];
+// the budget for this party and these adversaries: 2 or more Solos −2, no Bruisers, Hordes, Leaders or Solos +1
+function dhBudget(foes, p) {
+  const roles = foes.map(dhRole);
   let budget = 3 * p.size + 2;
-  if (solos >= 2) budget -= 2;
+  if (roles.filter((r) => r === "solo").length >= 2) budget -= 2;
   if (!roles.some((r) => ["bruiser", "horde", "leader", "solo"].includes(r)))
     budget += 1;
-  const spent =
+  return budget;
+}
+// what they cost: minions are 1 point per group as big as the party
+function dhSpent(foes, p) {
+  const roles = foes.map(dhRole),
+    minions = roles.filter((r) => r === "minion").length;
+  return (
     roles.reduce((a, r) => a + (BP[r] != null ? BP[r] : 2), 0) +
-    Math.ceil(minions / Math.max(1, p.size));
+    Math.ceil(minions / Math.max(1, p.size))
+  );
+}
+function rateDh(foes, p) {
+  const budget = dhBudget(foes, p),
+    spent = dhSpent(foes, p);
   const [label, tone] =
     spent <= budget - 2
       ? ["Under budget", "easy"]
@@ -380,11 +393,121 @@ function rateDh(foes, p) {
   };
 }
 
+/* ---------- the encounter generator (combat/generator.js) ---------- */
+// character tiers: level 1, 2–4, 5–7, 8–10
+export const dhTier = (level) =>
+  level <= 1 ? 1 : level <= 4 ? 2 : level <= 7 ? 3 : 4;
+// the adversary list has no creature types, so these are by name
+const DH_KINDS = {
+  beast:
+    "bear, dire wolf, dire bat, electric eels, giant eagle, giant mosquitoes, giant rat, giant scorpion, glass snake, shark, swarm of rats",
+  monstrosity:
+    "acid burrower, flickerfly, gorgon, hydra, kraken, stonewraith, siren",
+  undead:
+    "zombie, skeleton, spectral, vampire, chaos skull, failed experiment, mortal hunter, arch-necromancer, fallen shock troop",
+  humanoid:
+    "assassin, archer guard, archer squadron, bladed guard, head guard, conscript, courtesan, courtier, cult, elite soldier, harrier, jagged knife, knight of the realm, masked thief, merchant, minotaur wrecker, monarch, petty noble, pirate, royal advisor, secret-keeper, sellsword, spellblade, spy, war wizard, weaponmaster, fallen sorcerer",
+  giant: "cave ogre, giant beastmaster, giant brawler, giant recruit",
+  construct: "battle box, construct, vault guardian",
+  elemental: "elemental",
+  fiend: "demon, fallen warlord",
+  ooze: "ooze",
+  plant: "deeproot defender, treant, tangle bramble",
+  fey: "dryad, sylvan soldier, stag knight",
+  dragon: "dragon",
+  celestial: "hallowed, high seraph, oracle of doom",
+  aberration: "outer realms",
+};
+const phrase = (list) =>
+  new RegExp("\\b(" + list.split(", ").join("|") + ")", "i");
+const DH_KIND_RE = Object.entries(DH_KINDS).map(([k, l]) => [k, phrase(l)]);
+const genDh = {
+  tierOf: dhTier,
+  note: (p) =>
+    "Tier " +
+    dhTier(p.level) +
+    " adversaries · " +
+    (3 * p.size + 2) +
+    " Battle Points before adjustments",
+  // the SRD's adjustments: an easier or shorter fight −1, a harder or longer one +2
+  choices: () => [
+    { id: "easier", label: "Easier", lo: -2, hi: -1 },
+    { id: "standard", label: "Standard", lo: -1, hi: 0, mid: true },
+    { id: "harder", label: "Harder", lo: 1, hi: 2 },
+  ],
+  value: (foes, p) => dhSpent(foes, p) - dhBudget(foes, p),
+  cost: (e) => {
+    const r = dhRole(e);
+    return r === "minion" ? 0.5 : BP[r] != null ? BP[r] : 2;
+  },
+  // minions come in groups as big as the party
+  counts: (e, p) =>
+    dhRole(e) === "minion"
+      ? [1, 2, 3].map((k) => k * Math.max(1, p.size))
+      : null,
+  // the party's tier only (a lower-tier adversary changes the budget); Social adversaries are for talking
+  fits: (e, p) =>
+    ((e.stats && e.stats.tier) || 1) === dhTier(p.level) &&
+    dhRole(e) !== "social",
+  // sea creatures only turn up at sea
+  onlyAt: (e) => (/\b(shark|eels|kraken|siren)\b/i.test(e.name) ? "sea" : null),
+  kinds: (e) => DH_KIND_RE.filter(([, re]) => re.test(e.name)).map(([k]) => k),
+  places: [
+    {
+      id: "crypt",
+      kinds: ["undead"],
+      words: "rat, rats, bat, cult, necromancer, ooze",
+    },
+    {
+      id: "forest",
+      kinds: ["plant", "fey"],
+      words: "bear, dire wolf, giant eagle, mosquitoes, glass snake, harrier",
+    },
+    {
+      id: "swamp",
+      words:
+        "ooze, mosquitoes, snake, eels, hydra, zombie, tangle bramble, siren",
+    },
+    {
+      id: "caves",
+      kinds: ["ooze"],
+      words:
+        "acid burrower, cave ogre, giant scorpion, giant rat, dire bat, stonewraith, earth elemental, flickerfly",
+    },
+    {
+      id: "city",
+      words:
+        "guard, assassin, thief, spy, merchant, courtier, courtesan, noble, advisor, monarch, cult, rats, vampire, sellsword, spellblade, war wizard, weaponmaster, knight, jagged knife, elite soldier, conscript",
+    },
+    {
+      id: "road",
+      words:
+        "jagged knife, sellsword, harrier, dire wolf, bear, cave ogre, archer squadron, giant beastmaster, giant brawler, giant recruit",
+    },
+    {
+      id: "cult",
+      kinds: ["fiend"],
+      words:
+        "cult, secret-keeper, necromancer, chaos, fallen, skeleton, failed experiment",
+    },
+    {
+      id: "sea",
+      words: "pirate, shark, eels, siren, kraken, water elemental",
+    },
+    {
+      id: "mountains",
+      kinds: ["giant"],
+      words:
+        "giant eagle, stonewraith, earth elemental, ice dragon, volcanic dragon, minotaur, gorgon, cave ogre",
+    },
+  ],
+};
+
 export const daggerheart = {
   id: "daggerheart",
   name: "Daggerheart",
   // Battle Points: no party level needed, and no XP in Daggerheart
-  encounter: { level: false, rate: rateDh },
+  encounter: { level: false, rate: rateDh, gen: genDh },
   gm: "GM",
   turn: "spotlight",
   hpName: "HP",

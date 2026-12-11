@@ -134,6 +134,100 @@ export function cosPanel(uid, wrap) {
   );
 }
 
+/* ---------- how hard a fight is: threat (Stormlight Handbook ch. 10, "Scaling Threat", p. 348) ----------
+   Each adversary counts as a share of the party: a minion ½, a rival 1, a boss 4, doubled for each tier it's
+   above the party and halved for each tier below. Divided by the number of players: under 0.75 is Easy, under
+   1.25 Average, under 1.75 Hard. (These numbers are as a fan-made encounter tool lists them; check them
+   against the book.) */
+const COS_ROLE = { minion: 0.5, rival: 1, boss: 4 };
+// character tiers: levels 1–5, 6–10, 11–15, 16–20, 21 and up
+export const cosTier = (level) =>
+  Math.max(1, Math.min(5, Math.ceil((level || 1) / 5)));
+const cosShare = (e, p) =>
+  (COS_ROLE[e.stats && e.stats.role] || 1) *
+  Math.pow(2, ((e.stats && e.stats.tier) || 1) - cosTier(p.level));
+const cosThreat = (foes, p) =>
+  foes.reduce((a, e) => a + cosShare(e, p), 0) / Math.max(1, p.size);
+const COS_BANDS = [
+  ["Easy", 0.75, "easy"],
+  ["Average", 1.25, "ok"],
+  ["Hard", 1.75, "hard"],
+  ["Above Hard", Infinity, "deadly"],
+];
+function rateCos(foes, p) {
+  const v = cosThreat(foes, p),
+    [label, , tone] = COS_BANDS.find(([, b]) => v < b);
+  return {
+    label,
+    tone,
+    detail:
+      (Math.round(v * 100) / 100).toLocaleString("en-US") +
+      " threat per player · Easy under 0.75 · Average under 1.25 · Hard under 1.75 · " +
+      p.size +
+      " × tier " +
+      cosTier(p.level) +
+      " (level " +
+      p.level +
+      ")",
+  };
+}
+const genCos = {
+  tierOf: cosTier,
+  note: () =>
+    "Threat: minion ½, rival 1, boss 4, ×2 for each tier above the party",
+  choices: () => [
+    { id: "easy", label: "Easy", lo: 0.4, hi: 0.7499 },
+    { id: "average", label: "Average", lo: 0.75, hi: 1.2499, mid: true },
+    { id: "hard", label: "Hard", lo: 1.25, hi: 1.7499 },
+    { id: "abovehard", label: "Above Hard", lo: 1.75, hi: 2.5 },
+  ],
+  value: cosThreat,
+  cost: cosShare,
+  // the party's tier, or one either side
+  fits: (e, p) =>
+    Math.abs(((e.stats && e.stats.tier) || 1) - cosTier(p.level)) <= 1,
+  kinds: (e) => [String((e.stats && e.stats.type) || "").toLowerCase()],
+  // Roshar's own places
+  places: [
+    {
+      id: "warcamp",
+      emoji: "⚔️",
+      label: "Army & warcamp",
+      words:
+        "soldier, archer, sergeant, officer, shardbearer, duelist, axehound",
+    },
+    {
+      id: "plains",
+      emoji: "🏜️",
+      label: "Shattered Plains",
+      words:
+        "chasmfiend, listener, stormform, fused, soldier, archer, shardbearer, thunderclast",
+    },
+    {
+      id: "city",
+      words:
+        "town watch, smuggler, assassin, cultist, bandit, duelist, officer",
+    },
+    {
+      id: "road",
+      words: "bandit, smuggler, archer, axehound, whitespine",
+    },
+    {
+      id: "wilds",
+      emoji: "🌿",
+      label: "Wilds",
+      kinds: ["animal"],
+    },
+    { id: "cult", words: "cultist, assassin" },
+    {
+      id: "singers",
+      emoji: "⚡",
+      label: "Singers & Fused",
+      words: "listener, stormform, fused, thunderclast",
+    },
+  ],
+};
+
 export const cosmere = {
   id: "cosmere",
   name: "Cosmere RPG",
@@ -141,6 +235,8 @@ export const cosmere = {
   turn: "fastslow",
   hpName: "Health",
   level: { max: 30 },
+  // how hard a fight is (threat, from the party's tier); no XP sheet
+  encounter: { level: true, rate: rateCos, gen: genCos },
   sheet: [
     { id: "hp", label: "Max health", kind: "php", min: 1, max: 999 },
     {

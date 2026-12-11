@@ -130,6 +130,14 @@ protect your data. To also stop the settings working from any other website:
   and **🫥 Hidden** to keep them secret until you reveal them. Enemy HP is only ever visible to the DM.
 - **📋 Encounters:** save the enemies you've added as an encounter (e.g. before the session) and add them again
   with one tap. Saved on the DM's device.
+- **🎲 Make an encounter** (top of 📋 Encounters; D&D, Pathfinder, Daggerheart, Cosmere): pick a difficulty
+  (the game's own: D&D 2024 Low / Moderate / High, plus Deadly for up to half again over High; D&D 2014 Easy to
+  Deadly; Pathfinder Trivial to Extreme; Daggerheart Easier / Standard / Harder; Cosmere Easy to Above Hard) and a
+  theme (a place such as Crypt, Forest or Sea, or a creature type such as Undead), and it builds a fight for the
+  party from the monster list. The party is the players in the room at their level; change the number or level to
+  plan for another group. Tap 🎲 on a line to swap that monster, **Make another** for a new one, then **Add to
+  fight**, **🫥 Add hidden**, or **💾 Save** it with your encounters. Sea creatures only turn up at sea, and
+  D&D uses the rule set chosen in the monster list.
 - **🏰 Add lair action:** adds a lair action at initiative 20 that loses ties.
 - **Conditions** (tap ＋ Condition or ✎ Edit on any row): the 15 conditions, Exhaustion levels, concentration,
   reaction used, and for enemies **⚜ legendary actions** (tap the ⚜ badge to spend one; they refill on its turn).

@@ -36,9 +36,12 @@ export function party() {
 }
 
 export function askPartyLevel() {
-  const auto = playersLevel();
+  const auto = playersLevel(),
+    max = (SYS().level && SYS().level.max) || 20;
   const v = prompt(
-    "Party level (1–20)?" +
+    "Party level (1–" +
+      max +
+      ")?" +
       (auto
         ? " Leave it empty to use the players' levels (" + auto + ")."
         : ""),
@@ -53,7 +56,8 @@ export function askPartyLevel() {
     );
   }
   const n = Math.round(Number(v));
-  if (!(n >= 1 && n <= 25)) return toast("Type a level from 1 to 20.");
+  if (!(n >= 1 && n <= max))
+    return toast("Type a level from 1 to " + max + ".");
   store.set("pq.partyLevel." + S.code, n);
   refreshSheet();
   toast("Party level " + n);

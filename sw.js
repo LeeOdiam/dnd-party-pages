@@ -20,6 +20,7 @@ const APP_FILES = [
   "./js/combat/enemies.js",
   "./js/combat/enemy-hp.js",
   "./js/combat/forms.js",
+  "./js/combat/generator.js",
   "./js/combat/order.js",
   "./js/combat/passives.js",
   "./js/combat/reminders.js",

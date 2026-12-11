@@ -1258,3 +1258,44 @@ body.has-nowbar .turnbar.dock-top {
   font-size: 15px;
   margin-top: 0;
 }
+
+/* the encounter generator, top of the Encounters sheet (js/combat/generator.js) */
+.gen label {
+  margin: 10px 0 4px;
+}
+.gen-note {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 8px;
+}
+.gen-note .btn-small {
+  width: auto;
+  margin: 0;
+}
+.gen #genGo {
+  display: block;
+  width: 100%;
+  margin: 10px 0 4px;
+}
+.gen-head {
+  margin: 12px 0 6px;
+  font-size: 14px;
+}
+.gen-res .item {
+  margin-bottom: 6px;
+}
+.gen-res .difficulty {
+  margin: 8px 0 0;
+}
+.gen-acts {
+  align-items: stretch;
+}
+.gen-acts button {
+  font-size: 15px;
+  padding: 12px 6px;
+}
+.gen-none {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 10px;
+}

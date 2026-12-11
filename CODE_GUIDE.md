@@ -33,6 +33,7 @@ js/
     enemies.js          the add-enemy form, adding groups, revealing hidden enemies, names
     enemy-hp.js         an enemy's HP: the row button, the HP sheet, typed commands, how hurt it looks
     encounters.js       saved encounters
+    generator.js        the encounter generator at the top of Encounters (difficulty + theme → a fight)
     bestiary.js         the monster lookup on the add-enemy name box
     forms.js            the enemy's sheet: changing its form, Unknown to players
     abilities.js        Recharge and 3/Day abilities on enemy rows; the recharge roll at its turn
@@ -129,7 +130,15 @@ the log) keeps the public name. "Reveal what it is" puts the real name back.
 - *Difficulty and XP:* the game's profile has `encounter` (see `systems/index.js`): D&D (2024 or 2014, from the
   rule set the DM picked in the lookup), Pathfinder threat and Daggerheart Battle Points. The party is the players
   in the room (the owner too, unless they're the DM) at a level the DM sets (kept on the DM's device).
-  When combat ends the DM is offered the XP to share in the log.
+  When combat ends the DM is offered the XP to share in the log. Cosmere rates threat (minion ½, rival 1, boss 4,
+  ×2 for each tier above the party, per player); it has no XP sheet.
+- *Encounter generator:* `combat/generator.js`, at the top of Encounters in games whose `encounter` has `gen`
+  (D&D, Pathfinder, Daggerheart, Cosmere). The profile does the maths: the difficulties are ranges of
+  `gen.value` (the same lines as `rate`), `fits` keeps monsters that suit the party, `kinds` and `places` make the
+  themes. The generator tries the shapes in a random order (one big foe, a leader and followers, a pack, a mixed
+  group; at most 3 kinds and 12 monsters) and keeps the first that lands inside the difficulty. Each line can be
+  swapped for another monster that keeps it there. Adding uses `addEncounter`, so it rolls fresh HP and
+  initiative, keeps each monster's `ref`, and Undo takes it back. Nothing is saved until the DM saves or adds it.
 - *Enemy health for players:* with `settings/enemyLook` on, the DM's app writes a rough `look` (0 Unhurt to 4 Down)
   on each enemy's public record whenever its HP changes; the HP itself stays DM-only.
 - *Round reminders:* `secrets/<code>/notes`, shown at the top of the DM's turn list when their round starts.

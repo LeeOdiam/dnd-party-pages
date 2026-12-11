@@ -979,21 +979,24 @@ const THRESH_2014 = [
 // 2014: more monsters count for more (1, 2, 3–6, 7–10, 11–14, 15+); small or big parties shift a step
 const MULT_2014 = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5];
 const comma = (n) => Math.round(n).toLocaleString("en-US");
+// the DM's rule set, from the monster list's switch
+const rules2014 = () => store.get("pq.bestiaryEd.dnd5e", "2024") === "2014";
+const lvl5e = (p) => Math.max(1, Math.min(20, p.level || 1));
+const xpOf = (e) => (e.stats && e.stats.xp) || 0;
+const totalXP = (foes) => foes.reduce((a, e) => a + xpOf(e), 0);
+function mult2014(n, size) {
+  const step =
+    n === 1 ? 1 : n === 2 ? 2 : n <= 6 ? 3 : n <= 10 ? 4 : n <= 14 ? 5 : 6;
+  return MULT_2014[
+    Math.max(0, Math.min(7, step + (size < 3 ? 1 : size >= 6 ? -1 : 0)))
+  ];
+}
 function rate5e(foes, p) {
-  const lvl = Math.max(1, Math.min(20, p.level)),
-    xp = foes.reduce((a, e) => a + ((e.stats && e.stats.xp) || 0), 0),
+  const lvl = lvl5e(p),
+    xp = totalXP(foes),
     who = p.size + " × level " + lvl;
-  if (store.get("pq.bestiaryEd.dnd5e", "2024") === "2014") {
-    const n = foes.length,
-      step =
-        n === 1 ? 1 : n === 2 ? 2 : n <= 6 ? 3 : n <= 10 ? 4 : n <= 14 ? 5 : 6,
-      m =
-        MULT_2014[
-          Math.max(
-            0,
-            Math.min(7, step + (p.size < 3 ? 1 : p.size >= 6 ? -1 : 0)),
-          )
-        ];
+  if (rules2014()) {
+    const m = mult2014(foes.length, p.size);
     const adj = xp * m,
       [easy, medium, hard, deadly] = THRESH_2014[lvl - 1].map(
         (t) => t * p.size,
@@ -1055,6 +1058,120 @@ function rate5e(foes, p) {
   };
 }
 
+/* ---------- the encounter generator (combat/generator.js): what each difficulty means, and which monsters fit ---------- */
+// "swarm of tiny beasts" is a beast, "swarm of tiny undead" undead
+function kind5e(e) {
+  const t = String((e.stats && e.stats.type) || "").toLowerCase(),
+    m = t.match(/^swarm of \w+ (\w+?)s?$/);
+  return m ? m[1] : t;
+}
+const gen5e = {
+  note: () =>
+    (rules2014() ? "2014" : "2024") +
+    " rules and monsters (switch them in the monster list)",
+  // the same lines as the ⚖️ rating; 2024 has no Deadly, so here it's up to half again over High
+  choices(p) {
+    const lvl = lvl5e(p),
+      n = Math.max(1, p.size);
+    if (rules2014()) {
+      const [e, m, h, d] = THRESH_2014[lvl - 1].map((t) => t * n);
+      return [
+        { id: "easy", label: "Easy", lo: e, hi: m - 0.5 },
+        { id: "medium", label: "Medium", lo: m, hi: h - 0.5, mid: true },
+        { id: "hard", label: "Hard", lo: h, hi: d - 0.5 },
+        { id: "deadly", label: "Deadly", lo: d, hi: d * 1.5 },
+      ];
+    }
+    const [l, m, h] = BUDGET_2024[lvl - 1].map((t) => t * n);
+    return [
+      { id: "low", label: "Low", lo: l / 2, hi: l },
+      { id: "moderate", label: "Moderate", lo: l + 1, hi: m, mid: true },
+      { id: "high", label: "High", lo: m + 1, hi: h },
+      { id: "deadly", label: "Deadly (above High)", lo: h + 1, hi: h * 1.5 },
+    ];
+  },
+  value: (foes, p) =>
+    rules2014() ? totalXP(foes) * mult2014(foes.length, p.size) : totalXP(foes),
+  cost: xpOf,
+  // not too strong for the party (CR up to level + 3), nor too weak to matter (the floor rises with level);
+  // no Troll Limb, no commoners or nobles
+  fits(e, p) {
+    const cr = e.stats && e.stats.cr,
+      lvl = lvl5e(p);
+    return (
+      xpOf(e) > 0 &&
+      typeof cr === "number" &&
+      cr <= lvl + 3 &&
+      cr >= Math.max(0, Math.floor(lvl / 2) - 2) &&
+      !/\b(limb|commoner|noble)\b/i.test(e.name)
+    );
+  },
+  // swimmers that barely walk only turn up at sea
+  onlyAt(e) {
+    const sp = (e.stats && e.stats.speed) || {};
+    return sp.swim && !(parseInt(sp.walk, 10) > 10) ? "sea" : null;
+  },
+  kinds: (e) => [kind5e(e)],
+  // words match the monster's name (and plural), kinds its creature type; not: words that rule a monster out
+  places: [
+    {
+      id: "crypt",
+      kinds: ["undead"],
+      words: "rat, bat, crawling claws, cultist, ochre jelly",
+    },
+    {
+      id: "forest",
+      kinds: ["fey", "plant"],
+      words:
+        "wolf, wolves, bear, boar, elk, deer, panther, tiger, owl, owlbear, spider, hawk, eagle, badger, ape, worg, weasel, centaur, unicorn, ettercap, giant wasp, green dragon, pixie, blink dog",
+      not: "sea, polar, winter",
+    },
+    {
+      id: "swamp",
+      words:
+        "lizardfolk, crocodile, frog, toad, hag, black dragon, hydra, shambling mound, will-o, snake, stirge, insects, troll, otyugh, giant lizard, hippopotamus, ghoul",
+      not: "sea, flying, night",
+    },
+    {
+      id: "caves",
+      kinds: ["aberration", "ooze"],
+      words:
+        "drow, duergar, deep gnome, grimlock, kobold, goblin, bugbear, hobgoblin, troll, drider, spider, purple worm, rust monster, xorn, roper, darkmantle, grick, cloaker, shrieker, violet fungus, bat, centipede, fire beetle, bulette, basilisk, mimic, minotaur, ankheg",
+      not: "sea",
+    },
+    {
+      id: "city",
+      words:
+        "thug, tough, guard, spy, assassin, cultist, cult fanatic, priest, acolyte, mage, veteran, gladiator, knight, warrior infantry, wererat, doppelganger, imp, quasit, rat, mastiff, animated armor, flying sword, homunculus, vampire spawn, succubus, incubus, gargoyle, shield guardian",
+      not: "diseased",
+    },
+    {
+      id: "road",
+      words:
+        "bandit, thug, tough, scout, berserker, veteran, tribal warrior, gnoll, orc, hobgoblin, goblin, bugbear, ogre, wolf, wolves, worg, hyena, mastiff, blood hawk, kobold",
+      not: "winter wolf",
+    },
+    {
+      id: "cult",
+      kinds: ["fiend"],
+      words:
+        "cultist, cult fanatic, priest, acolyte, mage, skeleton, zombie, shadow, ghoul, gargoyle",
+    },
+    {
+      id: "sea",
+      words:
+        "pirate, sahuagin, merfolk, merrow, sea hag, crab, octopus, shark, whale, plesiosaurus, kraken, dragon turtle, water elemental, chuul, bronze dragon, storm giant, sea horse, seahorse, archelon, quipper",
+    },
+    {
+      id: "mountains",
+      kinds: ["giant"],
+      words:
+        "eagle, goat, griffon, hippogriff, harpy, manticore, wyvern, roc, red dragon, ogre, orc, troll, earth elemental, gargoyle, chimera, axe beak, blood hawk, dwarf",
+      not: "storm giant, sea",
+    },
+  ],
+};
+
 export const dnd5e = {
   id: "dnd5e",
   name: "D&D 5e",
@@ -1064,6 +1181,7 @@ export const dnd5e = {
     xp: (e) => (e.stats && e.stats.xp) || 0,
     rate: rate5e,
     award: (total, size) => Math.floor(total / size),
+    gen: gen5e,
   },
   gm: "DM",
   turn: "initiative",
